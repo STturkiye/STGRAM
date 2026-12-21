@@ -6,9 +6,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      APP_ID: ${{ secrets.APP_ID }}
-      APP_HASH: ${{ secrets.APP_HASH }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,10 +15,25 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+      - name: Create local.properties and debug keystore
+        run: |
+          mkdir -p TMessagesProj/config
+          cat <<EOF > local.properties
+          APP_ID=${{ secrets.APP_ID }}
+          APP_HASH="${{ secrets.APP_HASH }}"
+          MAPS_V2_API=
+          SIGNING_KEY_STORE_PASSWORD=android
+          SIGNING_KEY_ALIAS=androiddebugkey
+          SIGNING_KEY_PASSWORD=android
+          EOF
+          keytool -genkeypair -v -keystore TMessagesProj/config/exteraGram.jks \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=STGRAM,O=STGRAM,C=TR"
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
       - name: Build Debug APK
-        run: ./gradlew assembleDebug -PAPP_ID="${{ secrets.APP_ID }}" -PAPP_HASH="${{ secrets.APP_HASH }}"
+        run: ./gradlew assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

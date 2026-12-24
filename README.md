@@ -1,100 +1,108 @@
 <p align="center">
-  <img src="TMessagesProj/src/main/res-appicons/mipmap-xxxhdpi/ic_launcher.webp" width="96" alt="exteraGram">
+  <img src="TMessagesProj/src/main/res-appicons/mipmap-xxxhdpi/ic_launcher.webp" width="96" alt="STGRAM">
 </p>
 
-<h1 align="center">exteraGram</h1>
+<h1 align="center">STGRAM (exteraGram Tabanlı Test Sürümü)</h1>
 
 <p align="center">
-  A third-party Telegram client for Android, built on the
-  <a href="https://github.com/DrKLO/Telegram">official sources</a>.
+  <strong>Test amaçlı STGRAM oluşturuluyor — çok yakında sizlerle!</strong><br>
+  exteraGram (Full) altyapısı üzerine inşa edilen, özelleştirilebilir ve eklenti destekli Android Telegram istemcisi.
 </p>
 
 <p align="center">
-  <a href="https://t.me/exteraGram"><img src="https://img.shields.io/badge/Channel-Telegram-blue.svg" alt="Channel"></a>
-  <a href="https://t.me/exteraChat"><img src="https://img.shields.io/badge/Chat-Telegram-blue.svg" alt="Chat"></a>
-  <a href="https://t.me/exteraReleases"><img src="https://img.shields.io/badge/Download-Telegram-blue.svg" alt="Download"></a>
-  <a href="https://crowdin.com/project/exteralocales"><img src="https://img.shields.io/badge/Translate-Crowdin-green.svg" alt="Crowdin"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-orange.svg" alt="License"></a>
+  <img src="https://img.shields.io/badge/Durum-Test%20A%C5%9Famas%C4%B1nda-orange?style=for-the-badge" alt="Durum">
+  <img src="https://img.shields.io/badge/S%C3%BCr%C3%BCm-Yak%C4%B1nda%20Gelecek-blue?style=for-the-badge" alt="Yakında">
+  <img src="https://img.shields.io/badge/Paket-extera.stgram.com-6f42c1?style=for-the-badge" alt="Paket Adı">
+  <img src="https://img.shields.io/badge/Editions-Full%20(Python%20Eklentili)-2ea44f?style=for-the-badge" alt="Full Sürüm">
+  <img src="https://img.shields.io/badge/Destek%20Kanal%C4%B1-Yak%C4%B1nda%20A%C3%A7%C4%B1lacak-yellow?style=for-the-badge" alt="Destek">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Lisans-GPL--3.0-red?style=for-the-badge" alt="Lisans"></a>
 </p>
 
-## What it adds
+---
 
-- Plugins written in Python that can hook into the app, with their own settings and an SDK
-  ([`plugins-pysdk`](plugins-pysdk/README.md)).
-- Material You themes, icon packs and alternative app icons.
-- A long list of interface and chat options that the official client does not have.
+## Proje Durumu
 
-Releases are published in [@exteraReleases](https://t.me/exteraReleases).
+> **Bilgilendirme:** Bu depo şu anda **aktif test ve geliştirme aşamasındadır**. Resmi sürümler (Releases) henüz herkese açık olarak yayınlanmamıştır; testler, güvenlik yapılandırmaları ve özel ayarlar tamamlandıktan sonra ilk kararlı sürüm paylaşılacaktır.
 
-## Editions
+| Bileşen | Durum | Açıklama |
+|---|---|---|
+| **Uygulama Adı** | Hazır | `STGRAM` |
+| **Paket Adı** | Hazır | `extera.stgram.com` (Resmi Telegram & exteraGram ile yan yana kurulabilir) |
+| **Sürüm Tipi** | Testte | `Full` (Python 3.11 eklenti motoru dahil, `arm64-v8a`) |
+| **Güvenlik & Özel Ayarlar** | Planlanıyor | İlk testlerden sonra gizlilik ve güvenlik ayarları yapılandırılacak |
+| **Destek & Topluluk Yeri** | Yakında | Resmi STGRAM Destek Grubu ve Duyuru Kanalı yakında açılacak |
+| **İlk Kararlı Yayın** | Yakında | Test süreci tamamlandığında GitHub Releases üzerinden yayınlanacak |
 
-| Flavor | What is inside                                              | ABIs                                  |
-|--------|-------------------------------------------------------------|---------------------------------------|
-| `full` | Everything, including the Python runtime and plugins        | `armeabi-v7a`, `arm64-v8a`            |
-| `lite` | The same client without Python, plugins and method hooking  | `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64` |
+---
 
-The second flavor dimension picks the ABI: `armv7`, `arm64`, `x86`, `x64`, or `afat` for a universal
-ARM build. `beta` is a universal ARM build with beta naming.
+## Neler Olacak? (Planlanan & Mevcut Özellikler)
 
-## Building
+- **Python Eklenti Desteği (`Full` Sürüm):** Uygulamaya özel Python eklentileri yükleyebilme, eklenti ayarları ve SDK desteği (`plugins-pysdk`).
+- **Bağımsız Paket Yapısı (`extera.stgram.com`):** Cihazdaki diğer Telegram istemcilerini silmeden yan yana kurulum ve test imkânı.
+- **Modern Arayüz & Kişiselleştirme:** Material You temaları, özel simge paketleri, alternatif uygulama ikonları ve gelişmiş sohbet görünümü ayarları.
+- **Güvenlik & Gizlilik İyileştirmeleri (Yakında):** Test aşamasının ardından eklenecek özel güvenlik kontrolleri, varsayılan gizlilik profilleri ve kararlılık güncellemeleri.
+- **Topluluk & Destek Merkezi (Yakında):** Geri bildirim, hata bildirimi, tema/eklenti paylaşımı ve kullanıcı desteği için özel destek kanalı ve grubu açılacak.
 
-### Requirements
+---
 
-- Android Studio with support for Android Gradle Plugin 9.1, or just JDK 17 and the command line
-- Android SDK 36 and NDK 29.0.14206865
-- Python 3.11 for the `full` flavor, on `PATH` as `python3.11` or set as `python.build` in
-  `local.properties`
+## Mimari & Geliştirme Akışı
 
-### Steps
+```mermaid
+flowchart LR
+    A["Telegram Açık Kaynak Çekirdeği"] --> B["exteraGram 13.2.2 Full Altyapısı"]
+    B --> C["Python Eklenti Motoru & Material You"]
+    C --> D["STGRAM Özelleştirme (extera.stgram.com)"]
+    D --> E{"Test Aşaması"}
+    E -->|Geri Bildirim| F["Güvenlik & Özel Ayarlar"]
+    F --> G["Destek Kanalı & Topluluk Açılışı"]
+    G --> H["İlk Kararlı Yayın (Yakında)"]
+```
 
-1. Clone the repository with its submodules:
-   ```bash
-   git clone --recursive --shallow-submodules https://github.com/exteraSquad/exteraGram.git
-   ```
-   If you cloned without `--recursive`:
-   ```bash
-   git submodule update --init --recursive --depth=1
-   ```
-2. Create a file named `API_KEYS` in the repository root:
-   ```
-   APP_ID = 123456
-   APP_HASH = "abcdef0123456789abcdef0123456789"
-   MAPS_V2_API = your-google-maps-key
+---
 
-   SIGNING_KEY_PASSWORD = key-password
-   SIGNING_KEY_ALIAS = key-alias
-   SIGNING_KEY_STORE_PASSWORD = keystore-password
-   ```
-   Get your own `APP_ID` and `APP_HASH` at <https://core.telegram.org/api/obtaining_api_id> and a
-   Maps key in the [Google Cloud console](https://console.cloud.google.com/google/maps-apis/credentials).
-   Do not ship builds with someone else's keys.
-3. [Generate a signing key](https://developer.android.com/studio/publish/app-signing#generate-key)
-   and save the keystore as `TMessagesProj/config/exteraGram.jks`. Debug builds are signed with it
-   too.
-4. Build:
-   ```bash
-   ./gradlew :TMessagesProj:assembleFullArm64Debug
-   ```
-   The APK appears in `TMessagesProj/build/outputs/apk/`. Other variants follow the same pattern:
-   `assembleLiteArm64Release`, `assembleFullAfatRelease`, `assembleFullBetaDebug`.
+## Geliştirme İlerleme Grafiği
 
-A `full` build compiles the plugins SDK from `plugins-pysdk/` and downloads a prebuilt plugin
-analyzer from GitHub; the analyzer is cached in `Tools/temp` for offline builds.
+```mermaid
+pie showData
+    title STGRAM Hazırlık Süreci (%)
+    "Altyapı & Paket Yapılandırması (Tamamlandı)" : 35
+    "CI Derleme & İlk Testler (Aktif)" : 25
+    "Güvenlik & Özel Ayarlar (Sırada)" : 20
+    "Destek Yeri & Topluluk (Yakında)" : 10
+    "İlk Kararlı Sürüm Yayını (Yakında)" : 10
+```
 
-## Translations
+---
 
-Telegram's own strings come from the
-[official translations](https://translations.telegram.org/en/android/). Strings that exist only in
-exteraGram are translated on [Crowdin](https://crowdin.com/project/exteralocales).
+## Yol Haritası
 
-## Thanks
+```mermaid
+gantt
+    title STGRAM Geliştirme Yol Haritası
+    dateFormat  YYYY-MM-DD
+    section Faz 1 - Altyapı
+    Paket Adı ve İsimlendirme (extera.stgram.com) :done, p1, 2026-12-21, 3d
+    Otomatik Full ARM64 Derleme Hattı            :active, p2, 2026-12-24, 2d
+    section Faz 2 - Test & Güvenlik
+    Cihaz İçi Test Süreci                        :p3, after p2, 5d
+    Güvenlik & Özel Ayarların Eklenmesi          :p4, after p3, 5d
+    section Faz 3 - Topluluk & Yayın
+    Destek Kanalı ve Topluluk Açılışı            :p5, after p4, 3d
+    İlk Herkese Açık Sürüm (Release)             :milestone, after p5, 1d
+```
 
-- [Telegram for Android](https://github.com/DrKLO/Telegram)
-- [Catogram](https://github.com/Catogram/Catogram)
-- [Nekogram](https://gitlab.com/Nekogram/Nekogram)
-- [OwlGram](https://github.com/OwlGramDev/OwlGram)
+---
 
-## License
+## Destek & İletişim (Yakında Açılacak)
 
-[GNU General Public License v3.0 or later](LICENSE), with [additional terms](ADDITIONAL_TERMS.md)
-about attribution and the use of the exteraGram name and logo.
+- **Duyuru Kanalı:** *Yakında açılacak*
+- **Destek & Yardım Grubu:** *Yakında açılacak*
+- **Hata Bildirimleri:** Test süreci tamamlandığında GitHub Issues ve destek grubu üzerinden kabul edilecektir.
+
+---
+
+## Kaynak & Lisans
+
+Bu proje [exteraGram](https://github.com/exteraSquad/exteraGram) ve [Telegram for Android](https://github.com/DrKLO/Telegram) açık kaynak kodları temel alınarak geliştirilmektedir.
+
+[GNU General Public License v3.0](LICENSE) ve [ADDITIONAL_TERMS.md](ADDITIONAL_TERMS.md) koşulları geçerlidir.

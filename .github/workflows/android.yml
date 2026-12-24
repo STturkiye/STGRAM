@@ -38,17 +38,25 @@ jobs:
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          yes | "$SDKMANAGER" --channel=3 --licenses > /dev/null 2>&1 || true
           CMAKE_PKG=$("$SDKMANAGER" --list 2>/dev/null | grep -oE 'cmake;4\.[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)
           if [ -z "$CMAKE_PKG" ]; then
-            CMAKE_PKG=$("$SDKMANAGER" --list --channel=1 2>/dev/null | grep -oE 'cmake;4\.[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)
+            CMAKE_PKG=$("$SDKMANAGER" --list --channel=3 2>/dev/null | grep -oE 'cmake;4\.[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)
           fi
           echo "Using CMake package: ${CMAKE_PKG:-default}"
           PACKAGES="platforms;android-36 build-tools;36.0.0 ndk;29.0.14206865"
           if [ -n "$CMAKE_PKG" ]; then
             PACKAGES="$PACKAGES $CMAKE_PKG"
           fi
-          yes | "$SDKMANAGER" $PACKAGES
-          yes | "$SDKMANAGER" "platforms;android-37" || yes | "$SDKMANAGER" --channel=1 "platforms;android-37"
+          yes | "$SDKMANAGER" $PACKAGES || true
+          PLAT37=$("$SDKMANAGER" --list --channel=3 2>/dev/null | grep -oE 'platforms;android-37[^[:space:]|]*' | sort -V | tail -n 1 || true)
+          echo "Detected API 37 platform package: ${PLAT37:-none}"
+          if [ -n "$PLAT37" ]; then
+            yes | "$SDKMANAGER" --channel=3 "$PLAT37" || true
+          else
+            "$SDKMANAGER" --list --channel=3 2>/dev/null | grep -E 'platforms;android-' | tail -n 20 || true
+          fi
+          yes | "$SDKMANAGER" --channel=3 --licenses > /dev/null 2>&1 || true
 
       - name: Configure API_KEYS, local.properties and keystore
         env:

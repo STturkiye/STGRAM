@@ -15,10 +15,11 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/.ghcup /usr/local/graalvm /usr/share/swift || true
           sudo rm -rf "$ANDROID_HOME/ndk" "$ANDROID_HOME/system-images" || true
-          sudo fallocate -l 8G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=8192 status=none
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          sudo fallocate -l 8G /swapfile2 || sudo dd if=/dev/zero of=/swapfile2 bs=1M count=8192 status=none || true
+          sudo chmod 600 /swapfile2 || true
+          sudo mkswap /swapfile2 || true
+          sudo swapon /swapfile2 || true
+          swapon --show || true
           nproc
           free -h
           df -h

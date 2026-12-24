@@ -12,7 +12,7 @@
 -->
 
 <resources>
-    <string name="exteraAppName" translatable="false">STGRAM</string>
+    <string name="exteraAppName" translatable="false">TEStgram</string>
     <string name="Preferences">Настройки exteraGram</string>
 
     <!-- Главное меню -->

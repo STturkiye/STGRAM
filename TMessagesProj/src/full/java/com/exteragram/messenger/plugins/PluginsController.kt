@@ -238,6 +238,9 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         runOnPluginsQueue {
+            if (!pluginsSafeMode) {
+                bootstrapBundledReExtera()
+            }
             for (engine in engines) {
                 if (lifecycleGeneration.get() != generation || stopping) {
                     callback.run()
@@ -336,6 +339,53 @@ class PluginsController private constructor() : PluginsHooks {
             if (pluginsEngine) {
                 init(startWithSafeMode) { FileLog.d("Plugins engine restarted.") }
             }
+        }
+    }
+
+    private fun bootstrapBundledReExtera() {
+        val bootstrapKey = "re_extera_bootstrapped_v199"
+        if (preferences.getBoolean(bootstrapKey, false)) {
+            return
+        }
+        try {
+            if (!pluginsDir.exists()) {
+                pluginsDir.mkdirs()
+            }
+            val assets = ApplicationLoader.applicationContext.assets
+            val pluginTarget = java.io.File(pluginsDir, "re_extera_loader.py")
+            if (!pluginTarget.exists()) {
+                assets.open("re_extera/re_extera_loader.py").use { input ->
+                    pluginTarget.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+            }
+            val cacheBase = java.io.File(ApplicationLoader.getFilesDirFixed(), "re_extera_cache")
+            val releaseDir = java.io.File(cacheBase, "release")
+            if (!releaseDir.exists()) {
+                releaseDir.mkdirs()
+            }
+            val cachedDex = java.io.File(releaseDir, "cached.dat")
+            if (!cachedDex.exists()) {
+                assets.open("re_extera/classes.dex").use { input ->
+                    cachedDex.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+            }
+            val configFile = java.io.File(cacheBase, "config.json")
+            if (!configFile.exists()) {
+                configFile.writeText(
+                    """{"channel":"release","versions":{"release":"v1.9.9-13.2.2"},"last_check":0,"last_error":""}"""
+                )
+            }
+            preferences.edit {
+                putBoolean(PREF_PLUGIN_ENABLED_KEY_PREFIX + "re_extera_loader", true)
+                putBoolean(bootstrapKey, true)
+            }
+            FileLog.d("Bundled re:extera v1.9.9-13.2.2 bootstrapped.")
+        } catch (t: Throwable) {
+            FileLog.e("Failed to bootstrap bundled re:extera", t)
         }
     }
 

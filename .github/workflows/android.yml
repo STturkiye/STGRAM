@@ -11,10 +11,16 @@ jobs:
     timeout-minutes: 90
 
     steps:
-      - name: Free disk space
+      - name: Free disk space and enable swap
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/.ghcup /usr/local/graalvm /usr/share/swift || true
           sudo rm -rf "$ANDROID_HOME/ndk" "$ANDROID_HOME/system-images" || true
+          sudo fallocate -l 8G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=8192 status=none
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          nproc
+          free -h
           df -h
 
       - name: Checkout repository with submodules
@@ -144,7 +150,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           export BUILD_PYTHON=$(which python3.11 || which python3)
-          ./gradlew :TMessagesProj:assembleFullArm64Release --no-daemon --stacktrace
+          ./gradlew :TMessagesProj:assembleFullArm64Release --no-daemon --max-workers=2 --stacktrace
 
       - name: List built APKs
         run: |

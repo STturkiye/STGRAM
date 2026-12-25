@@ -213,5 +213,10 @@ class PluginsController private constructor() : PluginsHooks {
         @JvmStatic
         fun openPluginSettings(pluginId: String?, linkAlias: String?) {
         }
+
+        @JvmStatic
+        fun openReExteraSettings(): Boolean {
+            return false
+        }
     }
 }

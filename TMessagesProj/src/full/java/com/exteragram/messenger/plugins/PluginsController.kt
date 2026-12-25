@@ -1332,6 +1332,19 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun openReExteraSettings(): Boolean {
+            return try {
+                val pyEngine = getEngines()[PluginsConstants.PYTHON] as? PythonPluginsEngine ?: return false
+                val plugin = pyEngine.pluginInstances["re_extera_loader"] ?: return false
+                plugin.callAttr("_open_re_extera_settings")
+                true
+            } catch (t: Throwable) {
+                FileLog.e("Failed to open re:extera settings", t)
+                false
+            }
+        }
+
+        @JvmStatic
         fun registerFileIcon(extension: String?, drawable: Drawable?): Int {
             return getInstance().registerFileIconInternal(extension, drawable)
         }

@@ -344,46 +344,79 @@ class PluginsController private constructor() : PluginsHooks {
 
     private fun bootstrapBundledReExtera() {
         val bootstrapKey = "re_extera_bootstrapped_v199"
-        if (preferences.getBoolean(bootstrapKey, false)) {
-            return
-        }
+        val defaultsKey = "re_extera_defaults_v2"
         try {
             if (!pluginsDir.exists()) {
                 pluginsDir.mkdirs()
             }
             val assets = ApplicationLoader.applicationContext.assets
             val pluginTarget = java.io.File(pluginsDir, "re_extera_loader.py")
+            val cacheBase = java.io.File(ApplicationLoader.getFilesDirFixed(), "re_extera_cache")
+            val releaseDir = java.io.File(cacheBase, "release")
+            val cachedDex = java.io.File(releaseDir, "cached.dat")
+            val configFile = java.io.File(cacheBase, "config.json")
+
+            var restored = false
             if (!pluginTarget.exists()) {
                 assets.open("re_extera/re_extera_loader.py").use { input ->
                     pluginTarget.outputStream().use { output ->
                         input.copyTo(output)
                     }
                 }
+                restored = true
             }
-            val cacheBase = java.io.File(ApplicationLoader.getFilesDirFixed(), "re_extera_cache")
-            val releaseDir = java.io.File(cacheBase, "release")
             if (!releaseDir.exists()) {
                 releaseDir.mkdirs()
             }
-            val cachedDex = java.io.File(releaseDir, "cached.dat")
             if (!cachedDex.exists()) {
                 assets.open("re_extera/classes.dex").use { input ->
                     cachedDex.outputStream().use { output ->
                         input.copyTo(output)
                     }
                 }
+                restored = true
             }
-            val configFile = java.io.File(cacheBase, "config.json")
             if (!configFile.exists()) {
                 configFile.writeText(
                     """{"channel":"release","versions":{"release":"v1.9.9-13.2.2"},"last_check":0,"last_error":""}"""
                 )
+                restored = true
             }
-            preferences.edit {
-                putBoolean(PREF_PLUGIN_ENABLED_KEY_PREFIX + "re_extera_loader", true)
-                putBoolean(bootstrapKey, true)
+
+            val needDefaults = !preferences.getBoolean(defaultsKey, false)
+            if (restored || needDefaults || !preferences.getBoolean(bootstrapKey, false)) {
+                preferences.edit {
+                    putBoolean(PREF_PLUGIN_ENABLED_KEY_PREFIX + "re_extera_loader", true)
+                    putBoolean(bootstrapKey, true)
+                    putBoolean(defaultsKey, true)
+                }
             }
-            FileLog.d("Bundled re:extera v1.9.9-13.2.2 bootstrapped.")
+            if (needDefaults) {
+                pluginsEngine = true
+                exteraPreferences.edit {
+                    putBoolean("pluginsEngine", true)
+                }
+                val rePrefs = ApplicationLoader.applicationContext.getSharedPreferences(
+                    "re_extera",
+                    Activity.MODE_PRIVATE
+                )
+                rePrefs.edit {
+                    putBoolean("save_deleted_messages", true)
+                    putBoolean("save_edited_messages", true)
+                    putBoolean("save_one_time_messages", true)
+                    putBoolean("re_extera_save_attachments", true)
+                    putBoolean("save_manually_deleted", true)
+                    putBoolean("save_read_date", true)
+                    putBoolean("save_last_online", true)
+                    putBoolean("no_forward", true)
+                    putBoolean("remove_flag_secure", true)
+                    putBoolean("save_protected_stories", true)
+                    putBoolean("immediate_offline", true)
+                    putBoolean("disable_ads", true)
+                    putBoolean("read_on_interact", false)
+                }
+                FileLog.d("Applied TEStgram re:extera v2 defaults.")
+            }
         } catch (t: Throwable) {
             FileLog.e("Failed to bootstrap bundled re:extera", t)
         }
@@ -478,6 +511,10 @@ class PluginsController private constructor() : PluginsHooks {
     }
 
     fun deletePlugin(pluginId: String?, callback: Utilities.Callback<String>?) {
+        if (pluginId == "re_extera_loader") {
+            callback?.run("Yerleşik TEStgram modülü silinemez.")
+            return
+        }
         runOnPluginsQueue {
             val engine = getPluginEngine(pluginId)
             if (engine != null && pluginId != null) {
@@ -1331,8 +1368,7 @@ class PluginsController private constructor() : PluginsHooks {
             return SingletonHolder.INSTANCE
         }
 
-        @JvmStatic
-        fun openReExteraSettings(): Boolean {
+        private fun tryInvokeReExteraSettings(): Boolean {
             return try {
                 val pyEngine = getEngines()[PluginsConstants.PYTHON] as? PythonPluginsEngine ?: return false
                 val plugin = pyEngine.pluginInstances["re_extera_loader"] ?: return false
@@ -1342,6 +1378,42 @@ class PluginsController private constructor() : PluginsHooks {
                 FileLog.e("Failed to open re:extera settings", t)
                 false
             }
+        }
+
+        @JvmStatic
+        fun openReExteraSettings(): Boolean {
+            if (tryInvokeReExteraSettings()) {
+                return true
+            }
+            if (!isPluginEngineSupported()) {
+                return false
+            }
+            val instance = getInstance()
+            if (!pluginsEngine) {
+                pluginsEngine = true
+                exteraPreferences.edit {
+                    putBoolean("pluginsEngine", true)
+                }
+            }
+            instance.bootstrapBundledReExtera()
+            if (!instance.isInitialized() || !instance.plugins.containsKey("re_extera_loader")) {
+                instance.init(false) {
+                    AndroidUtilities.runOnUIThread {
+                        if (!tryInvokeReExteraSettings()) {
+                            openPluginSettings("re_extera_loader")
+                        }
+                    }
+                }
+                return true
+            }
+            instance.setPluginEnabled("re_extera_loader", true) { error ->
+                AndroidUtilities.runOnUIThread {
+                    if (error != null || !tryInvokeReExteraSettings()) {
+                        openPluginSettings("re_extera_loader")
+                    }
+                }
+            }
+            return true
         }
 
         @JvmStatic

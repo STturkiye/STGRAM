@@ -521,7 +521,7 @@ fun loadConfig() {
             if (preferences.getBoolean("pluginsEngine", false))
                 editor.putBoolean("pluginsEngine", false).apply()
         } else {
-            pluginsEngine = preferences.getBoolean("pluginsEngine", false)
+            pluginsEngine = preferences.getBoolean("pluginsEngine", true)
         }
 
         migrateProxyConditions()

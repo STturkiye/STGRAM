@@ -69,6 +69,7 @@ jobs:
         env:
           APP_ID: ${{ secrets.APP_ID }}
           APP_HASH: ${{ secrets.APP_HASH }}
+          STGRAM_KEYSTORE_B64: ${{ secrets.STGRAM_KEYSTORE_B64 }}
         run: |
           if [ -z "$APP_ID" ] || [ -z "$APP_HASH" ]; then
             echo "ERROR: APP_ID or APP_HASH secret is missing!"
@@ -89,10 +90,15 @@ jobs:
           SIGNING_KEY_STORE_PASSWORD = android
           EOF
           mkdir -p TMessagesProj/config
-          keytool -genkeypair -v -keystore TMessagesProj/config/exteraGram.jks \
-            -storepass android -alias stgram -keypass android \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=TEStgram,O=TEStgram,C=TR"
+          if [ -n "$STGRAM_KEYSTORE_B64" ]; then
+            echo "$STGRAM_KEYSTORE_B64" | base64 -d > TMessagesProj/config/exteraGram.jks
+            echo "Decoded persistent TEStgram keystore from GitHub Secrets."
+          else
+            keytool -genkeypair -v -keystore TMessagesProj/config/exteraGram.jks \
+              -storepass android -alias stgram -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=TEStgram,O=TEStgram,C=TR"
+          fi
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew

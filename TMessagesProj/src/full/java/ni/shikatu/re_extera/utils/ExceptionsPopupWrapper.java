@@ -37,6 +37,12 @@ public class ExceptionsPopupWrapper {
 
         void showChatStats();
 
+        void openQuickReplies();
+
+        void openChatNote();
+
+        void openLocalRoleplay();
+
         void showFilteredPosts();
 
         void openFilterSettings();
@@ -122,6 +128,23 @@ public class ExceptionsPopupWrapper {
                 callback.showChatStats();
             }
         });
+        ActionBarMenuSubItem itemQuickReplies = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("menu_quickreply", R.drawable.menu_quickreply), "Hızlı Cevaplar", false, resourcesProvider);
+        itemQuickReplies.setOnClickListener(view -> {
+            callback.dismiss();
+            callback.openQuickReplies();
+        });
+        ActionBarMenuSubItem itemChatNote = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_log", R.drawable.msg_log), "Özel Sohbet Notu", false, resourcesProvider);
+        itemChatNote.setOnClickListener(view -> {
+            callback.dismiss();
+            callback.openChatNote();
+        });
+        if (Settings.getLocalMessageEditEnabled()) {
+            ActionBarMenuSubItem itemRoleplay = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_edit", R.drawable.msg_edit), "Yerel Mesaj / Medya (Test)", false, resourcesProvider);
+            itemRoleplay.setOnClickListener(view -> {
+                callback.dismiss();
+                callback.openLocalRoleplay();
+            });
+        }
         if (Settings.getFiltersEnabled()) {
             if (Settings.getShowFilteredPostsInChat()) {
                 ActionBarMenuSubItem itemFilteredPosts = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_log", R.drawable.msg_log), Localization.FILTERED_POSTS_MENU, false, resourcesProvider);

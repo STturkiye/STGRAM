@@ -1523,6 +1523,44 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun isSnowEffectEnabled(): Boolean {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getSnowEffectEnabled()
+            } catch (_: Throwable) {
+                true
+            }
+        }
+
+        @JvmStatic
+        fun getSnowMode(): Int {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getSnowMode()
+            } catch (_: Throwable) {
+                0
+            }
+        }
+
+        @JvmStatic
+        fun isSnowInChatBg(): Boolean {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getSnowEffectEnabled() &&
+                        ni.shikatu.re_extera.settings.Settings.getSnowInChatBg()
+            } catch (_: Throwable) {
+                true
+            }
+        }
+
+        @JvmStatic
+        fun isSnowInActionBar(): Boolean {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getSnowEffectEnabled() &&
+                        ni.shikatu.re_extera.settings.Settings.getSnowInActionBar()
+            } catch (_: Throwable) {
+                true
+            }
+        }
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return try {
                 initNativeFeatures()

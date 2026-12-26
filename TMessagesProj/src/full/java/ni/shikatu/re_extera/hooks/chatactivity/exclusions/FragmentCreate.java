@@ -175,6 +175,21 @@ public class FragmentCreate extends XC_MethodHook {
             this.val$thisObject.presentFragment(ChatStatsFragment.newInstance(this.val$dialog_id));
         }
 
+        @Override
+        public void openQuickReplies() {
+            ni.shikatu.re_extera.ui.QuickRepliesFragment.showChatPicker(this.val$thisObject);
+        }
+
+        @Override
+        public void openChatNote() {
+            ni.shikatu.re_extera.ui.ChatNotesFragment.showNoteDialog(this.val$thisObject, this.val$dialog_id, "", null);
+        }
+
+        @Override
+        public void openLocalRoleplay() {
+            ni.shikatu.re_extera.ui.LocalMessageEditor.showLocalActionsSheet(this.val$thisObject, null);
+        }
+
         @Override // ni.shikatu.re_extera.utils.ExceptionsPopupWrapper.Callback
         public void showFilteredPosts() {
             this.val$thisObject.presentFragment(new FilteredLogFragment());

@@ -3137,22 +3137,25 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (parentFragment != null && parentFragment.getParentLayout() != null && parentFragment.getParentLayout().isActionBarInCrossfade()) {
             return false;
         }
-        if (!supportsHolidayImage || titleOverlayShown || LocaleController.isRTL || !Theme.canStartHolidayAnimation()) {
+        boolean stgramActionSnow = com.exteragram.messenger.plugins.PluginsController.isSnowInActionBar();
+        if (!supportsHolidayImage || titleOverlayShown || LocaleController.isRTL || (!stgramActionSnow && !Theme.canStartHolidayAnimation())) {
             return false;
         }
-        if (!fireworks && snowflakesEffect == null) {
+        boolean useFireworks = fireworks || com.exteragram.messenger.plugins.PluginsController.getSnowMode() == 2;
+        if (!useFireworks && snowflakesEffect == null) {
             fireworksEffect = null;
             snowflakesEffect = new SnowflakesEffect(0);
             snowflakesEffect.occupyStatusBar = this.occupyStatusBar;
-        } else if (fireworks && snowflakesEffect != null) {
+        } else if (useFireworks && fireworksEffect == null) {
             snowflakesEffect = null;
             fireworksEffect = new FireworksEffect();
         }
 
         if (snowflakesEffect != null) {
-            if (!LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
+            if (!stgramActionSnow && !LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
                 return false;
             }
+            snowflakesEffect.setForcedColor(Theme.isCurrentThemeDark() ? 0xDDFFFFFF : 0xCC4A90D9);
             snowflakesEffect.onDraw(this, canvas);
             return true;
         } else if (fireworksEffect != null) {

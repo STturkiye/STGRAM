@@ -312,6 +312,18 @@ class PluginsController private constructor() : PluginsHooks {
         fun openMentionHistory(fragment: BaseFragment?) {}
 
         @JvmStatic
+        fun isSnowEffectEnabled(): Boolean = false
+
+        @JvmStatic
+        fun getSnowMode(): Int = 0
+
+        @JvmStatic
+        fun isSnowInChatBg(): Boolean = false
+
+        @JvmStatic
+        fun isSnowInActionBar(): Boolean = false
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return false
         }

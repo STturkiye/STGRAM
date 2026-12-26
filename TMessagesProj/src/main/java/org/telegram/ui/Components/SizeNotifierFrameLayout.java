@@ -557,11 +557,13 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
     }
 
     private void checkSnowflake(Canvas canvas) {
-        if (backgroundView != null && Theme.canStartHolidayAnimation() && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
+        boolean stgramSnow = com.exteragram.messenger.plugins.PluginsController.isSnowInChatBg();
+        boolean holidaySnow = Theme.canStartHolidayAnimation() && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND);
+        if (backgroundView != null && (stgramSnow || holidaySnow)) {
             if (snowflakesEffect == null) {
                 snowflakesEffect = new SnowflakesEffect(1);
-                snowflakesEffect.setForcedColor(0xFFFFFFFF);
             }
+            snowflakesEffect.setForcedColor(Theme.isCurrentThemeDark() ? 0xDDFFFFFF : 0xBB4A90D9);
             snowflakesEffect.onDraw(backgroundView, canvas);
         }
     }

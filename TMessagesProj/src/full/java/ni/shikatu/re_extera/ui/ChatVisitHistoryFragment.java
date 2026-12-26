@@ -45,6 +45,7 @@ import org.telegram.ui.ProfileActivity;
  *  - Long-press actions (Open Chat, Open Profile, Local Edit, Remove from History)
  */
 public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
+    private static final int ID_SEARCH_BAR = 90000;
     private static final int ID_FILTER_BAR = 90001;
     private static final int ID_MANAGE_FOLDERS = 90002;
     private static final int ID_CLEAR = 100001;
@@ -57,6 +58,8 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
     private static final int CAT_BOTS = 4;
 
     private int selectedCat = CAT_ALL;
+    private String searchQuery = "";
+    private android.widget.EditText searchBox;
     private final List<ReExteraDb.ChatVisitEntry> allEntries = new ArrayList<>();
     private final List<ReExteraDb.ChatVisitEntry> filteredEntries = new ArrayList<>();
     private final SimpleDateFormat fmt = new SimpleDateFormat("dd.MM HH:mm", Locale.getDefault());
@@ -108,11 +111,56 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
     private void applyFilter() {
         filteredEntries.clear();
         MessagesController mc = MessagesController.getInstance(currentAccount);
+        String q = searchQuery != null ? searchQuery.trim().toLowerCase(Locale.getDefault()) : "";
         for (ReExteraDb.ChatVisitEntry e : allEntries) {
-            if (selectedCat == CAT_ALL || classify(mc, e.did) == selectedCat) {
-                filteredEntries.add(e);
+            if (selectedCat != CAT_ALL && classify(mc, e.did) != selectedCat) {
+                continue;
             }
+            if (!q.isEmpty()) {
+                String title = resolveTitle(mc, e).toLowerCase(Locale.getDefault());
+                String un = e.username != null ? e.username.toLowerCase(Locale.getDefault()) : "";
+                if (!title.contains(q) && !un.contains(q) && !String.valueOf(e.did).contains(q)) {
+                    continue;
+                }
+            }
+            filteredEntries.add(e);
         }
+    }
+
+    private View buildSearchBar(Context ctx) {
+        if (searchBox == null) {
+            searchBox = new android.widget.EditText(ctx);
+            searchBox.setHint("Sohbet, grup, kanal veya @kullanıcı adı ara...");
+            searchBox.setSingleLine(true);
+            searchBox.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
+            searchBox.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            searchBox.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
+            searchBox.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(10), AndroidUtilities.dp(14), AndroidUtilities.dp(10));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(AndroidUtilities.dp(14));
+            bg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            bg.setStroke(Math.max(1, AndroidUtilities.dp(0.75f)), Theme.getColor(Theme.key_divider));
+            searchBox.setBackground(bg);
+            searchBox.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+                @Override
+                public void afterTextChanged(android.text.Editable s) {
+                    searchQuery = s != null ? s.toString() : "";
+                    applyFilter();
+                    if (listView != null && listView.adapter != null) {
+                        listView.adapter.update(true);
+                    }
+                }
+            });
+        }
+        if (searchBox.getParent() instanceof android.view.ViewGroup) {
+            ((android.view.ViewGroup) searchBox.getParent()).removeView(searchBox);
+        }
+        FrameLayout wrap = new FrameLayout(ctx);
+        wrap.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(2));
+        wrap.addView(searchBox, LayoutHelper.createFrame(-1, -2));
+        return wrap;
     }
 
     @Override
@@ -122,6 +170,7 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
         MessagesController mc = MessagesController.getInstance(currentAccount);
 
         if (ctx != null) {
+            items.add(UItem.asCustom(ID_SEARCH_BAR, buildSearchBar(ctx)).setTransparent(true));
             items.add(UItem.asCustom(ID_FILTER_BAR, buildFilterBar(ctx, mc)).setTransparent(true));
         }
         items.add(UItem.asButton(ID_MANAGE_FOLDERS, R.drawable.msg_folders, "Sohbet Klasörlerini Düzenle", "Gruplar, Kişiler, Kanallar"));

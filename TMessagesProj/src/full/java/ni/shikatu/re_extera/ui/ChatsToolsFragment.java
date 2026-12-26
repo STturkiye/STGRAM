@@ -15,6 +15,8 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
     private static final int ID_CONTACTS_LP_HISTORY = 2;
     private static final int ID_TOP_MENTIONS_PANEL = 8;
     private static final int ID_CORRECTION = 3;
+    private static final int ID_QUICK_REPLIES = 10;
+    private static final int ID_CHAT_NOTES = 11;
     private static final int ID_FOLDERS = 9;
     private static final int ID_VISITS = 4;
     private static final int ID_MENTIONS = 5;
@@ -40,6 +42,8 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asCheck(ID_CONTACTS_LP_HISTORY, "Kişilere basılı tutunca sohbet geçmişi").setChecked(Settings.getContactsLongPressHistory()));
         items.add(UItem.asCheck(ID_TOP_MENTIONS_PANEL, "Ana ekranda üstte etiketleyenler paneli").setChecked(Settings.getShowTopMentionsPanel()));
         items.add(UItem.asButton(ID_CORRECTION, R.drawable.msg_edit, "Düzeltme", "Profil, yıldız, hediye ve yerel medya"));
+        items.add(UItem.asButton(ID_QUICK_REPLIES, R.drawable.menu_quickreply, "Hızlı Cevap Şablonları", "Tek tıkla hazır mesajlar"));
+        items.add(UItem.asButton(ID_CHAT_NOTES, R.drawable.msg_log, "Kişi & Sohbet Özel Notları", "Yalnızca cihazda saklanan notlar"));
         items.add(UItem.asShadow("Yerel düzenleme ve Düzeltme ekranındaki tüm işlemler yalnızca cihazınızda test amaçlı görünür; sunucuya gönderilmez."));
 
         items.add(UItem.asHeader("Kategoriler, Geçmiş ve Filtreler"));
@@ -71,6 +75,12 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_CORRECTION:
                 presentFragment(new LocalCorrectionFragment());
+                break;
+            case ID_QUICK_REPLIES:
+                presentFragment(new QuickRepliesFragment());
+                break;
+            case ID_CHAT_NOTES:
+                presentFragment(new ChatNotesFragment());
                 break;
             case ID_VISITS:
                 presentFragment(new ChatVisitHistoryFragment());

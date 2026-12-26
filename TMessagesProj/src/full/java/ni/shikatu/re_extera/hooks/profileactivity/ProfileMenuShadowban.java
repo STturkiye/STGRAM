@@ -44,6 +44,11 @@ public class ProfileMenuShadowban extends XC_MethodHook {
                     otherItem.closeSubMenu();
                     ni.shikatu.re_extera.ui.LocalProfileEditor.showProfileEditorDialog(activity, userId);
                 });
+                ActionBarMenuSubItem noteItem = otherItem.addSubItem(0, Res.drawable("msg_log", R.drawable.msg_log), "Özel Not Ekle / Gör");
+                noteItem.setOnClickListener(view -> {
+                    otherItem.closeSubMenu();
+                    ni.shikatu.re_extera.ui.ChatNotesFragment.showNoteDialog(activity, userId, "", null);
+                });
                 if (ShadowbanCache.isShadowbanned(userId)) {
                     ActionBarMenuSubItem subItem = otherItem.addSubItem(0, Res.drawable("msg_block2", R.drawable.msg_block2), Localization.REMOVE_FROM_SHADOWBAN);
                     subItem.setOnClickListener(new View.OnClickListener() { 

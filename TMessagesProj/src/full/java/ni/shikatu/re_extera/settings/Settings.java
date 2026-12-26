@@ -756,6 +756,55 @@ public final class Settings {
         putLong("stgram_dismissed_top_mention_key", key);
     }
 
+    public static boolean getSnowEffectEnabled() {
+        return getBool("stgram_snow_enabled", true);
+    }
+
+    public static void setSnowEffectEnabled(boolean v) {
+        putBool("stgram_snow_enabled", v);
+    }
+
+    // 0 = Kar Yağışı, 1 = Yoğun Kar, 2 = Havai Fişek
+    public static int getSnowMode() {
+        return getInt("stgram_snow_mode", 0);
+    }
+
+    public static void setSnowMode(int mode) {
+        putInt("stgram_snow_mode", mode);
+    }
+
+    public static boolean getSnowInChatBg() {
+        return getBool("stgram_snow_chat_bg", true);
+    }
+
+    public static void setSnowInChatBg(boolean v) {
+        putBool("stgram_snow_chat_bg", v);
+    }
+
+    public static boolean getSnowInActionBar() {
+        return getBool("stgram_snow_action_bar", true);
+    }
+
+    public static void setSnowInActionBar(boolean v) {
+        putBool("stgram_snow_action_bar", v);
+    }
+
+    public static String getQuickRepliesJson() {
+        return getString("stgram_quick_replies_json", "[]");
+    }
+
+    public static void setQuickRepliesJson(String json) {
+        putString("stgram_quick_replies_json", json != null ? json : "[]");
+    }
+
+    public static String getChatNotesJson() {
+        return getString("stgram_chat_notes_json", "{}");
+    }
+
+    public static void setChatNotesJson(String json) {
+        putString("stgram_chat_notes_json", json != null ? json : "{}");
+    }
+
     public static String exportAllSettingsJson() {
         try {
             org.json.JSONObject root = new org.json.JSONObject();

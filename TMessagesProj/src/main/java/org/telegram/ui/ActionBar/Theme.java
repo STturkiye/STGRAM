@@ -4590,7 +4590,9 @@ public class Theme {
     }
 
     public static boolean canStartHolidayAnimation() {
-        return canStartHolidayAnimation || ExteraConfig.getForceSnow();
+        return canStartHolidayAnimation
+                || ExteraConfig.getForceSnow()
+                || com.exteragram.messenger.plugins.PluginsController.isSnowEffectEnabled();
     }
 
     public static int getEventType() {
@@ -4621,30 +4623,43 @@ public class Theme {
     }
 
     public static Drawable getCurrentHolidayDrawable() {
-        if (true) { // todo fix position
-            return null;
+        boolean stgramSnow = com.exteragram.messenger.plugins.PluginsController.isSnowInActionBar();
+        if (!stgramSnow && !ExteraConfig.getForceSnow()) {
+            Calendar cal = Calendar.getInstance();
+            int m = cal.get(Calendar.MONTH);
+            int d = cal.get(Calendar.DAY_OF_MONTH);
+            boolean season = (m == Calendar.DECEMBER && d >= 15) || (m == Calendar.JANUARY && d <= 15);
+            if (!season) {
+                return null;
+            }
         }
-        if ((System.currentTimeMillis() - lastHolidayCheckTime) >= 60 * 1000) {
+        if ((System.currentTimeMillis() - lastHolidayCheckTime) >= 10 * 1000 || dialogs_holidayDrawable == null) {
             lastHolidayCheckTime = System.currentTimeMillis();
             Calendar calendar = Calendar.getInstance();
             calendar.setTimeInMillis(System.currentTimeMillis());
             int monthOfYear = calendar.get(Calendar.MONTH);
             int dayOfMonth = calendar.get(Calendar.DAY_OF_MONTH);
-            canStartHolidayAnimation = ((monthOfYear == Calendar.DECEMBER && dayOfMonth >= (BuildVars.DEBUG_PRIVATE_VERSION ? 29 : 31)) || (monthOfYear == Calendar.JANUARY && dayOfMonth == 1)) || ExteraConfig.getForceSnow();
-            if (dialogs_holidayDrawable == null) {
-                if (canStartHolidayAnimation) {
-                    boolean isUpperCase;
-                    try {
-                        isUpperCase = Character.isUpperCase(LocaleUtils.getActionBarTitle().charAt(0));
-                    } catch (Exception e) {
-                        isUpperCase = false;
+            canStartHolidayAnimation = ((monthOfYear == Calendar.DECEMBER && dayOfMonth >= 15) || (monthOfYear == Calendar.JANUARY && dayOfMonth <= 15))
+                    || ExteraConfig.getForceSnow()
+                    || stgramSnow;
+            if (dialogs_holidayDrawable == null && canStartHolidayAnimation) {
+                try {
+                    if (ApplicationLoader.applicationContext != null) {
+                        dialogs_holidayDrawable = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.newyear).mutate();
+                        setDrawableColorByKey(dialogs_holidayDrawable, key_actionBarDefaultTitle);
                     }
-                    dialogs_holidayDrawableOffsetX = -dp(2f);
-                    dialogs_holidayDrawableOffsetY = dp(isUpperCase ? 4.5f : 6.5f);
+                } catch (Throwable ignored) {}
+                boolean isUpperCase;
+                try {
+                    isUpperCase = Character.isUpperCase(LocaleUtils.getActionBarTitle().charAt(0));
+                } catch (Exception e) {
+                    isUpperCase = false;
                 }
+                dialogs_holidayDrawableOffsetX = -dp(2f);
+                dialogs_holidayDrawableOffsetY = dp(isUpperCase ? 4.5f : 6.5f);
             }
         }
-        return dialogs_holidayDrawable;
+        return canStartHolidayAnimation ? dialogs_holidayDrawable : null;
     }
 
     public static int getCurrentHolidayDrawableXOffset() {

@@ -171,16 +171,19 @@ public class SnowflakesEffect {
     }
 
     public void onDraw(View parent, Canvas canvas) {
-        if (parent == null || canvas == null || !LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
+        boolean explicitSnow = com.exteragram.messenger.plugins.PluginsController.isSnowEffectEnabled()
+                || com.exteragram.messenger.ExteraConfig.getForceSnow();
+        if (parent == null || canvas == null || (!explicitSnow && !LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND))) {
             return;
         }
         updateColors(); // cheap (cached), follows theme switches: owners never call it
 
+        final boolean heavySnow = com.exteragram.messenger.plugins.PluginsController.getSnowMode() == 1;
         final float parentArea = Math.max(1, parent.getMeasuredWidth() * parent.getMeasuredHeight());
         final float screenArea = Math.max(1, AndroidUtilities.displaySize.x * AndroidUtilities.displaySize.y);
-        final float areaScale = viewType == 1 ? Math.max(0.12f, Math.min(1.0f, parentArea / screenArea)) : 1.0f;
-        final int targetMaxCount = Math.max(1, Math.round(maxCount * areaScale));
-        final int createPerFrame = Math.max(1, Math.round((viewType == 0 ? 1 : 10) * areaScale));
+        final float areaScale = viewType == 1 ? Math.max(0.20f, Math.min(1.0f, parentArea / screenArea)) : 1.0f;
+        final int targetMaxCount = Math.min(maxCount, Math.max(1, Math.round(maxCount * areaScale * (heavySnow ? 1.0f : 0.72f))));
+        final int createPerFrame = Math.max(1, Math.round((viewType == 0 ? (heavySnow ? 3 : 2) : (heavySnow ? 14 : 8)) * areaScale));
 
         if (batchParticlesBuffer != null) {
             final int count = Math.min(targetMaxCount, particles.size());
@@ -237,8 +240,8 @@ public class SnowflakesEffect {
                     newParticle.alpha = 0.0f;
                     newParticle.currentTime = 0;
 
-                    newParticle.scale = Utilities.random.nextFloat() * 1.2f;
-                    newParticle.type = 0; // force 0 bruuuuuuuh Utilities.random.nextInt(2);
+                    newParticle.scale = 0.65f + Utilities.random.nextFloat() * 0.95f;
+                    newParticle.type = Utilities.random.nextInt(3) == 0 ? 0 : 1;
                     newParticle.paintType = Utilities.random.nextInt(2);
 
                     if (viewType == 0) {

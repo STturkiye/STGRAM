@@ -56,7 +56,11 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         SHOW_MESSAGE_DETAILS_MENU_ID,
         TRACK_CHAT_VISITS_ID,
         TRACK_MENTIONS_ID,
-        TRACK_CHAT_STATS_ID;
+        TRACK_CHAT_STATS_ID,
+        SNOW_ENABLED_ID,
+        SNOW_MODE_ID,
+        SNOW_CHAT_BG_ID,
+        SNOW_ACTION_BAR_ID;
 
         public int getId() {
             return ordinal() + 1;
@@ -514,6 +518,17 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asCheck(CustomizationIds.TRACK_MENTIONS_ID.getId(), Localization.TRACK_MENTIONS).setChecked(Settings.getTrackMentions()));
         items.add(UItem.asCheck(CustomizationIds.TRACK_CHAT_STATS_ID.getId(), Localization.TRACK_CHAT_STATS).setChecked(Settings.getTrackChatStats()));
         items.add(UItemUtils.asShadow());
+
+        items.add(UItem.asHeader("Kar ve Kış Animasyonları ❄️"));
+        items.add(UItem.asCheck(CustomizationIds.SNOW_ENABLED_ID.getId(), "Kar ve kış animasyonları").setChecked(Settings.getSnowEffectEnabled()));
+        if (Settings.getSnowEffectEnabled()) {
+            int mode = Settings.getSnowMode();
+            String modeLabel = mode == 1 ? "Yoğun Kar 🌨️" : (mode == 2 ? "Havai Fişek 🎆" : "Kar Yağışı ❄️");
+            items.add(UItem.asButton(CustomizationIds.SNOW_MODE_ID.getId(), "Animasyon Türü", modeLabel));
+            items.add(UItem.asCheck(CustomizationIds.SNOW_CHAT_BG_ID.getId(), "Sohbet arka planında kar yağışı").setChecked(Settings.getSnowInChatBg()));
+            items.add(UItem.asCheck(CustomizationIds.SNOW_ACTION_BAR_ID.getId(), "Üst çubukta kar ve yılbaşı ikonu").setChecked(Settings.getSnowInActionBar()));
+        }
+        items.add(UItem.asShadow("Açık ve koyu temaya göre otomatik görünür renk ayarlanır; 6 köşeli gerçek kar taneleri çizilir."));
         
         if (previewCell != null) {
             if (Settings.getTransparentDeletedMessages()) {
@@ -573,6 +588,30 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
             case TRACK_CHAT_STATS_ID:
                 Settings.setTrackChatStats(!Settings.getTrackChatStats());
                 refreshCheckBox(item, position, Settings.getTrackChatStats(), false);
+                break;
+            case SNOW_ENABLED_ID:
+                Settings.setSnowEffectEnabled(!Settings.getSnowEffectEnabled());
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                break;
+            case SNOW_MODE_ID: {
+                final String[] modes = {"Kar Yağışı ❄️", "Yoğun Kar 🌨️", "Havai Fişek 🎆"};
+                new AlertDialog.Builder(getParentActivity())
+                        .setTitle("Animasyon Türü")
+                        .setItems(modes, (d, which) -> {
+                            Settings.setSnowMode(which);
+                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                        })
+                        .setNegativeButton(Localization.CANCEL, null)
+                        .show();
+                break;
+            }
+            case SNOW_CHAT_BG_ID:
+                Settings.setSnowInChatBg(!Settings.getSnowInChatBg());
+                refreshCheckBox(item, position, Settings.getSnowInChatBg(), false);
+                break;
+            case SNOW_ACTION_BAR_ID:
+                Settings.setSnowInActionBar(!Settings.getSnowInActionBar());
+                refreshCheckBox(item, position, Settings.getSnowInActionBar(), false);
                 break;
         }
     }

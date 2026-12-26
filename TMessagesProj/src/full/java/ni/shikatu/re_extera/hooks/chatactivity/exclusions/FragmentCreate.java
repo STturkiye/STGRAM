@@ -250,6 +250,11 @@ public class FragmentCreate extends XC_MethodHook {
             ).show();
         }
 
+        @Override
+        public void exportChatSummary() {
+            ni.shikatu.re_extera.ui.ChatLogExporter.exportChatSummary(this.val$thisObject, this.val$dialog_id);
+        }
+
         @Override // ni.shikatu.re_extera.utils.ExceptionsPopupWrapper.Callback
         public void showFilteredPosts() {
             this.val$thisObject.presentFragment(new FilteredLogFragment());

@@ -53,6 +53,18 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
     }
 
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        android.content.Context heroCtx = getParentActivity() != null ? getParentActivity() : getContext();
+        if (heroCtx != null) {
+            items.add(UItemUtils.setTransparent(UItem.asCustom(90012, ni.shikatu.re_extera.ui.StgramDrawables.createHeroBanner(
+                    heroCtx,
+                    ni.shikatu.re_extera.ui.StgramDrawables.ICON_SHIELD,
+                    "Yedekleme ve Sistem",
+                    "TEStgram JSON ayar yedeği, veritabanı aktarımı ve yerel sistem ayarları",
+                    "VERİ & SİSTEM",
+                    0xFF004D40,
+                    0xFF00796B
+            )), true));
+        }
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(AdditionalIds.LOCAL_PREMIUM_ID.getId(), Localization.LOCAL_PREMIUM).setChecked(Settings.getLocalPremium() && !isPremium.isRealPremium(getCurrentAccount())), "reExteraLocalPremium", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(AdditionalIds.DISABLE_ADS_ID.getId(), Localization.DISABLE_ADS).setChecked(Settings.getDisableAds()), "reExteraDisableAds", this));
         items.add(UItemUtils.asShadow());

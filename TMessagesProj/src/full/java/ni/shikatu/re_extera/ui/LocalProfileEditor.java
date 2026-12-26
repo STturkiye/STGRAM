@@ -101,6 +101,28 @@ public final class LocalProfileEditor {
         return null;
     }
 
+    public static String getOverrideBio(long userId) {
+        try {
+            JSONObject o = getProfileOverride(userId);
+            if (o != null) {
+                String b = o.optString("bio", "");
+                if (!TextUtils.isEmpty(b)) {
+                    return b;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    public static boolean isLocalVerified(long userId) {
+        try {
+            JSONObject o = getProfileOverride(userId);
+            return o != null && o.optBoolean("localVerified", false);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     public static boolean shouldHideRealGifts(long dialogId) {
         try {
             JSONObject o = getProfileOverride(dialogId);
@@ -297,13 +319,18 @@ public final class LocalProfileEditor {
         final JSONObject existing = getProfileOverride(userId);
         final String curName = existing != null ? existing.optString("name", "") : "";
         final String curUser = existing != null ? existing.optString("username", "") : "";
+        final String curBio = existing != null ? existing.optString("bio", "") : "";
+        final boolean curVerified = existing != null && existing.optBoolean("localVerified", false);
         final boolean curHideGifts = existing != null && existing.optBoolean("hideGifts", false);
 
         String[] items = {
                 "Yerel Adı Değiştir" + (curName.isEmpty() ? "" : " (" + curName + ")"),
                 "Yerel @Kullanıcı Adı Değiştir" + (curUser.isEmpty() ? "" : " (@" + curUser + ")"),
+                "Yerel Biyografi (Hakkında) Değiştir" + (curBio.isEmpty() ? "" : " (Ayarlandı)"),
+                curVerified ? "Yerel Doğrulanmış Rozetini Kaldır" : "Yerel Doğrulanmış Rozeti Ekle (Test)",
                 "Yerel Test Hediyesi Ekle (Profile)",
                 curHideGifts ? "Gerçek Hediyeleri Göster" : "Gerçek Hediyeleri Gizle",
+                "Yerel Profil Özetini Gör",
                 "Yerel Profil Değişikliklerini Sıfırla"
         };
 
@@ -318,9 +345,31 @@ public final class LocalProfileEditor {
                             showTextEdit(fragment, userId, "username", "Yerel @Kullanıcı Adı (Test)", curUser);
                             break;
                         case 2:
-                            showQuickAddGift(fragment, userId);
+                            showTextEdit(fragment, userId, "bio", "Yerel Biyografi / Hakkında (Test)", curBio);
                             break;
                         case 3: {
+                            JSONObject root = loadRoot();
+                            JSONObject o = ensureProfileOverride(root, userId);
+                            boolean nextVer = !curVerified;
+                            try {
+                                TLRPC.User u = MessagesController.getInstance(account).getUser(userId);
+                                if (u != null && !o.has("origVerified")) {
+                                    o.put("origVerified", u.verified);
+                                }
+                                o.put("localVerified", nextVer);
+                                if (u != null) {
+                                    u.verified = nextVer || o.optBoolean("origVerified", false);
+                                }
+                            } catch (Throwable ignored) {}
+                            saveRoot(root);
+                            refreshProfile(account, userId);
+                            showBulletin(fragment, nextVer ? "Yerel doğrulanmış rozeti etkinleştirildi." : "Yerel doğrulanmış rozeti kaldırıldı.");
+                            break;
+                        }
+                        case 4:
+                            showQuickAddGift(fragment, userId);
+                            break;
+                        case 5: {
                             JSONObject root = loadRoot();
                             JSONObject o = ensureProfileOverride(root, userId);
                             try { o.put("hideGifts", !curHideGifts); } catch (Throwable ignored) {}
@@ -329,7 +378,17 @@ public final class LocalProfileEditor {
                             showBulletin(fragment, !curHideGifts ? "Gerçek hediyeler yerelde gizlendi." : "Gerçek hediyeler yeniden gösteriliyor.");
                             break;
                         }
-                        case 4: {
+                        case 6: {
+                            showProfileSummary(ctx, userId, existing);
+                            break;
+                        }
+                        case 7: {
+                            try {
+                                TLRPC.User u = MessagesController.getInstance(account).getUser(userId);
+                                if (u != null && existing != null && existing.has("origVerified")) {
+                                    u.verified = existing.optBoolean("origVerified", false);
+                                }
+                            } catch (Throwable ignored) {}
                             JSONObject root = loadRoot();
                             root.remove(String.valueOf(userId));
                             saveRoot(root);
@@ -340,6 +399,26 @@ public final class LocalProfileEditor {
                     }
                 })
                 .setNegativeButton("İptal", null)
+                .show();
+    }
+
+    private static void showProfileSummary(Context ctx, long userId, JSONObject o) {
+        int giftCount = 0;
+        if (o != null && o.optJSONArray("gifts") != null) {
+            giftCount = o.optJSONArray("gifts").length();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("Kullanıcı ID: ").append(userId).append("\n");
+        sb.append("Yerel Ad: ").append(o != null && !o.optString("name", "").isEmpty() ? o.optString("name") : "(Varsayılan)").append("\n");
+        sb.append("Yerel Kullanıcı Adı: ").append(o != null && !o.optString("username", "").isEmpty() ? "@" + o.optString("username") : "(Varsayılan)").append("\n");
+        sb.append("Yerel Biyografi: ").append(o != null && !o.optString("bio", "").isEmpty() ? o.optString("bio") : "(Varsayılan)").append("\n");
+        sb.append("Yerel Doğrulanmış Rozeti: ").append(o != null && o.optBoolean("localVerified", false) ? "Aktif" : "Kapalı").append("\n");
+        sb.append("Gerçek Hediyeleri Gizle: ").append(o != null && o.optBoolean("hideGifts", false) ? "Evet" : "Hayır").append("\n");
+        sb.append("Eklenen Yerel Hediye Sayısı: ").append(giftCount);
+        new AlertDialog.Builder(ctx)
+                .setTitle("Yerel Profil Özeti")
+                .setMessage(sb.toString())
+                .setPositiveButton("Tamam", null)
                 .show();
     }
 
@@ -395,8 +474,14 @@ public final class LocalProfileEditor {
     }
 
     private static void refreshProfile(int account, long userId) {
-        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_NAME | MessagesController.UPDATE_MASK_USER_PRINT);
+        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_NAME | MessagesController.UPDATE_MASK_USER_PRINT | MessagesController.UPDATE_MASK_STATUS);
         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.mainUserInfoChanged);
+        try {
+            TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(userId);
+            if (full != null) {
+                NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.userInfoDidLoad, userId, full);
+            }
+        } catch (Throwable ignored) {}
         StarsController.GiftsList gl = StarsController.getInstance(account).getProfileGiftsList(userId, false);
         if (gl != null) {
             gl.invalidate(false);

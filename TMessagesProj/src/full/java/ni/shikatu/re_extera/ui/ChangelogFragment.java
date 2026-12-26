@@ -1,0 +1,160 @@
+package ni.shikatu.re_extera.ui;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.drawable.GradientDrawable;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.util.ArrayList;
+import ni.shikatu.re_extera.settings.newui.BasePreferencesActivityExtended;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.BuildVars;
+import org.telegram.messenger.browser.Browser;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.UItem;
+import org.telegram.ui.Components.UniversalAdapter;
+
+/**
+ * Çizimli Sürüm ve Özellik Merkezi (Canvas Timeline Cards, zero emojis).
+ */
+public class ChangelogFragment extends BasePreferencesActivityExtended {
+    private static final int ID_HERO = 1;
+    private static final int ID_CARD_BASE = 100;
+    private static final int ID_COMMUNITY = 500;
+
+    private static final String[][] TIMELINE = {
+            {
+                    "13.2.2.3",
+                    "Gelişmiş Metin Araçları & Tam Görsel Bütünlük",
+                    "Mesaj menüsünde Metin Araçları (Analiz, Link/Etiket Ayıklama, Base64, SHA-256, Temiz Kopyala), Sohbet Özeti TXT Dışa Aktarma, tüm alt ekranlarda çizimli Canvas Hero Banner kartları, Yerel Biyografi editörü ve Çizimli Sürüm Merkezi."
+            },
+            {
+                    "13.2.2.2",
+                    "Onay Kalkanı, Yayıncı Modu ve Tarihe Hızlı Atlama",
+                    "NekoGram/Cherrygram esintili Onay Kalkanı (Sticker, GIF ve Arama öncesi koruma), Yayıncı Modu (tüm telefon numaralarını maskeleme) ve Sohbet 3-nokta STGRAM → Tarihe Hızlı Atla."
+            },
+            {
+                    "13.2.2.1",
+                    "Kalıcı İmza, Çizimli Kar/Vektör Arayüz ve Kasa Kilidi",
+                    "Kalıcı güncelleme imzası, gerçek 6 köşeli kar taneleri + 4 çizim parçacık şekli, sıfır ham emoji Canvas vektör motoru, Gizlilik Merkezi puan halkası, Sohbet Kilidi (SHA-256 PIN), Otomatik Yanıtlayıcı, Mesaj Yer İmleri, Hızlı Cevaplar ve Özel Sohbet Notları."
+            },
+            {
+                    "13.2.2",
+                    "Yerleşik Çekirdek, NekoGram Detayları ve Yerel Test",
+                    "Tamamen yerleşik Hayalet Modu & Casus çekirdeği, tek seferlik medya koruması, NekoGram tarzı Mesaj Bilgisi + JSON Kopyala, avatarlı/kategorili Sohbet Geçmişi, üstte Etiketleyenler paneli, Yerel Profil & Hediye Editörü ve temizlenmiş Yedek/Veri menüsü."
+            }
+    };
+
+    @Override
+    public String getTitle() {
+        return "TEStgram Sürüm Merkezi";
+    }
+
+    @Override
+    public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        items.clear();
+        Context ctx = getParentActivity();
+        if (ctx != null) {
+            items.add(UItem.asCustom(ID_HERO, StgramDrawables.createHeroBanner(
+                    ctx,
+                    StgramDrawables.ICON_SPARKLE,
+                    "TEStgram v" + BuildVars.BUILD_VERSION_STRING,
+                    "Kalıcı imzalı sürüm serisi · exteraGram 13.2.2 (GPL-3.0) tabanlı",
+                    "SÜRÜM ZAMAN ÇİZELGESİ",
+                    0xFF0D47A1,
+                    0xFF1976D2
+            )).setTransparent(true));
+        }
+
+        items.add(UItem.asHeader("Geliştirme Zaman Çizelgesi"));
+        if (ctx != null) {
+            for (int i = 0; i < TIMELINE.length; i++) {
+                items.add(UItem.asCustom(ID_CARD_BASE + i, buildTimelineCard(ctx, TIMELINE[i][0], TIMELINE[i][1], TIMELINE[i][2], i == 0, i == TIMELINE.length - 1)).setTransparent(true));
+            }
+        }
+        items.add(UItem.asHeader("Topluluk ve Eklenti Deposu"));
+        items.add(UItem.asButton(
+                ID_COMMUNITY,
+                StgramDrawables.createIcon(StgramDrawables.ICON_SHIELD, Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4), 22),
+                "STGRAM Topluluğu (@SMETPLHB) — Kanalı Aç"
+        ));
+        items.add(UItem.asShadow("Paket: testgram.com · 6 özel eklenti STturkiye/STGRAM-plugins deposunda ayrı yönetilir."));
+    }
+
+    private View buildTimelineCard(Context ctx, String version, String title, String desc, final boolean isFirst, final boolean isLast) {
+        final int accent = isFirst ? 0xFF2ECC71 : Theme.getColor(Theme.key_featuredStickers_addButton);
+        final int lineCol = Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 0.30f);
+
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(4), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
+
+        View timelineGutter = new View(ctx) {
+            private final Paint lp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint dp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint gp = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            {
+                lp.setColor(lineCol);
+                lp.setStrokeWidth(AndroidUtilities.dp(2));
+                dp.setColor(accent);
+                gp.setColor(Theme.multAlpha(accent, 0.25f));
+            }
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                float cx = getWidth() * 0.5f;
+                float cy = AndroidUtilities.dp(20);
+                if (!isFirst) canvas.drawLine(cx, 0, cx, cy, lp);
+                if (!isLast) canvas.drawLine(cx, cy, cx, getHeight(), lp);
+                canvas.drawCircle(cx, cy, AndroidUtilities.dp(9), gp);
+                canvas.drawCircle(cx, cy, AndroidUtilities.dp(5), dp);
+            }
+        };
+        row.addView(timelineGutter, LayoutHelper.createLinear(24, -1, 0, 0, 0, 10, 0));
+
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(AndroidUtilities.dp(14));
+        bg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        bg.setStroke(Math.max(1, AndroidUtilities.dp(0.75f)), Theme.getColor(Theme.key_divider));
+        card.setBackground(bg);
+
+        TextView verPill = new TextView(ctx);
+        verPill.setText("v" + version + (isFirst ? " · GÜNCEL" : ""));
+        verPill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f);
+        verPill.setTypeface(AndroidUtilities.bold());
+        verPill.setTextColor(accent);
+        card.addView(verPill);
+
+        TextView titleTv = new TextView(ctx);
+        titleTv.setText(title);
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
+        titleTv.setTypeface(AndroidUtilities.bold());
+        titleTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        card.addView(titleTv, LayoutHelper.createLinear(-1, -2, 0, 0, 3, 0, 4));
+
+        TextView descTv = new TextView(ctx);
+        descTv.setText(desc);
+        descTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        descTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        card.addView(descTv);
+
+        row.addView(card, LayoutHelper.createLinear(0, -2, 1f));
+        return row;
+    }
+
+    @Override
+    public void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id == ID_COMMUNITY && getParentActivity() != null) {
+            Browser.openUrl(getParentActivity(), "https://t.me/SMETPLHB");
+        }
+    }
+}

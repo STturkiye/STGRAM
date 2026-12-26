@@ -15,6 +15,7 @@ import ni.shikatu.re_extera.Main;
 import ni.shikatu.re_extera.localization.Localization;
 import ni.shikatu.re_extera.ui.AutoReplyFragment;
 import ni.shikatu.re_extera.ui.BookmarksFragment;
+import ni.shikatu.re_extera.ui.ChangelogFragment;
 import ni.shikatu.re_extera.ui.ChatStatsFragment;
 import ni.shikatu.re_extera.ui.ChatVaultFragment;
 import ni.shikatu.re_extera.ui.ChatVisitHistoryFragment;
@@ -67,7 +68,8 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         MENTIONS_BTN_ID,
         CHAT_STATS_BTN_ID,
         CUSTOMIZATION_BTN_ID,
-        ADDITIONAL_BTN_ID;
+        ADDITIONAL_BTN_ID,
+        CHANGELOG_BTN_ID;
 
         public int getId() {
             return ordinal() + 1;
@@ -139,6 +141,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItem.asHeader("Görünüm ve Yedekleme"));
         items.add(UItem.asButton(IDs.CUSTOMIZATION_BTN_ID.getId(), this.customizationIcon, Localization.CUSTOMIZATION));
         items.add(UItem.asButton(IDs.ADDITIONAL_BTN_ID.getId(), this.additionalIcon, Localization.OTHER));
+        items.add(UItem.asButton(IDs.CHANGELOG_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_SPARKLE, accent, 24), "TEStgram Sürüm Merkezi"));
         items.add(UItem.asShadow(LocaleUtils.fullyFormatText(String.format("%s · **v%s**", Localization.THANKS, Main.VERSION))));
     }
 
@@ -192,6 +195,9 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 break;
             case ADDITIONAL_BTN_ID:
                 presentFragment(new AdditionalFragment());
+                break;
+            case CHANGELOG_BTN_ID:
+                presentFragment(new ChangelogFragment());
                 break;
             default:
                 break;

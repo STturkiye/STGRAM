@@ -11587,7 +11587,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 versionRow = rowCount++;
             } else {
                 String username = UserObject.getPublicUsername(user);
-                boolean hasInfo = userInfo != null && !TextUtils.isEmpty(userInfo.about) || user != null && !TextUtils.isEmpty(username);
+                String stgramLocalBio = user != null ? com.exteragram.messenger.plugins.PluginsController.getLocalUserOverrideBio(user.id) : null;
+                boolean hasInfo = (userInfo != null && !TextUtils.isEmpty(userInfo.about)) || !TextUtils.isEmpty(stgramLocalBio) || (user != null && !TextUtils.isEmpty(username));
                 boolean hasPhone = user != null && (!TextUtils.isEmpty(user.phone) || !TextUtils.isEmpty(vcardPhone));
 
                 if (NowPlayingController.shouldShowCard(nowPlayingCardData)) {
@@ -11611,7 +11612,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if ((!isBot && (hasPhone || !hasInfo)) && (user.id != UserConfig.getInstance(currentAccount).getClientUserId() || !ExteraConfig.getHidePhoneNumber())) {
                     phoneRow = rowCount++;
                 }
-                if (userInfo != null && !TextUtils.isEmpty(userInfo.about)) {
+                if ((userInfo != null && !TextUtils.isEmpty(userInfo.about)) || !TextUtils.isEmpty(stgramLocalBio)) {
                     userInfoRow = rowCount++;
                 }
                 if (user != null && username != null) {
@@ -14648,8 +14649,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case VIEW_TYPE_ABOUT_LINK:
                     AboutLinkCell aboutLinkCell = (AboutLinkCell) holder.itemView;
                     if (position == userInfoRow) {
-                        TLRPC.User user = userInfo.user != null ? userInfo.user : getMessagesController().getUser(userInfo.id);
-                        aboutLinkCell.setTextAndValue(userInfo.about, LocaleController.getString(R.string.UserBio), true, needsDivider);
+                        TLRPC.User user = (userInfo != null && userInfo.user != null) ? userInfo.user : getMessagesController().getUser(userInfo != null ? userInfo.id : userId);
+                        String stgramBio = com.exteragram.messenger.plugins.PluginsController.getLocalUserOverrideBio(user != null ? user.id : userId);
+                        String bioText = !TextUtils.isEmpty(stgramBio) ? stgramBio : (userInfo != null ? userInfo.about : "");
+                        aboutLinkCell.setTextAndValue(bioText, LocaleController.getString(R.string.UserBio), true, needsDivider);
                         aboutLinkCell.setMoreButtonDisabled(UserObject.isUserSelf(user));
                     } else if (position == channelInfoRow) {
                         String text = chatInfo.about;
@@ -14659,8 +14662,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         aboutLinkCell.setTextAndValue(text, LocaleController.getString(R.string.DescriptionPlaceholder), true, needsDivider);
                         aboutLinkCell.setMoreButtonDisabled(false);
                     } else if (position == bioRow) {
+                        String stgramBio = com.exteragram.messenger.plugins.PluginsController.getLocalUserOverrideBio(userId);
                         String value;
-                        if (userInfo == null || !TextUtils.isEmpty(userInfo.about)) {
+                        if (!TextUtils.isEmpty(stgramBio)) {
+                            aboutLinkCell.setTextAndValue(stgramBio, LocaleController.getString(R.string.UserBio), true, needsDivider);
+                            currentBio = stgramBio;
+                        } else if (userInfo == null || !TextUtils.isEmpty(userInfo.about)) {
                             value = userInfo == null ? LocaleController.getString(R.string.Loading) : userInfo.about;
                             aboutLinkCell.setTextAndValue(value, LocaleController.getString(R.string.UserBio), true, needsDivider);
                             currentBio = userInfo != null ? userInfo.about : null;

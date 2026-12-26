@@ -104,6 +104,14 @@ public class FillMessageMenu extends XC_MethodHook {
             items.add("Yer İmine Kaydet");
             options.add(Integer.valueOf(ProcessSelectedOption.OPT_BOOKMARK));
         }
+        boolean hasTextForTools = (msgObj.messageOwner != null && msgObj.messageOwner.message != null && !msgObj.messageOwner.message.isEmpty())
+                || (msgObj.caption != null && msgObj.caption.length() > 0)
+                || (msgObj.messageText != null && msgObj.messageText.length() > 0);
+        if (hasTextForTools && !options.contains(ProcessSelectedOption.OPT_TEXT_TOOLS)) {
+            icons.add(Integer.valueOf(Res.drawable("msg_log", R.drawable.msg_log)));
+            items.add("Metin Araçları");
+            options.add(Integer.valueOf(ProcessSelectedOption.OPT_TEXT_TOOLS));
+        }
         if (Settings.getLocalMessageEditEnabled() && msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_LOCAL_EDIT)) {
             icons.add(Integer.valueOf(Res.drawable("msg_edit", R.drawable.msg_edit)));
             items.add("Yerel Düzenle / Rol Yap (Test)");

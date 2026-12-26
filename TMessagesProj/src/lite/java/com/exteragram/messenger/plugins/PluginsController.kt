@@ -292,6 +292,9 @@ class PluginsController private constructor() : PluginsHooks {
         fun getLocalUserOverrideUsername(userId: Long): String? = null
 
         @JvmStatic
+        fun getLocalUserOverrideBio(userId: Long): String? = null
+
+        @JvmStatic
         fun handleLocalEditorActivityResult(
             activity: Any?,
             requestCode: Int,

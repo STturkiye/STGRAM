@@ -147,6 +147,19 @@ public class GhostFragment extends BasePreferencesActivityExtended {
     }
 
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        Context heroCtx = getParentActivity() != null ? getParentActivity() : getContext();
+        if (heroCtx != null) {
+            boolean active = Settings.getGhostModeEnabledGlobal();
+            items.add(UItemUtils.setTransparent(UItem.asCustom(90010, ni.shikatu.re_extera.ui.StgramDrawables.createHeroBanner(
+                    heroCtx,
+                    ni.shikatu.re_extera.ui.StgramDrawables.ICON_GHOST,
+                    Localization.GHOST_MODE,
+                    "Çevrimiçi, yazıyor, okundu bilgisi ve hikaye görüntüleme kontrolü",
+                    active ? ("AKTİF · " + Settings.countOfGhost() + "/5 KATMAN") : "PASİF",
+                    active ? 0xFF1A237E : 0xFF263238,
+                    active ? 0xFF3949AB : 0xFF455A64
+            )), true));
+        }
         items.add(UItemUtils.setLinkAlias(ghostUItem(), "reExteraGhostMode", this));
         if (this.isGhostExpanded) {
             items.add(UItem.asRoundCheckbox(GhostIds.GHOST_HIDE_ONLINE_ID.getId(), Localization.HIDE_ONLINE_STATUS)

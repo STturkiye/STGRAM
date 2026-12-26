@@ -71,6 +71,18 @@ public class ShadowbanFragment extends BasePreferencesActivity {
     }
 
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        Context heroCtx = getParentActivity() != null ? getParentActivity() : getContext();
+        if (heroCtx != null) {
+            items.add(ni.shikatu.re_extera.utils.UItemUtils.setTransparent(UItem.asCustom(-90014, StgramDrawables.createHeroBanner(
+                    heroCtx,
+                    StgramDrawables.ICON_SHIELD,
+                    Localization.SHADOWBAN,
+                    "Engellemeden sessizce gizlenen kullanıcıları ve grup mesajlarını yönet",
+                    this.shadowbanned.size() + " GİZLİ KULLANICI",
+                    0xFF212121,
+                    0xFF424242
+            )), true));
+        }
         if (this.shadowbanned.isEmpty()) {
             items.add(UItem.asCustom(createEmptyView(getContext())));
             return;

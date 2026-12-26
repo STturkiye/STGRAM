@@ -152,6 +152,19 @@ public class RegexFiltersFragment extends BasePreferencesActivity {
     }
 
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        Context heroCtx = getParentActivity() != null ? getParentActivity() : getContext();
+        if (heroCtx != null) {
+            boolean active = Settings.getFiltersEnabled();
+            items.add(UItemUtils.setTransparent(UItem.asCustom(-90013, StgramDrawables.createHeroBanner(
+                    heroCtx,
+                    StgramDrawables.ICON_BOLT,
+                    Localization.FILTERS,
+                    "Regex kurallarıyla reklamları, istenmeyen mesajları ve spamı otomatik gizle",
+                    active ? (this.filters.size() + " KURAL AKTİF") : "FİLTRE PASİF",
+                    0xFFBF360C,
+                    0xFFE65100
+            )), true));
+        }
         items.add(UItemUtils.setLinkAlias(filtersUItem(), "reExteraFiltersEnable", this));
         if (this.isFiltersExpanded) {
             items.add(UItem.asRoundCheckbox(ID_SHOW_CHECK_FILTERS, Localization.SHOW_TEST_FILTERS_MENU)
@@ -180,6 +193,9 @@ public class RegexFiltersFragment extends BasePreferencesActivity {
     }
 
     public void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id < 0) {
+            return;
+        }
         int filterIndex;
         if (item.id == ID_ENABLE_FILTERS) {
             UItemUtils.bindSwitch(item.id, view);

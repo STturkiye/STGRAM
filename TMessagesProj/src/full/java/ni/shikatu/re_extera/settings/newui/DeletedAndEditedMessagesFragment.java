@@ -50,6 +50,19 @@ public class DeletedAndEditedMessagesFragment extends BasePreferencesActivityExt
     }
 
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        android.content.Context heroCtx = getParentActivity() != null ? getParentActivity() : getContext();
+        if (heroCtx != null) {
+            boolean active = Settings.getSaveDeletedMessages();
+            items.add(UItemUtils.setTransparent(UItem.asCustom(90011, ni.shikatu.re_extera.ui.StgramDrawables.createHeroBanner(
+                    heroCtx,
+                    ni.shikatu.re_extera.ui.StgramDrawables.ICON_FLAME,
+                    Localization.SPY,
+                    "Silinen mesajları, düzenleme geçmişini ve tek seferlik medyaları cihazda koru",
+                    active ? "KORUMA AKTİF" : "PASİF",
+                    0xFF6A1B9A,
+                    0xFF8E24AA
+            )), true));
+        }
         items.add(UItemUtils.setLinkAlias(UItemUtils.asCheck(DeletedAndEditedIds.SAVE_DELETED_MESSAGES_ID.getId(), Localization.SAVE_DELETED_MESSAGES, Localization.HOLD_FOR_ADDITIONAL_SETTINGS, true).setChecked(Settings.getSaveDeletedMessages()), "reExteraSaveDeletedMessages", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(DeletedAndEditedIds.EXCLUSIONS_ID.getId(), Localization.EXCLUSIONS), "reExteraDeletedExclusions", this));
         items.add(UItemUtils.asShadow());

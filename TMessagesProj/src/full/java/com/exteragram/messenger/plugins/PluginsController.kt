@@ -1452,6 +1452,15 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun getLocalUserOverrideBio(userId: Long): String? {
+            return try {
+                ni.shikatu.re_extera.ui.LocalProfileEditor.getOverrideBio(userId)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        @JvmStatic
         fun handleLocalEditorActivityResult(
             activity: Any?,
             requestCode: Int,

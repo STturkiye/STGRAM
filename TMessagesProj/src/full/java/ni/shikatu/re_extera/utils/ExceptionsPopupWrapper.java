@@ -47,6 +47,8 @@ public class ExceptionsPopupWrapper {
 
         void openJumpToDate();
 
+        void exportChatSummary();
+
         void showFilteredPosts();
 
         void openFilterSettings();
@@ -162,6 +164,14 @@ public class ExceptionsPopupWrapper {
             public void onClick(View view) {
                 callback.dismiss();
                 callback.openJumpToDate();
+            }
+        });
+        ActionBarMenuSubItem itemExportChat = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_download", R.drawable.msg_download), "Sohbet Özeti Dışa Aktar (TXT)", false, resourcesProvider);
+        itemExportChat.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.exportChatSummary();
             }
         });
         if (Settings.getLocalMessageEditEnabled()) {

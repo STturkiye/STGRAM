@@ -34,6 +34,7 @@ public class ProcessSelectedOption extends XC_MethodHook {
     public static final int OPT_MESSAGE_DETAILS = 7272;
     public static final int OPT_LOCAL_EDIT = 7373;
     public static final int OPT_BOOKMARK = 7474;
+    public static final int OPT_TEXT_TOOLS = 7575;
     private static final Field SELECTED_OBJECT_FIELD;
     public static MessageObject selectedObject;
 
@@ -111,6 +112,14 @@ public class ProcessSelectedOption extends XC_MethodHook {
                             .createSimpleBulletin(org.telegram.messenger.R.raw.info, "Mesaj yer imlerine kaydedildi.")
                             .show();
                 } catch (Throwable ignored) {}
+            }
+            param.setResult(null);
+            return;
+        }
+        if (option == OPT_TEXT_TOOLS) {
+            MessageObject target = messageObject != null ? messageObject : selectedObject;
+            if (target != null && thisObj.getParentActivity() != null) {
+                ni.shikatu.re_extera.ui.TextToolsHelper.show(thisObj.getParentActivity(), target);
             }
             param.setResult(null);
             return;
@@ -213,7 +222,7 @@ public class ProcessSelectedOption extends XC_MethodHook {
         StringBuilder sb = new StringBuilder();
         if (savedTtl > 0) {
             String ttlDesc = savedTtl == Integer.MAX_VALUE ? "Tek seferlik (1 görüntüleme)" : (savedTtl + " saniye süreli");
-            sb.append("\uD83D\uDD25 Medya türü: ").append(ttlDesc).append("\n");
+            sb.append("Medya türü: ").append(ttlDesc).append("\n");
             sb.append("Durum: Yerel olarak korundu (süresi dolmaz)\n\n");
         }
         sb.append("Mesaj ID: ").append(mid).append("\n");
@@ -234,7 +243,7 @@ public class ProcessSelectedOption extends XC_MethodHook {
         }
         final String detailsText = sb.toString();
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle(focusOneTime ? "\uD83D\uDD25 Tek Seferlik Medya Bilgisi" : Localization.MESSAGE_DETAILS);
+        builder.setTitle(focusOneTime ? "Tek Seferlik Medya Bilgisi" : Localization.MESSAGE_DETAILS);
         builder.setMessage(detailsText);
         builder.setPositiveButton(Localization.COPY_TEXT, (d, w) -> {
             AndroidUtilities.addToClipboard(detailsText);

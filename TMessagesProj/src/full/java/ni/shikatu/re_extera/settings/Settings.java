@@ -918,6 +918,32 @@ public final class Settings {
         putBool("stgram_streamer_mode", v);
     }
 
+    // 0=Varsayılan, 1=Yer İmine Kaydet, 2=Mesaj Bilgisi, 3=Metin Araçları, 4=Metni Kopyala, 5=Yerel Düzenle, 6=Hesap/DC Kartı, 7=Devre Dışı
+    public static int getDoubleTapAction() {
+        return getInt("stgram_double_tap_action", 0);
+    }
+
+    public static void setDoubleTapAction(int action) {
+        putInt("stgram_double_tap_action", Math.max(0, Math.min(7, action)));
+    }
+
+    public static boolean getAutoMuteUnknown() {
+        return getBool("stgram_auto_mute_unknown", false);
+    }
+
+    public static void setAutoMuteUnknown(boolean v) {
+        putBool("stgram_auto_mute_unknown", v);
+    }
+
+    // 0=Varsayılan, 1=Okyanus, 2=Gece Moru, 3=Zümrüt, 4=Kızıl Alev, 5=Kehribar
+    public static int getCardThemePreset() {
+        return getInt("stgram_card_theme_preset", 0);
+    }
+
+    public static void setCardThemePreset(int preset) {
+        putInt("stgram_card_theme_preset", Math.max(0, Math.min(5, preset)));
+    }
+
     public static String exportAllSettingsJson() {
         try {
             org.json.JSONObject root = new org.json.JSONObject();

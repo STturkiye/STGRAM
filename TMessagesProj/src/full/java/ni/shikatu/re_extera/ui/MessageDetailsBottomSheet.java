@@ -223,10 +223,26 @@ public class MessageDetailsBottomSheet extends BottomSheet {
                     String un = UserObject.getPublicUsername(u);
                     if (!TextUtils.isEmpty(un)) addRow(sCard, "Kullanıcı Adı", "@" + un);
                     if (u.photo != null && u.photo.dc_id > 0) {
-                        addRow(sCard, "Veri Merkezi (DC)", "DC " + u.photo.dc_id);
+                        addRow(sCard, "Veri Merkezi (DC)", AccountInfoBottomSheet.formatDc(u.photo.dc_id));
                     }
+                    addRow(sCard, "Tahmini Hesap Açılışı", AccountInfoBottomSheet.estimateCreationDate(senderId));
                     if (u.bot) addRow(sCard, "Tür", "Bot");
                 }
+                final long finalSenderId = senderId;
+                final int finalAcc = msg.currentAccount;
+                TextView openAccountCardBtn = new TextView(ctx);
+                openAccountCardBtn.setText("Hesap / DC Bilgi Kartını Aç");
+                openAccountCardBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+                openAccountCardBtn.setTypeface(AndroidUtilities.bold());
+                openAccountCardBtn.setGravity(Gravity.CENTER);
+                openAccountCardBtn.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+                openAccountCardBtn.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+                openAccountCardBtn.setBackground(Theme.getSelectorDrawable(false));
+                openAccountCardBtn.setOnClickListener(v -> AccountInfoBottomSheet.show(ctx, finalAcc, finalSenderId));
+                View divBtn = new View(ctx);
+                divBtn.setBackgroundColor(Theme.getColor(Theme.key_divider));
+                sCard.addView(divBtn, LayoutHelper.createLinear(-1, 1, 0, 14, 0, 14, 0));
+                sCard.addView(openAccountCardBtn, LayoutHelper.createLinear(-1, -2));
             } else {
                 TLRPC.Chat c = mc.getChat(-senderId);
                 if (c != null) {

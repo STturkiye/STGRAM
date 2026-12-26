@@ -1597,6 +1597,77 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun getStgramDoubleTapAction(): Int {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getDoubleTapAction()
+            } catch (_: Throwable) {
+                0
+            }
+        }
+
+        @JvmStatic
+        fun handleStgramDoubleTap(chatActivityObj: Any?, msgObj: Any?, action: Int): Boolean {
+            if (action <= 0 || chatActivityObj !is org.telegram.ui.ChatActivity || msgObj !is org.telegram.messenger.MessageObject) {
+                return false
+            }
+            return try {
+                val act = chatActivityObj.parentActivity ?: return true
+                when (action) {
+                    1 -> {
+                        ni.shikatu.re_extera.ui.BookmarksFragment.addBookmark(msgObj)
+                        try {
+                            org.telegram.ui.Components.BulletinFactory.of(chatActivityObj)
+                                .createSimpleBulletin(org.telegram.messenger.R.raw.info, "Mesaj yer imlerine kaydedildi.")
+                                .show()
+                        } catch (_: Throwable) {}
+                        true
+                    }
+                    2 -> {
+                        ni.shikatu.re_extera.ui.MessageDetailsBottomSheet.show(act, msgObj)
+                        true
+                    }
+                    3 -> {
+                        ni.shikatu.re_extera.ui.TextToolsHelper.show(act, msgObj)
+                        true
+                    }
+                    4 -> {
+                        val txt = when {
+                            msgObj.messageOwner != null && !android.text.TextUtils.isEmpty(msgObj.messageOwner.message) -> msgObj.messageOwner.message
+                            msgObj.caption != null && msgObj.caption.isNotEmpty() -> msgObj.caption.toString()
+                            msgObj.messageText != null -> msgObj.messageText.toString()
+                            else -> ""
+                        }
+                        if (txt.isNotEmpty()) {
+                            org.telegram.messenger.AndroidUtilities.addToClipboard(txt)
+                            try {
+                                org.telegram.ui.Components.BulletinFactory.of(chatActivityObj)
+                                    .createSimpleBulletin(org.telegram.messenger.R.raw.copy, "Mesaj metni kopyalandı.")
+                                    .show()
+                            } catch (_: Throwable) {}
+                        }
+                        true
+                    }
+                    5 -> {
+                        ni.shikatu.re_extera.ui.LocalMessageEditor.showLocalActionsSheet(chatActivityObj, msgObj)
+                        true
+                    }
+                    6 -> {
+                        val senderId = if (msgObj.messageOwner != null) org.telegram.messenger.MessageObject.getFromChatId(msgObj.messageOwner) else 0L
+                        val targetId = if (senderId > 0) senderId else msgObj.dialogId
+                        if (targetId > 0) {
+                            ni.shikatu.re_extera.ui.AccountInfoBottomSheet.show(act, chatActivityObj.currentAccount, targetId)
+                        }
+                        true
+                    }
+                    7 -> true
+                    else -> false
+                }
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return try {
                 initNativeFeatures()

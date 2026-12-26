@@ -31,6 +31,7 @@ public class PrivacyCenterFragment extends BasePreferencesActivityExtended {
     private static final int ID_DISABLE_ADS = 6;
     private static final int ID_STREAMER_MODE = 10;
     private static final int ID_CONFIRM_SHIELD = 11;
+    private static final int ID_AUTO_MUTE_UNKNOWN = 12;
     private static final int ID_CLEAR_VISITS = 7;
     private static final int ID_CLEAR_MENTIONS = 8;
     private static final int ID_CLEAR_LOCAL_TESTS = 9;
@@ -70,6 +71,7 @@ public class PrivacyCenterFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asCheck(ID_NO_FORWARD, "İletim/kopyalama kısıtlarını kaldır").setChecked(Settings.noForward()));
         items.add(UItem.asCheck(ID_DISABLE_ADS, "Sponsorlu reklamları gizle").setChecked(Settings.getDisableAds()));
         items.add(UItem.asCheck(ID_STREAMER_MODE, "Yayıncı modu (Telefon numarasını maskele)").setChecked(Settings.getStreamerMode()));
+        items.add(UItem.asCheck(ID_AUTO_MUTE_UNKNOWN, "Bilinmeyen yeni özel sohbetleri otomatik sessize al").setChecked(Settings.getAutoMuteUnknown()));
         items.add(UItem.asButton(ID_CONFIRM_SHIELD, R.drawable.msg_secret, "Onay Kalkanı (Sticker / GIF / Arama)", "Yanlışlıkla gönderimi engelle"));
         items.add(UItem.asShadow());
 
@@ -130,6 +132,11 @@ public class PrivacyCenterFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_CONFIRM_SHIELD:
                 presentFragment(new ConfirmShieldFragment());
+                break;
+            case ID_AUTO_MUTE_UNKNOWN:
+                Settings.setAutoMuteUnknown(!Settings.getAutoMuteUnknown());
+                reload();
+                showInfo(Settings.getAutoMuteUnknown() ? "Rehberde olmayan yeni sohbetler otomatik sessize alınacak." : "Otomatik sessize alma kapatıldı.");
                 break;
             case ID_CLEAR_VISITS:
                 confirmAction("Ziyaret Geçmişini Temizle", "Tüm sohbet ziyaret geçmişi silinsin mi?", () -> {

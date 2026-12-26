@@ -62,7 +62,9 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         SNOW_MODE_ID,
         SNOW_SHAPE_ID,
         SNOW_CHAT_BG_ID,
-        SNOW_ACTION_BAR_ID;
+        SNOW_ACTION_BAR_ID,
+        CARD_PALETTE_ID,
+        HD_PHOTO_DEFAULT_ID;
 
         public int getId() {
             return ordinal() + 1;
@@ -513,6 +515,18 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         
         items.add(UItemUtils.asShadow());
         items.add(UItem.asHeader(Localization.STGRAM_CUSTOMIZATION));
+        if (getParentActivity() != null) {
+            items.add(UItem.asCustom(CustomizationIds.CARD_PALETTE_ID.getId(), ni.shikatu.re_extera.ui.StgramDrawables.createPaletteSelectorCard(
+                    getParentActivity(),
+                    Settings.getCardThemePreset(),
+                    () -> {
+                        if (listView != null && listView.adapter != null) {
+                            listView.adapter.update(true);
+                        }
+                    }
+            )).setTransparent(true));
+        }
+        items.add(UItem.asCheck(CustomizationIds.HD_PHOTO_DEFAULT_ID.getId(), "Fotoğrafları varsayılan HD (Yüksek Kalite) gönder").setChecked(org.telegram.messenger.SharedConfig.photoHighQualityDefault));
         items.add(UItem.asCheck(CustomizationIds.SHOW_GHOST_IN_TITLE_ID.getId(), Localization.SHOW_GHOST_IN_TITLE).setChecked(Settings.getShowGhostInTitle()));
         items.add(UItem.asCheck(CustomizationIds.BLOCK_SCREENSHOT_NOTICE_ID.getId(), Localization.BLOCK_SCREENSHOT_NOTICE).setChecked(Settings.getBlockScreenshotNotice()));
         items.add(UItem.asCheck(CustomizationIds.SHOW_MESSAGE_DETAILS_MENU_ID.getId(), Localization.SHOW_MESSAGE_DETAILS_MENU).setChecked(Settings.getShowMessageDetailsInMenu()));
@@ -633,6 +647,12 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
             case SNOW_ACTION_BAR_ID:
                 Settings.setSnowInActionBar(!Settings.getSnowInActionBar());
                 refreshCheckBox(item, position, Settings.getSnowInActionBar(), false);
+                break;
+            case HD_PHOTO_DEFAULT_ID:
+                boolean nextHd = !org.telegram.messenger.SharedConfig.photoHighQualityDefault;
+                org.telegram.messenger.SharedConfig.photoHighQualityDefault = nextHd;
+                org.telegram.messenger.MessagesController.getGlobalMainSettings().edit().putBoolean("photoHighQualityDefault", nextHd).apply();
+                refreshCheckBox(item, position, nextHd, false);
                 break;
         }
     }

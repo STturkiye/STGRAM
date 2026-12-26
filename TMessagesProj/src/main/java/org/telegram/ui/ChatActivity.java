@@ -2203,6 +2203,10 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 return false;
             }
+            int stgramDtap = com.exteragram.messenger.plugins.PluginsController.getStgramDoubleTapAction();
+            if (stgramDtap > 0) {
+                return messageObject != null && !messageObject.isDateObject && !messageObject.isSponsored();
+            }
             boolean isOutOwner = messageObject.isOutOwner();
             boolean canUseMyAction = isOutOwner || (isChannel() && currentChat != null && ChatObject.canSendMessages(currentChat));
             if (isFeedSearch() && !FeedMessageUtils.isAllowedDoubleTapAction(DoubleTapUtils.getActionId(
@@ -2244,6 +2248,10 @@ public class ChatActivity extends BaseFragment implements
                     return;
                 }
             } else {
+                return;
+            }
+            int stgramDtap = com.exteragram.messenger.plugins.PluginsController.getStgramDoubleTapAction();
+            if (stgramDtap > 0 && com.exteragram.messenger.plugins.PluginsController.handleStgramDoubleTap(ChatActivity.this, messageObject, stgramDtap)) {
                 return;
             }
             boolean isOutOwner = messageObject.isOutOwner();

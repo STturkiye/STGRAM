@@ -21,6 +21,7 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
     private static final int ID_VAULT = 12;
     private static final int ID_AUTO_REPLY = 13;
     private static final int ID_BOOKMARKS = 14;
+    private static final int ID_DOUBLE_TAP = 15;
     private static final int ID_FOLDERS = 9;
     private static final int ID_VISITS = 4;
     private static final int ID_MENTIONS = 5;
@@ -57,6 +58,7 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asCheck(ID_LOCAL_MSG_EDIT, "Yerel mesaj düzenleme / rol yapma (Test)").setChecked(Settings.getLocalMessageEditEnabled()));
         items.add(UItem.asCheck(ID_CONTACTS_LP_HISTORY, "Kişilere basılı tutunca sohbet geçmişi").setChecked(Settings.getContactsLongPressHistory()));
         items.add(UItem.asCheck(ID_TOP_MENTIONS_PANEL, "Ana ekranda üstte etiketleyenler paneli").setChecked(Settings.getShowTopMentionsPanel()));
+        items.add(UItem.asButton(ID_DOUBLE_TAP, R.drawable.msg_reactions, "Çift Dokunma Özel Aksiyonu", getDoubleTapLabel(Settings.getDoubleTapAction())));
         items.add(UItem.asButton(ID_CORRECTION, R.drawable.msg_edit, "Düzeltme", "Profil, yıldız, hediye ve yerel medya"));
         items.add(UItem.asButton(ID_VAULT, R.drawable.msg_secret, "Sohbet Kilidi (Kasa)", Settings.getVaultEnabled() ? "Aktif" : "Kapalı"));
         items.add(UItem.asButton(ID_AUTO_REPLY, R.drawable.msg_recent, "Otomatik Yanıtlayıcı (Meşgul Modu)", Settings.getAutoReplyEnabled() ? "Aktif" : "Kapalı"));
@@ -88,6 +90,9 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
             case ID_TOP_MENTIONS_PANEL:
                 Settings.setShowTopMentionsPanel(!Settings.getShowTopMentionsPanel());
                 refreshCheckBox(item, position, Settings.getShowTopMentionsPanel(), false);
+                break;
+            case ID_DOUBLE_TAP:
+                showDoubleTapPicker();
                 break;
             case ID_FOLDERS:
                 presentFragment(new org.telegram.ui.FiltersSetupActivity());
@@ -125,5 +130,36 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
             default:
                 break;
         }
+    }
+
+    private static final String[] DOUBLE_TAP_LABELS = {
+            "Varsayılan (Tepki / exteraGram)",
+            "Yer İmine Kaydet",
+            "Mesaj Bilgisi (NekoGram Kartı)",
+            "Metin Araçları (Analiz / Base64)",
+            "Metni Hızlı Kopyala",
+            "Yerel Düzenle / Rol Yap (Test)",
+            "Gönderen Hesap / DC Bilgi Kartı",
+            "Çift Dokunmayı Devre Dışı Bırak"
+    };
+
+    private static String getDoubleTapLabel(int idx) {
+        if (idx < 0 || idx >= DOUBLE_TAP_LABELS.length) return DOUBLE_TAP_LABELS[0];
+        return DOUBLE_TAP_LABELS[idx];
+    }
+
+    private void showDoubleTapPicker() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(ctx)
+                .setTitle("Çift Dokunma Özel Aksiyonu")
+                .setItems(DOUBLE_TAP_LABELS, (d, which) -> {
+                    Settings.setDoubleTapAction(which);
+                    if (listView != null && listView.adapter != null) {
+                        listView.adapter.update(true);
+                    }
+                })
+                .setNegativeButton("İptal", null)
+                .show();
     }
 }

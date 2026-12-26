@@ -336,6 +336,12 @@ class PluginsController private constructor() : PluginsHooks {
         fun confirmBeforeSend(ctx: android.content.Context?, kind: Int, onConfirm: Runnable?): Boolean = false
 
         @JvmStatic
+        fun getStgramDoubleTapAction(): Int = 0
+
+        @JvmStatic
+        fun handleStgramDoubleTap(chatActivityObj: Any?, msgObj: Any?, action: Int): Boolean = false
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return false
         }

@@ -55,6 +55,14 @@ public class ProfileMenuShadowban extends XC_MethodHook {
                         ni.shikatu.re_extera.ui.ChatNotesFragment.showNoteDialog(activity, userId, "", null);
                     }
                 });
+                ActionBarMenuSubItem dcInfoItem = otherItem.addSubItem(0, Res.drawable("msg_info", R.drawable.msg_info), "Hesap / DC Bilgi Kartı");
+                dcInfoItem.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        otherItem.closeSubMenu();
+                        ni.shikatu.re_extera.ui.AccountInfoBottomSheet.show(activity.getParentActivity(), currentAccount, userId);
+                    }
+                });
                 if (ShadowbanCache.isShadowbanned(userId)) {
                     ActionBarMenuSubItem subItem = otherItem.addSubItem(0, Res.drawable("msg_block2", R.drawable.msg_block2), Localization.REMOVE_FROM_SHADOWBAN);
                     subItem.setOnClickListener(new View.OnClickListener() { 

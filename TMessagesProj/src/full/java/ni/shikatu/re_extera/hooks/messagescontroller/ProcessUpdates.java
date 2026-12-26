@@ -21,6 +21,7 @@ public class ProcessUpdates extends XC_MethodHook {
     private final ReExteraDb redb = ReExteraDb.get();
     private static final java.util.concurrent.atomic.AtomicBoolean isStatusUpdateQueued = new java.util.concurrent.atomic.AtomicBoolean(false);
     public static final java.util.Set<Integer> serverDeletedMessageIds = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<Integer, Boolean>());
+    private static final java.util.Set<Long> autoMutedUnknownDialogs = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<Long, Boolean>());
 
     public void beforeHookedMethod(XC_MethodHook.MethodHookParam param) {
         try {
@@ -191,9 +192,34 @@ public class ProcessUpdates extends XC_MethodHook {
                 }
             }
             ni.shikatu.re_extera.ui.AutoReplyFragment.maybeHandleIncoming(currentAccount, did, message, text);
+            maybeAutoMuteUnknown(currentAccount, did, message);
         } catch (Throwable t) {
             Main.log("recordMessageAnalytics error: %s", t.getMessage());
         }
+    }
+
+    private static void maybeAutoMuteUnknown(int currentAccount, long did, TLRPC.Message message) {
+        if (!ni.shikatu.re_extera.settings.Settings.getAutoMuteUnknown()) {
+            return;
+        }
+        if (message == null || message.out || did <= 0 || did == 777000L) {
+            return;
+        }
+        try {
+            long selfId = org.telegram.messenger.UserConfig.getInstance(currentAccount).getClientUserId();
+            if (did == selfId || autoMutedUnknownDialogs.contains(did)) {
+                return;
+            }
+            MessagesController mc = MessagesController.getInstance(currentAccount);
+            TLRPC.User u = mc.getUser(did);
+            if (u == null || u.contact || u.mutual_contact || u.bot || u.support) {
+                return;
+            }
+            if (!mc.isDialogMuted(did, 0)) {
+                autoMutedUnknownDialogs.add(did);
+                org.telegram.messenger.NotificationsController.getInstance(currentAccount).muteDialog(did, 0, true);
+            }
+        } catch (Throwable ignored) {}
     }
 
     private static String resolvePeerName(org.telegram.messenger.MessagesController mc, long id) {

@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.4",
+                    "NekoGram / OctoGram / Cherrygram Güç Paketi",
+                    "Çift Dokunma Özel Aksiyonu (7 mod), Çizimli Hesap / DC & Kayıt Tarihi Tahmin Kartı (Profil 3-nokta ve Mesaj Bilgisi), Bilinmeyen Yeni Özel Sohbetleri Otomatik Sessize Alma, Varsayılan HD Fotoğraf Gönderimi ve tüm TEStgram kartlarını renklendiren Çizimli Tema Paleti Seçici."
+            },
+            {
                     "13.2.2.3",
                     "Gelişmiş Metin Araçları & Tam Görsel Bütünlük",
                     "Mesaj menüsünde Metin Araçları (Analiz, Link/Etiket Ayıklama, Base64, SHA-256, Temiz Kopyala), Sohbet Özeti TXT Dışa Aktarma, tüm alt ekranlarda çizimli Canvas Hero Banner kartları, Yerel Biyografi editörü ve Çizimli Sürüm Merkezi."

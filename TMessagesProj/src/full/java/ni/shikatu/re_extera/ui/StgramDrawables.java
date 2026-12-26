@@ -255,6 +255,7 @@ public final class StgramDrawables {
 
     /**
      * Rich gradient Hero Banner card with Canvas-drawn decorative geometric arcs and vector emblem.
+     * Respects global TEStgram Card Theme Preset (Settings.getCardThemePreset()) when non-zero!
      */
     public static View createHeroBanner(
             Context ctx,
@@ -262,9 +263,21 @@ public final class StgramDrawables {
             String title,
             String subtitle,
             String badgeText,
-            final int colorStart,
-            final int colorEnd
+            int colorStart,
+            int colorEnd
     ) {
+        int preset = 0;
+        try {
+            preset = ni.shikatu.re_extera.settings.Settings.getCardThemePreset();
+        } catch (Throwable ignored) {}
+        if (preset == 1) { colorStart = 0xFF0B3D91; colorEnd = 0xFF1E88E5; }
+        else if (preset == 2) { colorStart = 0xFF311B92; colorEnd = 0xFF7B1FA2; }
+        else if (preset == 3) { colorStart = 0xFF004D40; colorEnd = 0xFF00897B; }
+        else if (preset == 4) { colorStart = 0xFF8E0000; colorEnd = 0xFFE53935; }
+        else if (preset == 5) { colorStart = 0xFFB26A00; colorEnd = 0xFFFFA000; }
+        final int finalStart = colorStart;
+        final int finalEnd = colorEnd;
+
         FrameLayout outer = new FrameLayout(ctx);
         outer.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(10), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
 
@@ -294,7 +307,7 @@ public final class StgramDrawables {
                 float h = getHeight();
                 float rad = AndroidUtilities.dp(18);
                 rect.set(0, 0, w, h);
-                bgPaint.setShader(new LinearGradient(0, 0, w, h, colorStart, colorEnd, Shader.TileMode.CLAMP));
+                bgPaint.setShader(new LinearGradient(0, 0, w, h, finalStart, finalEnd, Shader.TileMode.CLAMP));
                 canvas.drawRoundRect(rect, rad, rad, bgPaint);
 
                 canvas.save();
@@ -565,5 +578,97 @@ public final class StgramDrawables {
         };
         box.addView(bar, LayoutHelper.createLinear(-1, 7, 0, 0, 6, 0, 0));
         return box;
+    }
+
+    /**
+     * Interactive Canvas-drawn Card Theme Palette selector (zero emojis).
+     */
+    public static View createPaletteSelectorCard(Context ctx, final int selectedPreset, final Runnable onSelected) {
+        final String[] names = {"Varsayılan", "Okyanus", "Gece Moru", "Zümrüt", "Kızıl Alev", "Kehribar"};
+        final int[][] grads = {
+                {0xFF102A43, 0xFF334E68},
+                {0xFF0B3D91, 0xFF1E88E5},
+                {0xFF311B92, 0xFF7B1FA2},
+                {0xFF004D40, 0xFF00897B},
+                {0xFF8E0000, 0xFFE53935},
+                {0xFFB26A00, 0xFFFFA000}
+        };
+
+        LinearLayout wrap = new LinearLayout(ctx);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(8), AndroidUtilities.dp(14), AndroidUtilities.dp(8));
+
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setCornerRadius(AndroidUtilities.dp(16));
+        cardBg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        cardBg.setStroke(Math.max(1, AndroidUtilities.dp(0.75f)), Theme.getColor(Theme.key_divider));
+        card.setBackground(cardBg);
+
+        TextView label = new TextView(ctx);
+        int idx = Math.max(0, Math.min(names.length - 1, selectedPreset));
+        label.setText("Kart Tema Paleti: " + names[idx]);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+        label.setTypeface(AndroidUtilities.bold());
+        label.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        card.addView(label, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
+
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        for (int i = 0; i < names.length; i++) {
+            final int presetIdx = i;
+            final int c0 = grads[i][0];
+            final int c1 = grads[i][1];
+            final boolean isSel = (presetIdx == idx);
+            View orb = new View(ctx) {
+                private final Paint fillP = new Paint(Paint.ANTI_ALIAS_FLAG);
+                private final Paint ringP = new Paint(Paint.ANTI_ALIAS_FLAG);
+                private final Paint checkP = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+                {
+                    ringP.setStyle(Paint.Style.STROKE);
+                    ringP.setStrokeWidth(AndroidUtilities.dp(2.5f));
+                    ringP.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                    checkP.setStyle(Paint.Style.STROKE);
+                    checkP.setStrokeCap(Paint.Cap.ROUND);
+                    checkP.setStrokeJoin(Paint.Join.ROUND);
+                    checkP.setStrokeWidth(AndroidUtilities.dp(2.2f));
+                    checkP.setColor(Color.WHITE);
+                }
+
+                @Override
+                protected void onDraw(Canvas canvas) {
+                    float cx = getWidth() * 0.5f;
+                    float cy = getHeight() * 0.5f;
+                    float r = Math.min(cx, cy) - AndroidUtilities.dp(5);
+                    fillP.setShader(new LinearGradient(cx - r, cy - r, cx + r, cy + r, c0, c1, Shader.TileMode.CLAMP));
+                    canvas.drawCircle(cx, cy, r, fillP);
+                    if (isSel) {
+                        canvas.drawCircle(cx, cy, r + AndroidUtilities.dp(3), ringP);
+                        Path chk = new Path();
+                        chk.moveTo(cx - r * 0.36f, cy + r * 0.02f);
+                        chk.lineTo(cx - r * 0.08f, cy + r * 0.30f);
+                        chk.lineTo(cx + r * 0.40f, cy - r * 0.26f);
+                        canvas.drawPath(chk, checkP);
+                    }
+                }
+            };
+            orb.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    ni.shikatu.re_extera.settings.Settings.setCardThemePreset(presetIdx);
+                    if (onSelected != null) onSelected.run();
+                }
+            });
+            row.addView(orb, LayoutHelper.createLinear(0, 44, 1f));
+        }
+
+        card.addView(row, LayoutHelper.createLinear(-1, 44));
+        wrap.addView(card, LayoutHelper.createLinear(-1, -2));
+        return wrap;
     }
 }

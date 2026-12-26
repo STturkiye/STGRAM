@@ -112,7 +112,6 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
                 .setTitle("Kilitli Sohbet")
                 .setMessage("Bu sohbete erişmek için yerel TEStgram Kasa PIN kodunu girin.")
                 .setView(wrap)
-                .setCancelable(false)
                 .setPositiveButton("Kilidi Aç", (d, w) -> {
                     String entered = input.getText().toString().trim();
                     if (hashPin(entered).equals(Settings.getVaultPinHash())) {
@@ -126,6 +125,8 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
                     if (onCancel != null) onCancel.run();
                 })
                 .create();
+        dialog.setCancelable(false);
+        dialog.setCanceledOnTouchOutside(false);
         dialog.show();
     }
 

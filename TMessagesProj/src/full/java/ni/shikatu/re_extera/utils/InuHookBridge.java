@@ -245,12 +245,12 @@ public final class InuHookBridge {
                 } catch (Throwable t) {
                     param.setThrowable(t);
                 }
-                if (param.hasThrowable() || param.returnEarly) {
+                if (param.hasThrowable() || isReturnEarly(param)) {
                     break;
                 }
             }
 
-            if (!param.hasThrowable() && !param.returnEarly) {
+            if (!param.hasThrowable() && !isReturnEarly(param)) {
                 try {
                     param.setResult(entry.backup.invoke(param.thisObject, param.args));
                 } catch (InvocationTargetException e) {
@@ -277,6 +277,22 @@ public final class InuHookBridge {
                 return result;
             } catch (Throwable t) {
                 throw sneaky(t);
+            }
+        }
+
+        private static volatile java.lang.reflect.Field returnEarlyField;
+
+        private static boolean isReturnEarly(XC_MethodHook.MethodHookParam param) {
+            try {
+                java.lang.reflect.Field f = returnEarlyField;
+                if (f == null) {
+                    f = XC_MethodHook.MethodHookParam.class.getDeclaredField("returnEarly");
+                    f.setAccessible(true);
+                    returnEarlyField = f;
+                }
+                return f.getBoolean(param);
+            } catch (Throwable ignored) {
+                return false;
             }
         }
     }

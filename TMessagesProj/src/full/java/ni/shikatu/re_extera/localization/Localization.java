@@ -246,7 +246,7 @@ public class Localization {
             HIDDEN_MENU_ITEMS = "Gizli menü öğeleri";
             UNLIMITED = "Sınırsız";
             DELETED_AND_EDITED_MESSAGES = "Silinen ve düzenlenen mesajlar";
-            OTHER = "Diğer";
+            OTHER = "Yedek ve Sistem";
             NO_FORWARD = "Kısıtlı iletme (re:forward)";
             NO_FORWARD_ABOUT = "İletme kısıtlı sohbetlerden mesajları yeniden iletmenizi sağlar";
             RED_DELETED_MARK = "Kırmızı silindi işareti";

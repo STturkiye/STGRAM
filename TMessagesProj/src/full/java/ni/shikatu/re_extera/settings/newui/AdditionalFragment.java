@@ -36,6 +36,8 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
         CLEAR_DB_ID,
         EXPORT_DB_ID,
         IMPORT_DB_ID,
+        EXPORT_SETTINGS_JSON_ID,
+        IMPORT_SETTINGS_JSON_ID,
         DISABLE_ADS_ID,
         DISABLE_COLORED_REPLIES_ID,
         WORK_IN_BACKGROUND_ID,
@@ -64,6 +66,12 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
         items.add(UItemUtils.setLinkAlias(UItem.asButton(AdditionalIds.SHADOWBAN_ID.getId(), Localization.SHADOWBAN), "reExteraShadowban", this));
         items.add(UItem.asShadow(Localization.SHADOWBAN_ABOUT));
 
+        items.add(UItem.asHeader("TEStgram Ayar Yedeği (JSON)"));
+        items.add(UItem.asButton(AdditionalIds.EXPORT_SETTINGS_JSON_ID.getId(), R.drawable.msg_download, "TEStgram ayarlarını yedekle"));
+        items.add(UItem.asButton(AdditionalIds.IMPORT_SETTINGS_JSON_ID.getId(), R.drawable.msg_retry, "TEStgram ayarlarını geri yükle"));
+        items.add(UItemUtils.asShadow("Tüm Hayalet Modu, Casus, Özelleştirme ve Araç ayarlarını JSON dosyası olarak İndirilenler'e kaydeder."));
+
+        items.add(UItem.asHeader("Veritabanı Yedeği"));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(AdditionalIds.CLEAR_DB_ID.getId(), Localization.CLEAR_DB), "reExteraClearDb", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(AdditionalIds.EXPORT_DB_ID.getId(), Localization.EXPORT_DB), "reExteraExportDb", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(AdditionalIds.IMPORT_DB_ID.getId(), Localization.IMPORT_DB), "reExteraImportDb", this));
@@ -109,19 +117,27 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
             } catch (NoSuchFieldError e8) {
             }
             try {
-                $SwitchMap$ni$shikatu$re_extera$settings$newui$AdditionalFragment$AdditionalIds[AdditionalIds.DISABLE_ADS_ID.ordinal()] = 9;
+                $SwitchMap$ni$shikatu$re_extera$settings$newui$AdditionalFragment$AdditionalIds[AdditionalIds.EXPORT_SETTINGS_JSON_ID.ordinal()] = 9;
+            } catch (NoSuchFieldError e8a) {
+            }
+            try {
+                $SwitchMap$ni$shikatu$re_extera$settings$newui$AdditionalFragment$AdditionalIds[AdditionalIds.IMPORT_SETTINGS_JSON_ID.ordinal()] = 10;
+            } catch (NoSuchFieldError e8b) {
+            }
+            try {
+                $SwitchMap$ni$shikatu$re_extera$settings$newui$AdditionalFragment$AdditionalIds[AdditionalIds.DISABLE_ADS_ID.ordinal()] = 11;
             } catch (NoSuchFieldError e9) {
             }
             try {
-                $SwitchMap$ni$shikatu$re_extera$settings$newui$AdditionalFragment$AdditionalIds[AdditionalIds.DISABLE_COLORED_REPLIES_ID.ordinal()] = 10;
+                $SwitchMap$ni$shikatu$re_extera$settings$newui$AdditionalFragment$AdditionalIds[AdditionalIds.DISABLE_COLORED_REPLIES_ID.ordinal()] = 12;
             } catch (NoSuchFieldError e10) {
             }
             try {
-                $SwitchMap$ni$shikatu$re_extera$settings$newui$AdditionalFragment$AdditionalIds[AdditionalIds.WORK_IN_BACKGROUND_ID.ordinal()] = 11;
+                $SwitchMap$ni$shikatu$re_extera$settings$newui$AdditionalFragment$AdditionalIds[AdditionalIds.WORK_IN_BACKGROUND_ID.ordinal()] = 13;
             } catch (NoSuchFieldError e11) {
             }
             try {
-                $SwitchMap$ni$shikatu$re_extera$settings$newui$AdditionalFragment$AdditionalIds[AdditionalIds.UNLOAD_HOOKS.ordinal()] = 12;
+                $SwitchMap$ni$shikatu$re_extera$settings$newui$AdditionalFragment$AdditionalIds[AdditionalIds.UNLOAD_HOOKS.ordinal()] = 14;
             } catch (NoSuchFieldError e12) {
             }
         }
@@ -178,10 +194,16 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
                 importDb();
                 break;
             case 9:
+                exportSettingsJson();
+                break;
+            case 10:
+                importSettingsJson();
+                break;
+            case 11:
                 Settings.setDisableAds(!Settings.getDisableAds());
                 refreshCheckBox(item, position, Settings.getDisableAds());
                 break;
-            case 10:
+            case 12:
                 Settings.setDisableColoredReplies(!Settings.getDisableColoredReplies());
                 refreshCheckBox(item, position, Settings.getDisableColoredReplies());
                 break;
@@ -254,12 +276,44 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
         });
     }
 
+    private void exportSettingsJson() {
+        try {
+            String json = Settings.exportAllSettingsJson();
+            if (json == null) {
+                BulletinFactory.of(this).createErrorBulletin("Yedek oluşturulamadı.").show();
+                return;
+            }
+            java.io.File downloads = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+            java.io.File dest = new java.io.File(downloads, "TEStgram_settings_" + System.currentTimeMillis() + ".json");
+            java.io.FileOutputStream fos = new java.io.FileOutputStream(dest);
+            fos.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            fos.flush();
+            fos.close();
+            BulletinFactory.of(this).createSuccessBulletin("Ayarlar kaydedildi: " + dest.getName()).show();
+        } catch (Exception e) {
+            BulletinFactory.of(this).createErrorBulletin("Yedekleme hatası: " + e.getMessage()).show();
+        }
+    }
+
+    private void importSettingsJson() {
+        try {
+            android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
+            intent.setType("*/*");
+            startActivityForResult(intent, 1338);
+        } catch (Exception e) {
+            BulletinFactory.of(this).createErrorBulletin("Geri yükleme hatası: " + e.getMessage()).show();
+        }
+    }
+
     private void exportDb() {
         try {
-            java.io.File dbFile = org.telegram.messenger.ApplicationLoader.applicationContext.getDatabasePath(ni.shikatu.re_extera.db.ReExteraDb.DB_NAME);
+            java.io.File dbFile = new java.io.File(org.telegram.messenger.ApplicationLoader.applicationContext.getFilesDir(), ni.shikatu.re_extera.db.ReExteraDb.DB_NAME);
+            if (!dbFile.exists()) {
+                dbFile = org.telegram.messenger.ApplicationLoader.applicationContext.getDatabasePath(ni.shikatu.re_extera.db.ReExteraDb.DB_NAME);
+            }
             if (dbFile.exists()) {
                 java.io.File downloads = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
-                java.io.File dest = new java.io.File(downloads, "re_extera_" + System.currentTimeMillis() + ".db");
+                java.io.File dest = new java.io.File(downloads, "TEStgram_db_" + System.currentTimeMillis() + ".db");
                 
                 java.io.InputStream is = new java.io.FileInputStream(dbFile);
                 java.io.OutputStream os = new java.io.FileOutputStream(dest);
@@ -293,10 +347,38 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, android.content.Intent data) {
+        if (requestCode == 1338 && resultCode == android.app.Activity.RESULT_OK && data != null && data.getData() != null) {
+            try {
+                java.io.InputStream is = org.telegram.messenger.ApplicationLoader.applicationContext.getContentResolver().openInputStream(data.getData());
+                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = is.read(buf)) > 0) {
+                    baos.write(buf, 0, n);
+                }
+                is.close();
+                String json = new String(baos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                int count = Settings.importAllSettingsJson(json);
+                if (count >= 0) {
+                    Localization.updateStrings();
+                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
+                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starBalanceUpdated);
+                    BulletinFactory.of(this).createSuccessBulletin(count + " ayar geri yüklendi!").show();
+                    if (listView != null && listView.adapter != null) {
+                        listView.adapter.update(true);
+                    }
+                } else {
+                    BulletinFactory.of(this).createErrorBulletin("Geçersiz TEStgram ayar dosyası.").show();
+                }
+            } catch (Exception e) {
+                BulletinFactory.of(this).createErrorBulletin("Geri yükleme hatası: " + e.getMessage()).show();
+            }
+            return;
+        }
         if (requestCode == 1337 && resultCode == android.app.Activity.RESULT_OK && data != null) {
             try {
                 java.io.InputStream is = org.telegram.messenger.ApplicationLoader.applicationContext.getContentResolver().openInputStream(data.getData());
-                java.io.File dbFile = org.telegram.messenger.ApplicationLoader.applicationContext.getDatabasePath(ni.shikatu.re_extera.db.ReExteraDb.DB_NAME);
+                java.io.File dbFile = new java.io.File(org.telegram.messenger.ApplicationLoader.applicationContext.getFilesDir(), ni.shikatu.re_extera.db.ReExteraDb.DB_NAME);
                 
                 java.io.OutputStream os = new java.io.FileOutputStream(dbFile);
                 byte[] buffer = new byte[1024];

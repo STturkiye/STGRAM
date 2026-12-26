@@ -15,6 +15,7 @@ import ni.shikatu.re_extera.Main;
 import ni.shikatu.re_extera.localization.Localization;
 import ni.shikatu.re_extera.ui.ChatStatsFragment;
 import ni.shikatu.re_extera.ui.ChatVisitHistoryFragment;
+import ni.shikatu.re_extera.ui.ChatsToolsFragment;
 import ni.shikatu.re_extera.ui.MentionHistoryFragment;
 import ni.shikatu.re_extera.ui.RegexFiltersFragment;
 import ni.shikatu.re_extera.ui.ShadowbanFragment;
@@ -33,6 +34,7 @@ import org.telegram.ui.Components.UniversalAdapter;
 public class SettingsFragmentNew extends BasePreferencesActivityExtended {
     private static final int ICON_SIZE = 28;
     private Drawable additionalIcon;
+    private Drawable chatsIcon;
     private Drawable deletedIcon;
     private Drawable filtersIcon;
     private Drawable ghostIcon;
@@ -48,6 +50,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         DELETED_AND_EDITED_MESSAGES_BTN_ID,
         FILTERS_BTN_ID,
         SHADOWBAN_BTN_ID,
+        CHATS_TOOLS_BTN_ID,
         CHAT_VISITS_BTN_ID,
         MENTIONS_BTN_ID,
         CHAT_STATS_BTN_ID,
@@ -67,11 +70,12 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         this.deletedIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("menu_hide_gift", R.drawable.menu_hide_gift)), sizeDp, sizeDp);
         this.filtersIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_folders", R.drawable.msg_folders)), sizeDp, sizeDp);
         this.shadowbanIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_block", R.drawable.msg_block)), sizeDp, sizeDp);
+        this.chatsIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_discussion", R.drawable.msg_discussion)), sizeDp, sizeDp);
         this.visitsIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_recent", R.drawable.msg_recent)), sizeDp, sizeDp);
         this.mentionsIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_mention", R.drawable.msg_mention)), sizeDp, sizeDp);
         this.statsIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_stats", R.drawable.msg_stats)), sizeDp, sizeDp);
         this.customizationIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_theme", R.drawable.msg_theme)), sizeDp, sizeDp);
-        this.additionalIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_list", R.drawable.msg_list)), sizeDp, sizeDp);
+        this.additionalIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_archive", R.drawable.msg_archive)), sizeDp, sizeDp);
         return super.createView(context);
     }
 
@@ -134,10 +138,12 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(IDs.SHADOWBAN_BTN_ID.getId(), this.shadowbanIcon, Localization.SHADOWBAN));
         items.add(UItem.asShadow());
         items.add(UItem.asHeader(Localization.STGRAM_TOOLS));
+        items.add(UItem.asButton(IDs.CHATS_TOOLS_BTN_ID.getId(), this.chatsIcon, "Sohbetler (Düzeltme ve Araçlar)"));
         items.add(UItem.asButton(IDs.CHAT_VISITS_BTN_ID.getId(), this.visitsIcon, Localization.CHAT_VISIT_HISTORY));
         items.add(UItem.asButton(IDs.MENTIONS_BTN_ID.getId(), this.mentionsIcon, Localization.MENTION_HISTORY));
         items.add(UItem.asButton(IDs.CHAT_STATS_BTN_ID.getId(), this.statsIcon, Localization.CHAT_STATS));
         items.add(UItem.asShadow());
+        items.add(UItem.asHeader("Görünüm ve Yedekleme"));
         items.add(UItem.asButton(IDs.CUSTOMIZATION_BTN_ID.getId(), this.customizationIcon, Localization.CUSTOMIZATION));
         items.add(UItem.asButton(IDs.ADDITIONAL_BTN_ID.getId(), this.additionalIcon, Localization.OTHER));
         items.add(UItem.asShadow(LocaleUtils.fullyFormatText(String.format("%s · **v%s**", Localization.THANKS, Main.VERSION))));
@@ -160,6 +166,9 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 break;
             case SHADOWBAN_BTN_ID:
                 presentFragment(new ShadowbanFragment());
+                break;
+            case CHATS_TOOLS_BTN_ID:
+                presentFragment(new ChatsToolsFragment());
                 break;
             case CHAT_VISITS_BTN_ID:
                 presentFragment(new ChatVisitHistoryFragment());

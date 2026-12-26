@@ -199,6 +199,19 @@ public class StarsController {
     }
 
     public TL_stars.StarsAmount getBalance(boolean withMinus, Runnable loaded, boolean force) {
+        if (!ton && com.exteragram.messenger.plugins.PluginsController.isLocalStarsEnabled()) {
+            TL_stars.StarsAmount localBalance = TL_stars.StarsAmount.ofStars(
+                    Math.max(0L, com.exteragram.messenger.plugins.PluginsController.getLocalStarsBalance())
+            );
+            this.balance = localBalance;
+            this.minus = 0;
+            this.balanceLoaded = true;
+            this.balanceLoading = false;
+            if (loaded != null) {
+                loaded.run();
+            }
+            return localBalance;
+        }
         if ((!balanceLoaded || System.currentTimeMillis() - lastBalanceLoaded > 1000 * 60) && !balanceLoading || force) {
             balanceLoading = true;
             TL_stars.TL_payments_getStarsStatus req = new TL_stars.TL_payments_getStarsStatus();
@@ -303,6 +316,9 @@ public class StarsController {
     }
 
     public boolean balanceAvailable() {
+        if (!ton && com.exteragram.messenger.plugins.PluginsController.isLocalStarsEnabled()) {
+            return true;
+        }
         return balanceLoaded;
     }
 

@@ -18,6 +18,10 @@
     <string name="TEStgramFeaturesInfo">Ghost mode, deleted messages, filters</string>
     <string name="StgramCommunity">STGRAM Community</string>
     <string name="BasedOnExteraNotice">TEStgram is based on exteraGram (GPL-3.0).</string>
+    <string name="StgramBackupAndData">Backup &amp; Data</string>
+    <string name="StgramImportSettings">Restore Settings</string>
+    <string name="StgramBackupModule">TEStgram Settings Backup / Restore</string>
+    <string name="StgramBackupInfo">Only data export, backup, and restore tools are kept here.</string>
 
     <!-- Main Menu -->
     <string name="Links">Links</string>

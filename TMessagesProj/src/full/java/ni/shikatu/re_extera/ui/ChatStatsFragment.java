@@ -87,14 +87,17 @@ public class ChatStatsFragment extends BasePreferencesActivityExtended {
             for (int i = 0; i < senders.size(); i++) {
                 ReExteraDb.ChatStatEntry s = senders.get(i);
                 String name = resolveSenderName(mc, s);
+                if (name.length() > 16) {
+                    name = name.substring(0, 15) + "…";
+                }
                 int pct = totalMsgs > 0 ? Math.max(1, (s.msgCount * 100) / totalMsgs) : 0;
                 StringBuilder val = new StringBuilder();
-                val.append(s.msgCount).append(" msj (").append(pct).append("%)");
+                val.append(s.msgCount).append(" (").append(pct).append("%)");
                 if (s.mediaCount > 0) {
-                    val.append(" · ").append(s.mediaCount).append(" medya");
+                    val.append(" · ").append(s.mediaCount).append("m");
                 }
                 if (s.spamHits > 0) {
-                    val.append(" · \u26A0 ").append(s.spamHits).append(" spam");
+                    val.append(" · \u26A0").append(s.spamHits);
                 }
                 items.add(UItem.asButton(ID_SENDER_BASE + i, R.drawable.msg_stats, (i + 1) + ". " + name, val.toString()));
             }

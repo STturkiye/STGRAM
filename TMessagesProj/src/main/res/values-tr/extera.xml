@@ -15,6 +15,10 @@
     <string name="TEStgramFeaturesInfo">Hayalet modu, silinen mesajlar, filtreler</string>
     <string name="StgramCommunity">STGRAM Topluluğu</string>
     <string name="BasedOnExteraNotice">TEStgram, açık kaynaklı exteraGram (GPL-3.0) tabanlıdır.</string>
+    <string name="StgramBackupAndData">Yedek ve Veri</string>
+    <string name="StgramImportSettings">Ayarları Geri Yükle</string>
+    <string name="StgramBackupModule">TEStgram Ayarları Yedek / Geri Yükle</string>
+    <string name="StgramBackupInfo">Yalnızca veri dışa aktarma, yedekleme ve geri yükleme araçları burada bulunur.</string>
     <!-- Main Menu -->
     <string name="Links">Bağlantılar</string>
     <string name="Crowdin">Çeviriye Katkıda Bulun</string>

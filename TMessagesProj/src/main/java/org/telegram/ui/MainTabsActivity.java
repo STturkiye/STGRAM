@@ -417,6 +417,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         });
         tabs[INDEX_CONTACTS] = GlassTabView.createMainNavigationTab(context, resourceProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts);
         tabs[INDEX_CONTACTS].setOnLongClickListener(v -> {
+            if (com.exteragram.messenger.plugins.PluginsController.shouldOpenHistoryOnContactsLongPress()) {
+                com.exteragram.messenger.plugins.PluginsController.openChatVisitHistory(this);
+                return true;
+            }
             ItemOptions.makeOptions(this, v)
                     .add(R.drawable.msg_contact_add, getString(R.string.NewContact), () -> {
                         new NewContactBottomSheet(this, getContext()).show();

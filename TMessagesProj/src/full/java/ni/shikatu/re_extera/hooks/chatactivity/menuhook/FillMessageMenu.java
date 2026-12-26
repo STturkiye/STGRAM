@@ -96,6 +96,14 @@ public class FillMessageMenu extends XC_MethodHook {
             items.add(Localization.MESSAGE_DETAILS);
             options.add(Integer.valueOf(ProcessSelectedOption.OPT_MESSAGE_DETAILS));
         }
+        if (Settings.getLocalMessageEditEnabled() && msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_LOCAL_EDIT)) {
+            boolean hasTextOrCaption = (msgObj.messageOwner.message != null && !msgObj.messageOwner.message.isEmpty()) || msgObj.caption != null;
+            if (hasTextOrCaption) {
+                icons.add(Integer.valueOf(Res.drawable("msg_edit", R.drawable.msg_edit)));
+                items.add("Yerel Düzenle (Test)");
+                options.add(Integer.valueOf(ProcessSelectedOption.OPT_LOCAL_EDIT));
+            }
+        }
         if (Settings.getFiltersEnabled() && (msgObj.messageOwner != null && msgObj.messageOwner.message != null || msgObj.messageText != null)) {
             if (Settings.getShowCheckFiltersInMenu()) {
                 icons.add(Integer.valueOf(Res.drawable("msg_search", R.drawable.msg_search)));

@@ -32,6 +32,7 @@ public class ProcessSelectedOption extends XC_MethodHook {
     public static final int OPT_ADD_TO_FILTERS = 7070;
     public static final int OPT_ONE_TIME_INFO = 7171;
     public static final int OPT_MESSAGE_DETAILS = 7272;
+    public static final int OPT_LOCAL_EDIT = 7373;
     private static final Field SELECTED_OBJECT_FIELD;
     public static MessageObject selectedObject;
 
@@ -78,6 +79,14 @@ public class ProcessSelectedOption extends XC_MethodHook {
             MessageObject target = messageObject != null ? messageObject : selectedObject;
             if (target != null && thisObj.getParentActivity() != null) {
                 showMessageDetailsDialog(thisObj.getParentActivity(), target, option == OPT_ONE_TIME_INFO);
+            }
+            param.setResult(null);
+            return;
+        }
+        if (option == OPT_LOCAL_EDIT) {
+            MessageObject target = messageObject != null ? messageObject : selectedObject;
+            if (target != null && thisObj.getParentActivity() != null) {
+                showLocalEditDialog(thisObj, target);
             }
             param.setResult(null);
             return;
@@ -208,5 +217,61 @@ public class ProcessSelectedOption extends XC_MethodHook {
         });
         builder.setNegativeButton(Localization.CANCEL, null);
         builder.show();
+    }
+
+    private static void showLocalEditDialog(final ChatActivity activity, final MessageObject msg) {
+        final android.content.Context context = activity.getParentActivity();
+        if (context == null || msg == null || msg.messageOwner == null) {
+            return;
+        }
+        final String currentText = msg.messageOwner.message != null
+                ? msg.messageOwner.message
+                : (msg.caption != null ? msg.caption.toString() : "");
+
+        final EditTextBoldCursor input = new EditTextBoldCursor(context);
+        input.setBackground(Theme.createEditTextDrawable(context, false));
+        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        input.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
+        input.setTextSize(16.0f);
+        input.setSingleLine(false);
+        input.setMaxLines(8);
+        input.setText(currentText);
+        input.setSelection(currentText.length());
+        input.setPadding(AndroidUtilities.dp(12.0f), AndroidUtilities.dp(8.0f), AndroidUtilities.dp(12.0f), AndroidUtilities.dp(8.0f));
+
+        FrameLayout wrap = new FrameLayout(context);
+        wrap.addView(input, LayoutHelper.createFrame(-1, -2.0f, 0, 24.0f, 8.0f, 24.0f, 0.0f));
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        builder.setTitle("Yerel Düzenle (Test)");
+        builder.setMessage("Yalnızca bu cihazdaki görünümü değiştirir; sunucuya gönderilmez.");
+        builder.setView(wrap);
+        builder.setPositiveButton(Localization.SAVE, (d, w) -> {
+            String next = input.getText().toString();
+            if (next.trim().isEmpty()) {
+                AndroidUtilities.shakeView(input);
+                return;
+            }
+            msg.messageOwner.message = next;
+            msg.messageOwner.entities = new ArrayList<>();
+            msg.caption = msg.messageOwner.media != null && !(msg.messageOwner.media instanceof org.telegram.tgnet.TLRPC.TL_messageMediaEmpty) ? next : null;
+            msg.applyNewText(next);
+            ArrayList<MessageObject> list = new ArrayList<>(1);
+            list.add(msg);
+            org.telegram.messenger.NotificationCenter.getInstance(msg.currentAccount)
+                    .postNotificationName(org.telegram.messenger.NotificationCenter.replaceMessagesObjects, msg.getDialogId(), list, false);
+            try {
+                org.telegram.ui.Components.BulletinFactory.of(activity)
+                        .createSimpleBulletin(org.telegram.messenger.R.raw.info, "Mesaj yalnızca yerel olarak düzenlendi.")
+                        .show();
+            } catch (Throwable ignored) {}
+        });
+        builder.setNegativeButton(Localization.CANCEL, null);
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(dl -> {
+            input.requestFocus();
+            AndroidUtilities.showKeyboard(input);
+        });
+        dialog.show();
     }
 }

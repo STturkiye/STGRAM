@@ -1320,6 +1320,86 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun createNativeBackupFragment(): BaseFragment {
+            initNativeFeatures()
+            return ni.shikatu.re_extera.settings.newui.AdditionalFragment()
+        }
+
+        @JvmStatic
+        fun shouldOpenHistoryOnContactsLongPress(): Boolean {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getContactsLongPressHistory()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
+        fun openChatVisitHistory(fragment: BaseFragment?) {
+            if (fragment == null) return
+            try {
+                initNativeFeatures()
+                fragment.presentFragment(ni.shikatu.re_extera.ui.ChatVisitHistoryFragment())
+            } catch (t: Throwable) {
+                FileLog.e("Failed to open chat visit history", t)
+            }
+        }
+
+        @JvmStatic
+        fun isLocalStarsEnabled(): Boolean {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getLocalStarsEnabled()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
+        fun getLocalStarsBalance(): Long {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getLocalStarsBalance()
+            } catch (_: Throwable) {
+                0L
+            }
+        }
+
+        @JvmStatic
+        fun isLocalProfileNameEnabled(): Boolean {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getLocalProfileNameEnabled()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
+        fun getLocalProfileName(): String {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getLocalProfileName() ?: ""
+            } catch (_: Throwable) {
+                ""
+            }
+        }
+
+        @JvmStatic
+        fun isLocalGiftsEnabled(): Boolean {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getLocalGiftsEnabled()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
+        fun getLocalGiftsJson(): String {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getLocalGiftsJson() ?: "[]"
+            } catch (_: Throwable) {
+                "[]"
+            }
+        }
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return try {
                 initNativeFeatures()

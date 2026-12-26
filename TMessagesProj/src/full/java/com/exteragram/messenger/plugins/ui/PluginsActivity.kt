@@ -70,6 +70,7 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
     private var infoItem: ActionBarMenuItem? = null
     private var emptyView: EmptyPluginsView? = null
     private var isSwitchingEngineState = false
+    private var selectedFilter = FILTER_ALL
     private var catalogButton: ProfileActivity.Button2? = null
     private var catalogButtonScrollShown = true
     private var catalogButtonInset = 0
@@ -202,13 +203,37 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
             }
         }
 
-        if (plugins.isEmpty()) {
+        if (!searching) {
+            items.add(
+                UItem.asCustom(ID_FILTER_BAR, createFilterBarView(plugins.values))
+                    .setTransparent(true)
+            )
+            space = UItem.asSpace(AndroidUtilities.dp(6f))
+            space.transparent = true
+            items.add(space)
+        }
+
+        val allValues = ArrayList(plugins.values)
+        val filteredList = when (selectedFilter) {
+            FILTER_ACTIVE -> allValues.filter { it.isEnabled() }
+            FILTER_PASSIVE -> allValues.filter { !it.isEnabled() }
+            else -> allValues
+        }
+
+        val sortedList = ArrayList(filteredList)
+        when (selectedFilter) {
+            FILTER_NEW -> sortedList.sortByDescending { pluginTimestamp(it) }
+            FILTER_OLD -> sortedList.sortBy { pluginTimestamp(it) }
+            else -> sortedList.sortWith(Comparator.comparing(Plugin::getName))
+        }
+
+        if (plugins.isEmpty() || sortedList.isEmpty()) {
             if (emptyView == null) {
                 emptyView = EmptyPluginsView(context, resourceProvider)
             }
             val localEmptyView = emptyView ?: return
 
-            if (searching) {
+            if (searching || plugins.isNotEmpty()) {
                 if (localEmptyView.tag == null || localEmptyView.tag as Int != 1) {
                     MediaDataController.getInstance(UserConfig.selectedAccount)
                         .setPlaceholderImage(
@@ -218,7 +243,10 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
                             "100_100"
                         )
                     localEmptyView.setTitle(null)
-                    localEmptyView.setText(LocaleController.getString(R.string.PluginsNotFound))
+                    localEmptyView.setText(
+                        if (plugins.isEmpty()) LocaleController.getString(R.string.PluginsNotFound)
+                        else "Bu filtrede eklenti yok."
+                    )
                     localEmptyView.setButton(null, null)
                     localEmptyView.tag = 1
                 }
@@ -246,31 +274,129 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
                 ).setTransparent(true)
             )
         } else {
-            if (pinnedPlugins.isNotEmpty()) {
-                for (id in pinnedPlugins) {
-                    if (plugins.containsKey(id)) {
-                        val plugin = plugins[id] ?: continue
+            val pinnedList = ArrayList<Plugin>()
+            val activeList = ArrayList<Plugin>()
+            val passiveList = ArrayList<Plugin>()
+
+            if (selectedFilter == FILTER_ALL) {
+                for (plugin in sortedList) {
+                    when {
+                        PluginsController.isPluginPinned(plugin.getId()) -> pinnedList.add(plugin)
+                        plugin.isEnabled() -> activeList.add(plugin)
+                        else -> passiveList.add(plugin)
+                    }
+                }
+                if (pinnedList.isNotEmpty()) {
+                    items.add(UItem.asHeader("Sabitlenmiş (${pinnedList.size})"))
+                    for (plugin in pinnedList) {
                         items.add(createPluginItem(plugin))
                         items.add(UItem.asSpace(AndroidUtilities.dp(8f)))
                     }
                 }
-            }
-
-            val pluginsList = ArrayList(plugins.values)
-            pluginsList.sortWith(Comparator.comparing(Plugin::getName))
-
-            for (plugin in pluginsList) {
-                if (PluginsController.isPluginPinned(plugin.getId())) {
-                    continue
+                if (activeList.isNotEmpty()) {
+                    items.add(UItem.asHeader("Aktif Eklentiler (${activeList.size})"))
+                    for (plugin in activeList) {
+                        items.add(createPluginItem(plugin))
+                        items.add(UItem.asSpace(AndroidUtilities.dp(8f)))
+                    }
                 }
-                items.add(createPluginItem(plugin))
-                items.add(UItem.asSpace(AndroidUtilities.dp(8f)))
+                if (passiveList.isNotEmpty()) {
+                    items.add(UItem.asHeader("Pasif Eklentiler (${passiveList.size})"))
+                    for (plugin in passiveList) {
+                        items.add(createPluginItem(plugin))
+                        items.add(UItem.asSpace(AndroidUtilities.dp(8f)))
+                    }
+                }
+            } else {
+                val sectionLabel = when (selectedFilter) {
+                    FILTER_ACTIVE -> "Aktif Eklentiler (${sortedList.size})"
+                    FILTER_PASSIVE -> "Pasif Eklentiler (${sortedList.size})"
+                    FILTER_NEW -> "En Yeniler (${sortedList.size})"
+                    FILTER_OLD -> "En Eskiler (${sortedList.size})"
+                    else -> "Eklentiler (${sortedList.size})"
+                }
+                items.add(UItem.asHeader(sectionLabel))
+                for (plugin in sortedList) {
+                    items.add(createPluginItem(plugin))
+                    items.add(UItem.asSpace(AndroidUtilities.dp(8f)))
+                }
             }
+        }
+
+        if (!searching) {
+            items.add(UItem.asHeader("İleri Seviye"))
+            items.add(UItem.asButton(ID_ADV_INFO, R.drawable.msg_settings, "Eklenti Motoru Ayarları"))
+            items.add(UItem.asButton(ID_ADV_CATALOG, R.drawable.msg_channel, "Eklenti Kataloğu (@SMETPLHB)"))
+            items.add(UItem.asButton(ID_ADV_RESTART, R.drawable.msg_retry, "Eklenti Motorunu Yeniden Başlat"))
+            items.add(UItem.asShadow("Eklentiler aktif, pasif, yeni ve eski olarak gruplanır."))
         }
 
         space = UItem.asSpace(AndroidUtilities.dp(if (searching || plugins.isEmpty()) 4f else CATALOG_BUTTON_HEIGHT - 8f))
         space.transparent = true
         items.add(space)
+    }
+
+    private fun pluginTimestamp(plugin: Plugin): Long {
+        return try {
+            val path = PluginsController.getInstance().getPluginEngine(plugin.getId())?.getPluginPath(plugin.getId())
+            if (path != null) java.io.File(path).lastModified() else 0L
+        } catch (_: Throwable) {
+            0L
+        }
+    }
+
+    private fun createFilterBarView(plugins: Collection<Plugin>): View {
+        val activeCount = plugins.count { it.isEnabled() }
+        val passiveCount = plugins.size - activeCount
+        val scroll = android.widget.HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            setPadding(dp(12f), dp(2f), dp(12f), dp(2f))
+            clipToPadding = false
+        }
+        val row = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+        }
+        val defs = listOf(
+            FILTER_ALL to "Tümü (${plugins.size})",
+            FILTER_ACTIVE to "Aktif ($activeCount)",
+            FILTER_PASSIVE to "Pasif ($passiveCount)",
+            FILTER_NEW to "Yeni",
+            FILTER_OLD to "Eski",
+        )
+        for ((filterId, label) in defs) {
+            val isSelected = selectedFilter == filterId
+            val chip = TextView(context).apply {
+                text = label
+                textSize = 13f
+                typeface = AndroidUtilities.bold()
+                setPadding(dp(14f), dp(7f), dp(14f), dp(7f))
+                setTextColor(
+                    if (isSelected) Theme.getColor(Theme.key_featuredStickers_buttonText)
+                    else Theme.getColor(Theme.key_windowBackgroundWhiteBlackText)
+                )
+                background = Theme.createRoundRectDrawable(
+                    dp(16f),
+                    if (isSelected) Theme.getColor(Theme.key_featuredStickers_addButton)
+                    else Theme.getColor(Theme.key_windowBackgroundWhite)
+                )
+                setOnClickListener {
+                    if (selectedFilter != filterId) {
+                        selectedFilter = filterId
+                        emptyView?.tag = null
+                        listView.adapter.update(true)
+                    }
+                }
+            }
+            val lp = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginEnd = dp(8f)
+            }
+            row.addView(chip, lp)
+        }
+        scroll.addView(row)
+        return scroll
     }
 
     private fun createPluginItem(plugin: Plugin): UItem {
@@ -383,6 +509,15 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         if (item.viewType == UniversalAdapter.VIEW_TYPE_CHECKRIPPLE) {
             togglePluginsEngine(view, item)
+            return
+        }
+        when (item.id) {
+            ID_ADV_INFO -> presentFragment(PluginsInfoActivity())
+            ID_ADV_CATALOG -> openCatalog()
+            ID_ADV_RESTART -> {
+                PluginsController.getInstance().restart(false)
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.info, "Eklenti motoru yeniden başlatılıyor…").show()
+            }
         }
     }
 
@@ -505,5 +640,14 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
 
     companion object {
         private const val CATALOG_BUTTON_HEIGHT = 60f
+        private const val ID_FILTER_BAR = 90001
+        private const val ID_ADV_INFO = 90002
+        private const val ID_ADV_CATALOG = 90003
+        private const val ID_ADV_RESTART = 90004
+        private const val FILTER_ALL = 0
+        private const val FILTER_ACTIVE = 1
+        private const val FILTER_PASSIVE = 2
+        private const val FILTER_NEW = 3
+        private const val FILTER_OLD = 4
     }
 }

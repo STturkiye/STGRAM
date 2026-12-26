@@ -408,7 +408,7 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         ChatMessageCell chatMessageCell = new ChatMessageCell(getContext(), UserConfig.selectedAccount);
         
         TLRPC.TL_message replyMsg = new TLRPC.TL_message();
-        replyMsg.message = "are you using re:extera?";
+        replyMsg.message = "STGRAM kullanıyor musun?";
         replyMsg.out = true;
         replyMsg.id = 2;
         TLRPC.TL_peerUser replyFromUser = new TLRPC.TL_peerUser();
@@ -417,7 +417,7 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         MessageObject replyMessageObject = new MessageObject(UserConfig.selectedAccount, replyMsg, true, false);
         
         TLRPC.TL_message msg = new TLRPC.TL_message();
-        msg.message = "sure, best plugin ever trust";
+        msg.message = "Evet, tüm özellikler sorunsuz çalışıyor!";
         msg.date = (int) (System.currentTimeMillis() / 1000);
         msg.dialog_id = -999999999L;
         msg.flags = 259 | 8;
@@ -441,8 +441,8 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         MessageObject messageObject = new MessageObject(UserConfig.selectedAccount, msg, true, false);
         messageObject.deleted = true;
         messageObject.eventId = 1;
-        messageObject.customName = "lostya";
-        messageObject.customReplyName = "aartzz";
+        messageObject.customName = "STGRAM";
+        messageObject.customReplyName = "Onami";
         messageObject.replyMessageObject = replyMessageObject;
         messageObject.resetLayout();
         

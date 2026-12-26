@@ -224,6 +224,50 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun createNativeBackupFragment(): BaseFragment? {
+            return null
+        }
+
+        @JvmStatic
+        fun shouldOpenHistoryOnContactsLongPress(): Boolean {
+            return false
+        }
+
+        @JvmStatic
+        fun openChatVisitHistory(fragment: BaseFragment?) {
+        }
+
+        @JvmStatic
+        fun isLocalStarsEnabled(): Boolean {
+            return false
+        }
+
+        @JvmStatic
+        fun getLocalStarsBalance(): Long {
+            return 0L
+        }
+
+        @JvmStatic
+        fun isLocalProfileNameEnabled(): Boolean {
+            return false
+        }
+
+        @JvmStatic
+        fun getLocalProfileName(): String {
+            return ""
+        }
+
+        @JvmStatic
+        fun isLocalGiftsEnabled(): Boolean {
+            return false
+        }
+
+        @JvmStatic
+        fun getLocalGiftsJson(): String {
+            return "[]"
+        }
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return false
         }

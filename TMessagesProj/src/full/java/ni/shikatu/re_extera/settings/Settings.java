@@ -657,4 +657,140 @@ public final class Settings {
     public static void setTrackChatStats(boolean v) {
         putBool("stgram_track_chat_stats", v);
     }
+
+    public static boolean getContactsLongPressHistory() {
+        return getBool("stgram_contacts_lp_history", true);
+    }
+
+    public static void setContactsLongPressHistory(boolean v) {
+        putBool("stgram_contacts_lp_history", v);
+    }
+
+    public static boolean getLocalMessageEditEnabled() {
+        return getBool("stgram_local_msg_edit", true);
+    }
+
+    public static void setLocalMessageEditEnabled(boolean v) {
+        putBool("stgram_local_msg_edit", v);
+    }
+
+    public static boolean getLocalStarsEnabled() {
+        return getBool("stgram_local_stars_enabled", false);
+    }
+
+    public static void setLocalStarsEnabled(boolean v) {
+        putBool("stgram_local_stars_enabled", v);
+    }
+
+    public static long getLocalStarsBalance() {
+        return getLong("stgram_local_stars_balance", 1000L);
+    }
+
+    public static void setLocalStarsBalance(long v) {
+        putLong("stgram_local_stars_balance", Math.max(0L, v));
+    }
+
+    public static boolean getLocalGiftsEnabled() {
+        return getBool("stgram_local_gifts_enabled", false);
+    }
+
+    public static void setLocalGiftsEnabled(boolean v) {
+        putBool("stgram_local_gifts_enabled", v);
+    }
+
+    public static String getLocalGiftsJson() {
+        return getString("stgram_local_gifts_json", "[]");
+    }
+
+    public static void setLocalGiftsJson(String json) {
+        putString("stgram_local_gifts_json", json != null ? json : "[]");
+    }
+
+    public static boolean getLocalProfileNameEnabled() {
+        return getBool("stgram_local_profile_name_enabled", false);
+    }
+
+    public static void setLocalProfileNameEnabled(boolean v) {
+        putBool("stgram_local_profile_name_enabled", v);
+    }
+
+    public static String getLocalProfileName() {
+        return getString("stgram_local_profile_name", "");
+    }
+
+    public static void setLocalProfileName(String name) {
+        putString("stgram_local_profile_name", name != null ? name : "");
+    }
+
+    public static String exportAllSettingsJson() {
+        try {
+            org.json.JSONObject root = new org.json.JSONObject();
+            org.json.JSONObject items = new org.json.JSONObject();
+            java.util.Map<String, ?> all = prefs().getAll();
+            for (java.util.Map.Entry<String, ?> e : all.entrySet()) {
+                Object v = e.getValue();
+                if (v == null) continue;
+                org.json.JSONObject entry = new org.json.JSONObject();
+                if (v instanceof Boolean) {
+                    entry.put("t", "b").put("v", v);
+                } else if (v instanceof Integer) {
+                    entry.put("t", "i").put("v", v);
+                } else if (v instanceof Long) {
+                    entry.put("t", "l").put("v", v);
+                } else if (v instanceof Float) {
+                    entry.put("t", "f").put("v", ((Float) v).doubleValue());
+                } else if (v instanceof String) {
+                    entry.put("t", "s").put("v", v);
+                } else {
+                    continue;
+                }
+                items.put(e.getKey(), entry);
+            }
+            root.put("app", "TEStgram");
+            root.put("version", 1);
+            root.put("settings", items);
+            return root.toString(2);
+        } catch (Throwable t) {
+            Main.log("exportAllSettingsJson error: %s", t.getMessage());
+            return null;
+        }
+    }
+
+    public static int importAllSettingsJson(String json) {
+        try {
+            org.json.JSONObject root = new org.json.JSONObject(json);
+            org.json.JSONObject items = root.optJSONObject("settings");
+            if (items == null) {
+                return -1;
+            }
+            SharedPreferences.Editor editor = prefs().edit();
+            int count = 0;
+            java.util.Iterator<String> keys = items.keys();
+            while (keys.hasNext()) {
+                String k = keys.next();
+                org.json.JSONObject entry = items.optJSONObject(k);
+                if (entry == null) continue;
+                String t = entry.optString("t", "");
+                if ("b".equals(t)) {
+                    editor.putBoolean(k, entry.optBoolean("v"));
+                } else if ("i".equals(t)) {
+                    editor.putInt(k, entry.optInt("v"));
+                } else if ("l".equals(t)) {
+                    editor.putLong(k, entry.optLong("v"));
+                } else if ("f".equals(t)) {
+                    editor.putFloat(k, (float) entry.optDouble("v"));
+                } else if ("s".equals(t)) {
+                    editor.putString(k, entry.optString("v", ""));
+                } else {
+                    continue;
+                }
+                count++;
+            }
+            editor.apply();
+            return count;
+        } catch (Throwable t) {
+            Main.log("importAllSettingsJson error: %s", t.getMessage());
+            return -1;
+        }
+    }
 }

@@ -181,6 +181,9 @@ public final class ChatScreenshotExportBridge {
     private static final class Api34 {
 
         static void register(Activity activity) {
+            if (com.exteragram.messenger.plugins.PluginsController.shouldBlockScreenshotNotice()) {
+                return;
+            }
             if (callbacks.containsKey(activity)) {
                 return;
             }

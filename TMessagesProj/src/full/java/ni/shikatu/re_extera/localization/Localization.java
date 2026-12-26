@@ -183,6 +183,24 @@ public class Localization {
     public static String VIEW_DELETED;
     public static String WE_BROKE_SOMETHING;
     public static String YES;
+    public static String MESSAGE_DETAILS;
+    public static String COPY_TEXT;
+    public static String STGRAM_TOOLS;
+    public static String CHAT_VISIT_HISTORY;
+    public static String CHAT_VISIT_HISTORY_EMPTY;
+    public static String MENTION_HISTORY;
+    public static String MENTION_HISTORY_EMPTY;
+    public static String CHAT_STATS;
+    public static String CHAT_STATS_EMPTY;
+    public static String CLEAR_HISTORY;
+    public static String DELETED_MARK_COLOR;
+    public static String STGRAM_CUSTOMIZATION;
+    public static String SHOW_GHOST_IN_TITLE;
+    public static String BLOCK_SCREENSHOT_NOTICE;
+    public static String SHOW_MESSAGE_DETAILS_MENU;
+    public static String TRACK_CHAT_VISITS;
+    public static String TRACK_MENTIONS;
+    public static String TRACK_CHAT_STATS;
 
     public static void updateStrings() {
         String currentLang = LocaleController.getInstance().getCurrentLocale().getLanguage();
@@ -367,6 +385,24 @@ public class Localization {
             ADD_TO_FILTERS = "Filtrelere ekle";
             ADD_TO_FILTERS_HINT = "Eklenecek regex desenini girin:";
             CLOSE_APP = "Uygulamayı kapat";
+            MESSAGE_DETAILS = "Mesaj Detayları";
+            COPY_TEXT = "Kopyala";
+            STGRAM_TOOLS = "STGRAM Araçları";
+            CHAT_VISIT_HISTORY = "Sohbet Ziyaret Geçmişi";
+            CHAT_VISIT_HISTORY_EMPTY = "Henüz kaydedilen sohbet ziyareti yok";
+            MENTION_HISTORY = "Etiket Geçmişi (@Mention)";
+            MENTION_HISTORY_EMPTY = "Henüz kaydedilen etiket / bahsetme yok";
+            CHAT_STATS = "Sohbet İstatistikleri ve Spam";
+            CHAT_STATS_EMPTY = "Henüz sohbet istatistiği toplanmadı";
+            CLEAR_HISTORY = "Geçmişi temizle";
+            DELETED_MARK_COLOR = "Silinen işaret rengi";
+            STGRAM_CUSTOMIZATION = "STGRAM Özelleştirme";
+            SHOW_GHOST_IN_TITLE = "Başlıkta hayalet modu rozeti (👻)";
+            BLOCK_SCREENSHOT_NOTICE = "Ekran görüntüsü algılama uyarısını kapat";
+            SHOW_MESSAGE_DETAILS_MENU = "Menüde Mesaj Detayları düğmesi";
+            TRACK_CHAT_VISITS = "Sohbet ziyaret geçmişini kaydet";
+            TRACK_MENTIONS = "Etiket (@mention) geçmişini kaydet";
+            TRACK_CHAT_STATS = "Sohbet istatistikleri ve spam takibi";
             return;
         } else if ("ru".equals(currentLang)) {
             HIDE_READING_MESSAGE = "Не читать сообщения";
@@ -549,6 +585,24 @@ public class Localization {
             ADD_TO_FILTERS = "Добавить в фильтры";
             ADD_TO_FILTERS_HINT = "Введите regex-паттерн для добавления:";
             CLOSE_APP = "Закрыть приложение";
+            MESSAGE_DETAILS = "Детали сообщения";
+            COPY_TEXT = "Копировать";
+            STGRAM_TOOLS = "Инструменты STGRAM";
+            CHAT_VISIT_HISTORY = "История посещений чатов";
+            CHAT_VISIT_HISTORY_EMPTY = "Посещений чатов пока нет";
+            MENTION_HISTORY = "История упоминаний (@)";
+            MENTION_HISTORY_EMPTY = "Упоминаний пока нет";
+            CHAT_STATS = "Статистика чатов и спам";
+            CHAT_STATS_EMPTY = "Статистика пока пуста";
+            CLEAR_HISTORY = "Очистить историю";
+            DELETED_MARK_COLOR = "Цвет метки удалённых";
+            STGRAM_CUSTOMIZATION = "Настройки STGRAM";
+            SHOW_GHOST_IN_TITLE = "Значок призрака в заголовке (👻)";
+            BLOCK_SCREENSHOT_NOTICE = "Скрыть уведомление о скриншоте";
+            SHOW_MESSAGE_DETAILS_MENU = "Кнопка «Детали сообщения»";
+            TRACK_CHAT_VISITS = "Записывать историю посещений";
+            TRACK_MENTIONS = "Записывать упоминания (@)";
+            TRACK_CHAT_STATS = "Статистика чатов и спам-детектор";
             return;
         } else if ("uk".equals(currentLang)) {
             HIDE_READING_MESSAGE = "Не читати повідомлення";
@@ -731,6 +785,24 @@ public class Localization {
             ADD_TO_FILTERS = "Додати до фільтрів";
             ADD_TO_FILTERS_HINT = "Введіть regex-патерн для додавання:";
             CLOSE_APP = "Закрити додаток";
+            MESSAGE_DETAILS = "Деталі повідомлення";
+            COPY_TEXT = "Копіювати";
+            STGRAM_TOOLS = "Інструменти STGRAM";
+            CHAT_VISIT_HISTORY = "Історія відвідувань чатів";
+            CHAT_VISIT_HISTORY_EMPTY = "Відвідувань чатів поки немає";
+            MENTION_HISTORY = "Історія згадок (@)";
+            MENTION_HISTORY_EMPTY = "Згадок поки немає";
+            CHAT_STATS = "Статистика чатів і спам";
+            CHAT_STATS_EMPTY = "Статистика поки порожня";
+            CLEAR_HISTORY = "Очистити історію";
+            DELETED_MARK_COLOR = "Колір позначки видалених";
+            STGRAM_CUSTOMIZATION = "Налаштування STGRAM";
+            SHOW_GHOST_IN_TITLE = "Значок привида в заголовку (👻)";
+            BLOCK_SCREENSHOT_NOTICE = "Приховати сповіщення про скриншот";
+            SHOW_MESSAGE_DETAILS_MENU = "Кнопка «Деталі повідомлення»";
+            TRACK_CHAT_VISITS = "Записувати історію відвідувань";
+            TRACK_MENTIONS = "Записувати згадки (@)";
+            TRACK_CHAT_STATS = "Статистика чатів і спам-детектор";
             return;
         }
         HIDE_READING_MESSAGE = "Don't read messages";
@@ -913,5 +985,23 @@ public class Localization {
         ADD_TO_FILTERS = "Add to filters";
         ADD_TO_FILTERS_HINT = "Enter regex pattern to add:";
         CLOSE_APP = "Close app";
+        MESSAGE_DETAILS = "Message Details";
+        COPY_TEXT = "Copy";
+        STGRAM_TOOLS = "STGRAM Tools";
+        CHAT_VISIT_HISTORY = "Chat Visit History";
+        CHAT_VISIT_HISTORY_EMPTY = "No visited chats recorded yet";
+        MENTION_HISTORY = "Mention History (@)";
+        MENTION_HISTORY_EMPTY = "No mentions recorded yet";
+        CHAT_STATS = "Chat Stats & Spam";
+        CHAT_STATS_EMPTY = "No chat stats collected yet";
+        CLEAR_HISTORY = "Clear history";
+        DELETED_MARK_COLOR = "Deleted Mark Color";
+        STGRAM_CUSTOMIZATION = "STGRAM Customization";
+        SHOW_GHOST_IN_TITLE = "Show ghost badge in title (👻)";
+        BLOCK_SCREENSHOT_NOTICE = "Hide screenshot detection notice";
+        SHOW_MESSAGE_DETAILS_MENU = "\"Message Details\" in menu";
+        TRACK_CHAT_VISITS = "Record chat visit history";
+        TRACK_MENTIONS = "Record @mention history";
+        TRACK_CHAT_STATS = "Track chat stats & spam";
     }
 }

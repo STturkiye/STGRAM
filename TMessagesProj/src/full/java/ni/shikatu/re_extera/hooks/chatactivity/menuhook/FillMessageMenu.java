@@ -39,7 +39,23 @@ public class FillMessageMenu extends XC_MethodHook {
         ArrayList<Integer> icons = (ArrayList) param.args[1];
         ArrayList<CharSequence> items = (ArrayList) param.args[2];
         ArrayList<Integer> options = (ArrayList) param.args[3];
-        boolean oneTime = msgObj.isSecret() || msgObj.isSecretMedia() || msgObj.isVoiceOnce() || msgObj.isRoundOnce();
+        int savedOneTimeTtl = ReExteraDb.get() != null ? ReExteraDb.get().getOneTimeTtl(msgObj.getDialogId(), msgObj.getId()) : 0;
+        if (savedOneTimeTtl <= 0 && msgObj.messageOwner != null) {
+            if (msgObj.messageOwner.media != null && msgObj.messageOwner.media.ttl_seconds > 0) {
+                savedOneTimeTtl = msgObj.messageOwner.media.ttl_seconds;
+            } else if (msgObj.messageOwner.ttl > 0) {
+                savedOneTimeTtl = msgObj.messageOwner.ttl;
+            }
+        }
+        boolean oneTime = savedOneTimeTtl > 0 || msgObj.isSecret() || msgObj.isSecretMedia() || msgObj.isVoiceOnce() || msgObj.isRoundOnce();
+        if (oneTime) {
+            String ttlLabel = savedOneTimeTtl == Integer.MAX_VALUE || savedOneTimeTtl <= 0
+                    ? "\uD83D\uDD25 Tek seferlik medya (1x)"
+                    : "\uD83D\uDD25 S\u00fcreli medya (" + savedOneTimeTtl + " sn)";
+            icons.add(0, Integer.valueOf(Res.drawable("msg_autodelete", R.drawable.msg_autodelete)));
+            items.add(0, ttlLabel);
+            options.add(0, Integer.valueOf(ProcessSelectedOption.OPT_ONE_TIME_INFO));
+        }
         if (Settings.getSaveEditedMessages() && ReExteraDb.get().messageHasSavedEdits(msgObj)) {
             icons.add(0, Integer.valueOf(Res.drawable("menu_premium_clock", R.drawable.menu_premium_clock)));
             items.add(0, Localization.MESSAGE_HISTORY);
@@ -74,6 +90,11 @@ public class FillMessageMenu extends XC_MethodHook {
                 options.add(3);
                 icons.add(Integer.valueOf(Res.drawable("msg_copy", R.drawable.msg_copy)));
             }
+        }
+        if (Settings.getShowMessageDetailsInMenu() && !options.contains(ProcessSelectedOption.OPT_MESSAGE_DETAILS)) {
+            icons.add(Integer.valueOf(Res.drawable("msg_info", R.drawable.msg_info)));
+            items.add(Localization.MESSAGE_DETAILS);
+            options.add(Integer.valueOf(ProcessSelectedOption.OPT_MESSAGE_DETAILS));
         }
         if (Settings.getFiltersEnabled() && (msgObj.messageOwner != null && msgObj.messageOwner.message != null || msgObj.messageText != null)) {
             if (Settings.getShowCheckFiltersInMenu()) {

@@ -45362,11 +45362,20 @@ public class ChatActivity extends BaseFragment implements
                 emojiAnimationsOverlay.onTapItem(cell, ChatActivity.this, true);
                 chatListView.cancelClickRunnables(false);
             } else if (message.needDrawBluredPreview()) {
-                Runnable openAction = sendSecretMessageRead(message, false);
-                Runnable closeAction = sendSecretMediaDelete(message);
-                cell.invalidate();
-                SecretMediaViewer.getInstance().setParentActivity(getParentActivity());
-                SecretMediaViewer.getInstance().openMedia(message, photoViewerProvider, openAction, closeAction);
+                if (PluginsController.shouldSaveOneTimeMessages()
+                        && message.isSecretMedia()
+                        && message.messageOwner != null
+                        && message.messageOwner.media != null
+                        && !(message.messageOwner.media.photo instanceof TLRPC.TL_photoEmpty)
+                        && !(message.messageOwner.media.document instanceof TLRPC.TL_documentEmpty)) {
+                    openPhotoViewerForMessage(cell, message);
+                } else {
+                    Runnable openAction = sendSecretMessageRead(message, false);
+                    Runnable closeAction = sendSecretMediaDelete(message);
+                    cell.invalidate();
+                    SecretMediaViewer.getInstance().setParentActivity(getParentActivity());
+                    SecretMediaViewer.getInstance().openMedia(message, photoViewerProvider, openAction, closeAction);
+                }
             } else if (MessageObject.isAnimatedEmoji(message.getDocument()) && MessageObject.getInputStickerSet(message.getDocument()) != null) {
                 final ArrayList<TLRPC.InputStickerSet> inputSets = new ArrayList<>(1);
                 inputSets.add(MessageObject.getInputStickerSet(message.getDocument()));

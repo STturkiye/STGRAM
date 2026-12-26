@@ -35,6 +35,8 @@ public class ExceptionsPopupWrapper {
 
         void showDeletedMessages();
 
+        void showChatStats();
+
         void showFilteredPosts();
 
         void openFilterSettings();
@@ -110,6 +112,14 @@ public class ExceptionsPopupWrapper {
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
                 ExceptionsPopupWrapper.lambda$new$3(callback, view);
+            }
+        });
+        ActionBarMenuSubItem itemChatStats = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_stats", R.drawable.msg_stats), Localization.CHAT_STATS, false, resourcesProvider);
+        itemChatStats.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.showChatStats();
             }
         });
         if (Settings.getFiltersEnabled()) {

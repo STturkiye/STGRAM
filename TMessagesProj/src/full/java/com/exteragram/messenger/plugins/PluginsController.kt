@@ -1350,6 +1350,25 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun shouldShowGhostBadgeInTitle(): Boolean {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getShowGhostInTitle() &&
+                        ni.shikatu.re_extera.settings.Settings.getGhostModeEnabledGlobal()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
+        fun shouldBlockScreenshotNotice(): Boolean {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getBlockScreenshotNotice()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
         fun preserveOneTimeMessages(messages: List<org.telegram.tgnet.TLRPC.Message>?) {
             if (messages == null || !shouldSaveOneTimeMessages()) {
                 return

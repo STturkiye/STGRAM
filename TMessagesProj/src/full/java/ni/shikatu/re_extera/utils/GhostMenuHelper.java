@@ -395,6 +395,10 @@ public final class GhostMenuHelper {
         syncOnlineStatus();
         notifyGhostStateChanged();
         registerPluginMenuItem(true);
+        try {
+            org.telegram.messenger.NotificationCenter.getInstance(UserConfig.selectedAccount)
+                    .postNotificationName(org.telegram.messenger.NotificationCenter.mainUserInfoChanged);
+        } catch (Throwable ignored) {}
         if (fragment != null) {
             BulletinFactory.of(fragment).createSuccessBulletin(enabled ? Localization.GHOST_MODE_ENABLED : Localization.GHOST_MODE_DISABLED).show();
         }

@@ -8,8 +8,10 @@ import android.view.View;
 import de.robv.android.xposed.XC_MethodHook;
 import java.lang.reflect.Field;
 import ni.shikatu.re_extera.Main;
+import ni.shikatu.re_extera.db.ReExteraDb;
 import ni.shikatu.re_extera.hooks.connectionsmanager.SendRequest;
 import ni.shikatu.re_extera.localization.Localization;
+import ni.shikatu.re_extera.ui.ChatStatsFragment;
 import ni.shikatu.re_extera.ui.DeletedMessagesInChatFragment;
 import ni.shikatu.re_extera.ui.FilteredLogFragment;
 import ni.shikatu.re_extera.ui.RegexFiltersFragment;
@@ -28,7 +30,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ChatActivity;
 
 public class FragmentCreate extends XC_MethodHook {
-    private static final String MENU_ITEM_TEXT = "re:extera";
+    private static final String MENU_ITEM_TEXT = "STGRAM";
     private static final Field ARGUMENTS_FIELD;
     private static final Field HEADER_ITEM_FIELD;
 
@@ -73,6 +75,27 @@ public class FragmentCreate extends XC_MethodHook {
         ChatActivity thisObject = (ChatActivity) param.thisObject;
         long dialog_id = thisObject.getDialogId();
         int currentAccount = thisObject.getCurrentAccount();
+        if (dialog_id != 0 && ReExteraDb.get() != null) {
+            try {
+                String title = "";
+                String username = "";
+                org.telegram.messenger.MessagesController mc = org.telegram.messenger.MessagesController.getInstance(currentAccount);
+                if (dialog_id > 0) {
+                    org.telegram.tgnet.TLRPC.User u = mc.getUser(dialog_id);
+                    if (u != null) {
+                        title = org.telegram.messenger.ContactsController.formatName(u.first_name, u.last_name);
+                        username = u.username != null ? u.username : "";
+                    }
+                } else {
+                    org.telegram.tgnet.TLRPC.Chat c = mc.getChat(-dialog_id);
+                    if (c != null) {
+                        title = c.title != null ? c.title : "";
+                        username = c.username != null ? c.username : "";
+                    }
+                }
+                ReExteraDb.get().recordChatVisitAsync(dialog_id, title, username);
+            } catch (Throwable ignored) {}
+        }
         if (HEADER_ITEM_FIELD == null || (headerItem = (ActionBarMenuItem) ReflectionUtils.get(HEADER_ITEM_FIELD, thisObject)) == null) {
             return;
         }
@@ -86,7 +109,7 @@ public class FragmentCreate extends XC_MethodHook {
         }
         Context context = thisObject.getContext();
         ExceptionsPopupWrapper exceptionsPopupWrapper = new ExceptionsPopupWrapper(context, headerItem.getPopupLayout().getSwipeBack(), new AnonymousClass1(headerItem, context, currentAccount, dialog_id, thisObject), thisObject.getResourceProvider());
-        final ActionBarMenuSubItem exceptionsItem = headerItem.addSwipeBackItem(Res.drawable("filled_giveaway_premium", R.drawable.filled_giveaway_premium), (Drawable) null, "re:extera", exceptionsPopupWrapper.windowLayout);
+        final ActionBarMenuSubItem exceptionsItem = headerItem.addSwipeBackItem(Res.drawable("filled_giveaway_premium", R.drawable.filled_giveaway_premium), (Drawable) null, MENU_ITEM_TEXT, exceptionsPopupWrapper.windowLayout);
         exceptionsItem.setOnClickListener(new View.OnClickListener() { 
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -145,6 +168,11 @@ public class FragmentCreate extends XC_MethodHook {
         @Override // ni.shikatu.re_extera.utils.ExceptionsPopupWrapper.Callback
         public void showDeletedMessages() {
             this.val$thisObject.presentFragment(DeletedMessagesInChatFragment.newInstance(this.val$dialog_id));
+        }
+
+        @Override
+        public void showChatStats() {
+            this.val$thisObject.presentFragment(ChatStatsFragment.newInstance(this.val$dialog_id));
         }
 
         @Override // ni.shikatu.re_extera.utils.ExceptionsPopupWrapper.Callback

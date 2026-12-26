@@ -488,7 +488,10 @@
     <string name="Plugins">Eklentiler</string>
     <string name="PluginsEngine">Eklenti Motoru</string>
     <string name="EnablePluginsEngine">Eklenti Motorunu Aç</string>
-    <string name="PluginsInfo">Birbirinden kullanışlı eklentileri @exteraPlugins kanalında bulabilirsiniz.</string>
+    <string name="PluginsInfo">Birbirinden kullanışlı eklentileri @SMETPLHB kanalında bulabilirsiniz.</string>
+    <string name="PluginsEmptyTitle">Henüz Eklenti Yok</string>
+    <string name="PluginsEmptyInfo">Katalogdan eklenti seçebilir veya @SMETPLHB kanalında daha fazlasını bulabilirsiniz.</string>
+    <string name="PluginCatalogOpen">Kataloğu Aç</string>
     <string name="PluginsNotFound">Hiç eklenti bulunamadı.</string>
     <string name="InstallPlugin">Yükle</string>
     <string name="UpdatePlugin">Güncelle</string>

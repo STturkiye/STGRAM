@@ -609,4 +609,52 @@ public final class Settings {
     public static void setGhostPositionInitialized(boolean v) {
         putBool("ghost_position_initialized", v);
     }
+
+    public static boolean getShowGhostInTitle() {
+        return getBool("stgram_show_ghost_in_title", true);
+    }
+
+    public static void setShowGhostInTitle(boolean v) {
+        putBool("stgram_show_ghost_in_title", v);
+    }
+
+    public static boolean getBlockScreenshotNotice() {
+        return getBool("stgram_block_screenshot_notice", true);
+    }
+
+    public static void setBlockScreenshotNotice(boolean v) {
+        putBool("stgram_block_screenshot_notice", v);
+    }
+
+    public static boolean getShowMessageDetailsInMenu() {
+        return getBool("stgram_show_message_details_menu", true);
+    }
+
+    public static void setShowMessageDetailsInMenu(boolean v) {
+        putBool("stgram_show_message_details_menu", v);
+    }
+
+    public static boolean getTrackChatVisits() {
+        return getBool("stgram_track_chat_visits", true);
+    }
+
+    public static void setTrackChatVisits(boolean v) {
+        putBool("stgram_track_chat_visits", v);
+    }
+
+    public static boolean getTrackMentions() {
+        return getBool("stgram_track_mentions", true);
+    }
+
+    public static void setTrackMentions(boolean v) {
+        putBool("stgram_track_mentions", v);
+    }
+
+    public static boolean getTrackChatStats() {
+        return getBool("stgram_track_chat_stats", true);
+    }
+
+    public static void setTrackChatStats(boolean v) {
+        putBool("stgram_track_chat_stats", v);
+    }
 }

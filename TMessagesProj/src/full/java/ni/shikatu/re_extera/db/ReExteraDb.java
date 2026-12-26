@@ -39,6 +39,87 @@ public final class ReExteraDb {
     private volatile boolean exceptionCacheLoaded;
     private volatile boolean deletedKeysLoaded;
     private final java.util.concurrent.ConcurrentHashMap<Long, java.util.Set<Integer>> deletedKeysCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<String, Integer> oneTimeTtlCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<String, SpamState> spamStateMap = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final class SpamState {
+        long windowStartMs;
+        int burstCount;
+        String lastText;
+        int repeatCount;
+    }
+
+    public static final class ChatVisitEntry {
+        public final long did;
+        public final String title;
+        public final String username;
+        public final long lastVisitMs;
+        public final int visitCount;
+
+        public ChatVisitEntry(long did, String title, String username, long lastVisitMs, int visitCount) {
+            this.did = did;
+            this.title = title;
+            this.username = username;
+            this.lastVisitMs = lastVisitMs;
+            this.visitCount = visitCount;
+        }
+    }
+
+    public static final class MentionEntry {
+        public final long did;
+        public final int mid;
+        public final long senderId;
+        public final String senderName;
+        public final String chatTitle;
+        public final String msgText;
+        public final int date;
+
+        public MentionEntry(long did, int mid, long senderId, String senderName, String chatTitle, String msgText, int date) {
+            this.did = did;
+            this.mid = mid;
+            this.senderId = senderId;
+            this.senderName = senderName;
+            this.chatTitle = chatTitle;
+            this.msgText = msgText;
+            this.date = date;
+        }
+    }
+
+    public static final class ChatStatEntry {
+        public final long did;
+        public final long senderId;
+        public final String senderName;
+        public final int msgCount;
+        public final int mediaCount;
+        public final int spamHits;
+        public final int lastDate;
+
+        public ChatStatEntry(long did, long senderId, String senderName, int msgCount, int mediaCount, int spamHits, int lastDate) {
+            this.did = did;
+            this.senderId = senderId;
+            this.senderName = senderName;
+            this.msgCount = msgCount;
+            this.mediaCount = mediaCount;
+            this.spamHits = spamHits;
+            this.lastDate = lastDate;
+        }
+    }
+
+    public static final class DialogStatEntry {
+        public final long did;
+        public final int totalMessages;
+        public final int totalMedia;
+        public final int totalSpam;
+        public final int uniqueSenders;
+
+        public DialogStatEntry(long did, int totalMessages, int totalMedia, int totalSpam, int uniqueSenders) {
+            this.did = did;
+            this.totalMessages = totalMessages;
+            this.totalMedia = totalMedia;
+            this.totalSpam = totalSpam;
+            this.uniqueSenders = uniqueSenders;
+        }
+    }
 
     private java.util.Set<Integer> getOrCreateDeletedSet(long did) {
         java.util.Set<Integer> set = deletedKeysCache.get(did);
@@ -78,6 +159,7 @@ public final class ReExteraDb {
             public void run() {
                 loadExceptionCache();
                 loadDeletedKeysCache();
+                loadOneTimeTtlCache();
             }
         });
     }
@@ -1400,6 +1482,13 @@ public final class ReExteraDb {
             db.execSQL("CREATE TABLE IF NOT EXISTS read_events(did INTEGER NOT NULL, max_id INTEGER NOT NULL, date INTEGER NOT NULL, PRIMARY KEY(did, max_id))");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_read_events_did ON read_events(did)");
             db.execSQL("CREATE TABLE IF NOT EXISTS last_online_users(user_id INTEGER PRIMARY KEY, online_ts INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS one_time_media(did INTEGER NOT NULL, mid INTEGER NOT NULL, ttl INTEGER NOT NULL, media_blob BLOB, ts INTEGER NOT NULL, PRIMARY KEY(did, mid))");
+            db.execSQL("CREATE TABLE IF NOT EXISTS chat_visits(did INTEGER PRIMARY KEY, title TEXT, username TEXT, last_visit INTEGER NOT NULL, visit_count INTEGER NOT NULL DEFAULT 1)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_chat_visits_ts ON chat_visits(last_visit)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS mention_logs(id INTEGER PRIMARY KEY AUTOINCREMENT, did INTEGER NOT NULL, mid INTEGER NOT NULL, sender_id INTEGER NOT NULL, sender_name TEXT, chat_title TEXT, msg_text TEXT, date INTEGER NOT NULL, UNIQUE(did, mid))");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_mentions_date ON mention_logs(date)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS chat_stats(did INTEGER NOT NULL, sender_id INTEGER NOT NULL, sender_name TEXT, msg_count INTEGER NOT NULL DEFAULT 0, media_count INTEGER NOT NULL DEFAULT 0, spam_hits INTEGER NOT NULL DEFAULT 0, last_date INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(did, sender_id))");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_chat_stats_did ON chat_stats(did, msg_count)");
         }
 
         @Override // android.database.sqlite.SQLiteOpenHelper
@@ -1470,5 +1559,340 @@ public final class ReExteraDb {
             onCreate(db);
             ensureColumns(db);
         }
+    }
+
+    private void loadOneTimeTtlCache() {
+        Cursor c = null;
+        try {
+            SQLiteDatabase db = this.helper.getReadableDatabase();
+            c = db.rawQuery("SELECT did, mid, ttl FROM one_time_media", null);
+            while (c.moveToNext()) {
+                long did = c.getLong(0);
+                int mid = c.getInt(1);
+                int ttl = c.getInt(2);
+                if (ttl > 0) {
+                    oneTimeTtlCache.put(did + ":" + mid, ttl);
+                }
+            }
+        } catch (Throwable t) {
+            Main.log("loadOneTimeTtlCache error: %s", t.getMessage());
+        } finally {
+            if (c != null) {
+                try { c.close(); } catch (Throwable ignored) {}
+            }
+        }
+    }
+
+    public int getOneTimeTtl(long did, int mid) {
+        if (did == 0 || mid <= 0) {
+            return 0;
+        }
+        Integer v = oneTimeTtlCache.get(did + ":" + mid);
+        return v != null ? v : 0;
+    }
+
+    public void saveOneTimeMedia(final long did, final int mid, final int ttl, final TLRPC.MessageMedia media) {
+        if (did == 0 || mid <= 0 || ttl <= 0) {
+            return;
+        }
+        oneTimeTtlCache.put(did + ":" + mid, ttl);
+        byte[] blob = null;
+        if (media != null && !(media.photo instanceof TLRPC.TL_photoEmpty) && !(media.document instanceof TLRPC.TL_documentEmpty)) {
+            try {
+                SerializedData sd = new SerializedData(media.getObjectSize());
+                media.serializeToStream(sd);
+                blob = sd.toByteArray();
+                sd.cleanup();
+            } catch (Throwable t) {
+                Main.log("saveOneTimeMedia serialize error: %s", t.getMessage());
+            }
+        }
+        final byte[] finalBlob = blob;
+        this.dbHandler.post(() -> {
+            try {
+                SQLiteDatabase db = this.helper.getWritableDatabase();
+                ContentValues cv = new ContentValues();
+                cv.put("did", did);
+                cv.put("mid", mid);
+                cv.put("ttl", ttl);
+                if (finalBlob != null) {
+                    cv.put("media_blob", finalBlob);
+                }
+                cv.put("ts", System.currentTimeMillis());
+                if (finalBlob != null) {
+                    db.insertWithOnConflict("one_time_media", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+                } else {
+                    int updated = db.update("one_time_media", cv, "did=? AND mid=?", new String[]{String.valueOf(did), String.valueOf(mid)});
+                    if (updated == 0) {
+                        db.insertWithOnConflict("one_time_media", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+                    }
+                }
+            } catch (Throwable t) {
+                Main.log("saveOneTimeMedia db error: %s", t.getMessage());
+            }
+        });
+    }
+
+    public TLRPC.MessageMedia getSavedOneTimeMediaSync(long did, int mid) {
+        if (did == 0 || mid <= 0) {
+            return null;
+        }
+        Cursor c = null;
+        try {
+            SQLiteDatabase db = this.helper.getReadableDatabase();
+            c = db.rawQuery("SELECT media_blob FROM one_time_media WHERE did=? AND mid=? LIMIT 1", new String[]{String.valueOf(did), String.valueOf(mid)});
+            if (c.moveToFirst()) {
+                byte[] blob = c.getBlob(0);
+                if (blob != null && blob.length > 4) {
+                    SerializedData sd = new SerializedData(blob);
+                    int constructor = sd.readInt32(false);
+                    TLRPC.MessageMedia media = TLRPC.MessageMedia.TLdeserialize(sd, constructor, false);
+                    sd.cleanup();
+                    if (media != null && !(media.photo instanceof TLRPC.TL_photoEmpty) && !(media.document instanceof TLRPC.TL_documentEmpty)) {
+                        media.ttl_seconds = 0;
+                        return media;
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            Main.log("getSavedOneTimeMediaSync error: %s", t.getMessage());
+        } finally {
+            if (c != null) {
+                try { c.close(); } catch (Throwable ignored) {}
+            }
+        }
+        return null;
+    }
+
+    public void recordChatVisitAsync(final long did, final String title, final String username) {
+        if (did == 0 || !Settings.getTrackChatVisits()) {
+            return;
+        }
+        final long now = System.currentTimeMillis();
+        final String safeTitle = title != null ? title : "";
+        final String safeUser = username != null ? username : "";
+        this.dbHandler.post(() -> {
+            try {
+                SQLiteDatabase db = this.helper.getWritableDatabase();
+                db.execSQL(
+                        "INSERT INTO chat_visits(did, title, username, last_visit, visit_count) VALUES(?, ?, ?, ?, 1) " +
+                        "ON CONFLICT(did) DO UPDATE SET title=CASE WHEN excluded.title != '' THEN excluded.title ELSE chat_visits.title END, " +
+                        "username=CASE WHEN excluded.username != '' THEN excluded.username ELSE chat_visits.username END, " +
+                        "last_visit=excluded.last_visit, visit_count=chat_visits.visit_count + 1",
+                        new Object[]{did, safeTitle, safeUser, now}
+                );
+            } catch (Throwable t) {
+                Main.log("recordChatVisitAsync error: %s", t.getMessage());
+            }
+        });
+    }
+
+    public List<ChatVisitEntry> getChatVisitsSync(int limit) {
+        List<ChatVisitEntry> list = new ArrayList<>();
+        Cursor c = null;
+        try {
+            SQLiteDatabase db = this.helper.getReadableDatabase();
+            c = db.rawQuery("SELECT did, title, username, last_visit, visit_count FROM chat_visits ORDER BY last_visit DESC LIMIT ?", new String[]{String.valueOf(limit)});
+            while (c.moveToNext()) {
+                list.add(new ChatVisitEntry(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getInt(4)));
+            }
+        } catch (Throwable t) {
+            Main.log("getChatVisitsSync error: %s", t.getMessage());
+        } finally {
+            if (c != null) {
+                try { c.close(); } catch (Throwable ignored) {}
+            }
+        }
+        return list;
+    }
+
+    public void clearChatVisitsAsync() {
+        this.dbHandler.post(() -> {
+            try {
+                this.helper.getWritableDatabase().delete("chat_visits", null, null);
+            } catch (Throwable t) {
+                Main.log("clearChatVisitsAsync error: %s", t.getMessage());
+            }
+        });
+    }
+
+    public void recordMentionAsync(final long did, final int mid, final long senderId, final String senderName, final String chatTitle, final String msgText, final int date) {
+        if (did == 0 || mid <= 0 || !Settings.getTrackMentions()) {
+            return;
+        }
+        final String sName = senderName != null ? senderName : "";
+        final String cTitle = chatTitle != null ? chatTitle : "";
+        final String preview = msgText != null ? (msgText.length() > 280 ? msgText.substring(0, 277) + "..." : msgText) : "";
+        this.dbHandler.post(() -> {
+            try {
+                SQLiteDatabase db = this.helper.getWritableDatabase();
+                ContentValues cv = new ContentValues();
+                cv.put("did", did);
+                cv.put("mid", mid);
+                cv.put("sender_id", senderId);
+                cv.put("sender_name", sName);
+                cv.put("chat_title", cTitle);
+                cv.put("msg_text", preview);
+                cv.put("date", date);
+                db.insertWithOnConflict("mention_logs", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+            } catch (Throwable t) {
+                Main.log("recordMentionAsync error: %s", t.getMessage());
+            }
+        });
+    }
+
+    public List<MentionEntry> getMentionsSync(int limit) {
+        List<MentionEntry> list = new ArrayList<>();
+        Cursor c = null;
+        try {
+            SQLiteDatabase db = this.helper.getReadableDatabase();
+            c = db.rawQuery("SELECT did, mid, sender_id, sender_name, chat_title, msg_text, date FROM mention_logs ORDER BY date DESC, id DESC LIMIT ?", new String[]{String.valueOf(limit)});
+            while (c.moveToNext()) {
+                list.add(new MentionEntry(c.getLong(0), c.getInt(1), c.getLong(2), c.getString(3), c.getString(4), c.getString(5), c.getInt(6)));
+            }
+        } catch (Throwable t) {
+            Main.log("getMentionsSync error: %s", t.getMessage());
+        } finally {
+            if (c != null) {
+                try { c.close(); } catch (Throwable ignored) {}
+            }
+        }
+        return list;
+    }
+
+    public void clearMentionsAsync() {
+        this.dbHandler.post(() -> {
+            try {
+                this.helper.getWritableDatabase().delete("mention_logs", null, null);
+            } catch (Throwable t) {
+                Main.log("clearMentionsAsync error: %s", t.getMessage());
+            }
+        });
+    }
+
+    public void recordChatMessageStatAsync(final long did, final long senderId, final String senderName, final boolean hasMedia, final String text, final int date) {
+        if (did == 0 || senderId == 0 || !Settings.getTrackChatStats()) {
+            return;
+        }
+        int spamInc = 0;
+        String key = did + ":" + senderId;
+        SpamState st = spamStateMap.get(key);
+        long nowMs = System.currentTimeMillis();
+        if (st == null) {
+            st = new SpamState();
+            st.windowStartMs = nowMs;
+            st.burstCount = 1;
+            st.lastText = text != null ? text.trim() : "";
+            st.repeatCount = 1;
+            spamStateMap.put(key, st);
+        } else {
+            synchronized (st) {
+                if (nowMs - st.windowStartMs <= 5000L) {
+                    st.burstCount++;
+                    if (st.burstCount >= 4) {
+                        spamInc = 1;
+                    }
+                } else {
+                    st.windowStartMs = nowMs;
+                    st.burstCount = 1;
+                }
+                String norm = text != null ? text.trim() : "";
+                if (!norm.isEmpty() && norm.equalsIgnoreCase(st.lastText)) {
+                    st.repeatCount++;
+                    if (st.repeatCount >= 3) {
+                        spamInc = 1;
+                    }
+                } else {
+                    st.lastText = norm;
+                    st.repeatCount = 1;
+                }
+            }
+        }
+        final int finalSpam = spamInc;
+        final int mediaInc = hasMedia ? 1 : 0;
+        final String safeName = senderName != null ? senderName : "";
+        this.dbHandler.post(() -> {
+            try {
+                SQLiteDatabase db = this.helper.getWritableDatabase();
+                db.execSQL(
+                        "INSERT INTO chat_stats(did, sender_id, sender_name, msg_count, media_count, spam_hits, last_date) VALUES(?, ?, ?, 1, ?, ?, ?) " +
+                        "ON CONFLICT(did, sender_id) DO UPDATE SET " +
+                        "sender_name=CASE WHEN excluded.sender_name != '' THEN excluded.sender_name ELSE chat_stats.sender_name END, " +
+                        "msg_count=chat_stats.msg_count + 1, " +
+                        "media_count=chat_stats.media_count + excluded.media_count, " +
+                        "spam_hits=chat_stats.spam_hits + excluded.spam_hits, " +
+                        "last_date=MAX(chat_stats.last_date, excluded.last_date)",
+                        new Object[]{did, senderId, safeName, mediaInc, finalSpam, date}
+                );
+            } catch (Throwable t) {
+                Main.log("recordChatMessageStatAsync error: %s", t.getMessage());
+            }
+        });
+    }
+
+    public List<ChatStatEntry> getTopSendersSync(long did, int limit) {
+        List<ChatStatEntry> list = new ArrayList<>();
+        Cursor c = null;
+        try {
+            SQLiteDatabase db = this.helper.getReadableDatabase();
+            if (did != 0) {
+                c = db.rawQuery(
+                        "SELECT did, sender_id, sender_name, msg_count, media_count, spam_hits, last_date FROM chat_stats WHERE did=? ORDER BY msg_count DESC LIMIT ?",
+                        new String[]{String.valueOf(did), String.valueOf(limit)}
+                );
+            } else {
+                c = db.rawQuery(
+                        "SELECT 0, sender_id, MAX(sender_name), SUM(msg_count), SUM(media_count), SUM(spam_hits), MAX(last_date) FROM chat_stats GROUP BY sender_id ORDER BY SUM(msg_count) DESC LIMIT ?",
+                        new String[]{String.valueOf(limit)}
+                );
+            }
+            while (c.moveToNext()) {
+                list.add(new ChatStatEntry(c.getLong(0), c.getLong(1), c.getString(2), c.getInt(3), c.getInt(4), c.getInt(5), c.getInt(6)));
+            }
+        } catch (Throwable t) {
+            Main.log("getTopSendersSync error: %s", t.getMessage());
+        } finally {
+            if (c != null) {
+                try { c.close(); } catch (Throwable ignored) {}
+            }
+        }
+        return list;
+    }
+
+    public List<DialogStatEntry> getTopDialogsSync(int limit) {
+        List<DialogStatEntry> list = new ArrayList<>();
+        Cursor c = null;
+        try {
+            SQLiteDatabase db = this.helper.getReadableDatabase();
+            c = db.rawQuery(
+                    "SELECT did, SUM(msg_count), SUM(media_count), SUM(spam_hits), COUNT(DISTINCT sender_id) FROM chat_stats GROUP BY did ORDER BY SUM(msg_count) DESC LIMIT ?",
+                    new String[]{String.valueOf(limit)}
+            );
+            while (c.moveToNext()) {
+                list.add(new DialogStatEntry(c.getLong(0), c.getInt(1), c.getInt(2), c.getInt(3), c.getInt(4)));
+            }
+        } catch (Throwable t) {
+            Main.log("getTopDialogsSync error: %s", t.getMessage());
+        } finally {
+            if (c != null) {
+                try { c.close(); } catch (Throwable ignored) {}
+            }
+        }
+        return list;
+    }
+
+    public void clearChatStatsAsync(final long did) {
+        this.dbHandler.post(() -> {
+            try {
+                SQLiteDatabase db = this.helper.getWritableDatabase();
+                if (did != 0) {
+                    db.delete("chat_stats", "did=?", new String[]{String.valueOf(did)});
+                } else {
+                    db.delete("chat_stats", null, null);
+                }
+            } catch (Throwable t) {
+                Main.log("clearChatStatsAsync error: %s", t.getMessage());
+            }
+        });
     }
 }

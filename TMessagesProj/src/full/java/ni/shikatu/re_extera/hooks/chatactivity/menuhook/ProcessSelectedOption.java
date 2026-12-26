@@ -30,6 +30,8 @@ public class ProcessSelectedOption extends XC_MethodHook {
     public static final int OPT_READ_AT = 6767;
     public static final int OPT_CHECK_FILTERS = 6969;
     public static final int OPT_ADD_TO_FILTERS = 7070;
+    public static final int OPT_ONE_TIME_INFO = 7171;
+    public static final int OPT_MESSAGE_DETAILS = 7272;
     private static final Field SELECTED_OBJECT_FIELD;
     public static MessageObject selectedObject;
 
@@ -70,6 +72,14 @@ public class ProcessSelectedOption extends XC_MethodHook {
                 ni.shikatu.re_extera.ui.RegexFiltersFragment.showFilterTesterDialog(thisObj.getParentActivity(), text);
                 return;
             }
+            return;
+        }
+        if (option == OPT_ONE_TIME_INFO || option == OPT_MESSAGE_DETAILS) {
+            MessageObject target = messageObject != null ? messageObject : selectedObject;
+            if (target != null && thisObj.getParentActivity() != null) {
+                showMessageDetailsDialog(thisObj.getParentActivity(), target, option == OPT_ONE_TIME_INFO);
+            }
+            param.setResult(null);
             return;
         }
         if (option == OPT_ADD_TO_FILTERS) {
@@ -151,5 +161,52 @@ public class ProcessSelectedOption extends XC_MethodHook {
             AndroidUtilities.showKeyboard(editText);
         });
         dialog.show();
+    }
+
+    private static void showMessageDetailsDialog(final android.content.Context context, final MessageObject msg, boolean focusOneTime) {
+        if (msg == null || msg.messageOwner == null) {
+            return;
+        }
+        long did = msg.getDialogId();
+        int mid = msg.getId();
+        long senderId = MessageObject.getFromChatId(msg.messageOwner);
+        int savedTtl = ReExteraDb.get() != null ? ReExteraDb.get().getOneTimeTtl(did, mid) : 0;
+        if (savedTtl <= 0 && msg.messageOwner.media != null && msg.messageOwner.media.ttl_seconds > 0) {
+            savedTtl = msg.messageOwner.media.ttl_seconds;
+        } else if (savedTtl <= 0 && msg.messageOwner.ttl > 0) {
+            savedTtl = msg.messageOwner.ttl;
+        }
+        java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault());
+        StringBuilder sb = new StringBuilder();
+        if (savedTtl > 0) {
+            String ttlDesc = savedTtl == Integer.MAX_VALUE ? "Tek seferlik (1 görüntüleme)" : (savedTtl + " saniye süreli");
+            sb.append("\uD83D\uDD25 Medya türü: ").append(ttlDesc).append("\n");
+            sb.append("Durum: Yerel olarak korundu (süresi dolmaz)\n\n");
+        }
+        sb.append("Mesaj ID: ").append(mid).append("\n");
+        sb.append("Sohbet ID: ").append(did).append("\n");
+        if (senderId != 0) {
+            sb.append("Gönderen ID: ").append(senderId).append("\n");
+        }
+        if (msg.messageOwner.date > 0) {
+            sb.append("Tarih: ").append(sdf.format(new java.util.Date(msg.messageOwner.date * 1000L))).append("\n");
+        }
+        if (msg.messageOwner.edit_date > 0) {
+            sb.append("Düzenleme: ").append(sdf.format(new java.util.Date(msg.messageOwner.edit_date * 1000L))).append("\n");
+        }
+        if (msg.isOut()) {
+            sb.append("Yön: Giden mesaj");
+        } else {
+            sb.append("Yön: Gelen mesaj");
+        }
+        final String detailsText = sb.toString();
+        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        builder.setTitle(focusOneTime ? "\uD83D\uDD25 Tek Seferlik Medya Bilgisi" : Localization.MESSAGE_DETAILS);
+        builder.setMessage(detailsText);
+        builder.setPositiveButton(Localization.COPY_TEXT, (d, w) -> {
+            AndroidUtilities.addToClipboard(detailsText);
+        });
+        builder.setNegativeButton(Localization.CANCEL, null);
+        builder.show();
     }
 }

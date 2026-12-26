@@ -103,10 +103,12 @@ public class MeasureTime extends XC_MethodHook {
                 SpannableStringBuilder ssb = (SpannableStringBuilder) currentTimeString;
                 ColoredImageSpan[] spans = ssb.getSpans(0, ssb.length(), ColoredImageSpan.class);
                 if (spans != null && spans.length > 0) {
+                    applyOneTimeBadge(cell, obj, did, mid);
                     return;
                 }
             }
             if (mark != null && !mark.isEmpty() && currentTimeString.toString().startsWith(LocaleUtils.fullyFormatText(mark).toString())) {
+                applyOneTimeBadge(cell, obj, did, mid);
                 return;
             }
             SpannableStringBuilder builderTime;
@@ -146,11 +148,69 @@ public class MeasureTime extends XC_MethodHook {
             if (timeWidthGot != null) {
                 ReflectionUtils.set(TIME_WIDTH, cell, Integer.valueOf(timeWidthGot.intValue() + extraWidth));
             }
+            applyOneTimeBadge(cell, obj, did, mid);
             return;
         }
 
         unbindDeletedEmojiDrawable(cell);
+        applyOneTimeBadge(cell, obj, did, mid);
         handleIncomingReadStatus(cell, obj, did, mid);
+    }
+
+    private void applyOneTimeBadge(ChatMessageCell cell, MessageObject obj, long did, int mid) {
+        if (cell == null || obj == null || obj.messageOwner == null) {
+            return;
+        }
+        int ttl = this.redb != null ? this.redb.getOneTimeTtl(did, mid) : 0;
+        if (ttl <= 0 && obj.messageOwner.media != null && obj.messageOwner.media.ttl_seconds > 0) {
+            ttl = obj.messageOwner.media.ttl_seconds;
+        } else if (ttl <= 0 && obj.messageOwner.ttl > 0) {
+            ttl = obj.messageOwner.ttl;
+        }
+        if (ttl <= 0) {
+            return;
+        }
+        CharSequence currentTimeString = (CharSequence) ReflectionUtils.get(CURRENT_TIME_STRING, cell);
+        if (currentTimeString == null) {
+            return;
+        }
+        String badge = formatOneTimeBadge(ttl);
+        if (currentTimeString.toString().contains("\uD83D\uDD25")) {
+            return;
+        }
+        TextPaint paint = null;
+        if (CHAT_TIME_PAINT != null) {
+            try {
+                paint = (TextPaint) CHAT_TIME_PAINT.get(null);
+            } catch (Exception ignored) {}
+        }
+        if (paint == null) {
+            return;
+        }
+        SpannableStringBuilder builderTime = currentTimeString instanceof SpannableStringBuilder
+                ? (SpannableStringBuilder) currentTimeString
+                : new SpannableStringBuilder(currentTimeString);
+        builderTime.insert(0, badge);
+        ReflectionUtils.set(CURRENT_TIME_STRING, cell, builderTime);
+        int extraWidth = (int) Math.ceil(paint.measureText(badge));
+        Integer timeTextWidthGot = (Integer) ReflectionUtils.get(TIME_TEXT_WIDTH, cell);
+        Integer timeWidthGot = (Integer) ReflectionUtils.get(TIME_WIDTH, cell);
+        if (timeTextWidthGot != null) {
+            ReflectionUtils.set(TIME_TEXT_WIDTH, cell, Integer.valueOf(timeTextWidthGot.intValue() + extraWidth));
+        }
+        if (timeWidthGot != null) {
+            ReflectionUtils.set(TIME_WIDTH, cell, Integer.valueOf(timeWidthGot.intValue() + extraWidth));
+        }
+    }
+
+    public static String formatOneTimeBadge(int ttl) {
+        if (ttl == Integer.MAX_VALUE) {
+            return "\uD83D\uDD25 1x ";
+        }
+        if (ttl >= 60 && ttl % 60 == 0) {
+            return "\uD83D\uDD25 " + (ttl / 60) + "dk ";
+        }
+        return "\uD83D\uDD25 " + ttl + "sn ";
     }
 
     private static void handleIncomingReadStatus(ChatMessageCell cell, MessageObject obj, long did, int mid) {

@@ -50,7 +50,13 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         DELETED_MARK_COLOR_ID,
         DISABLE_COLORED_REPLIES_ID,
         TRANSPARENT_DELETED_MESSAGES_ID,
-        TRANSPARENT_DELETED_MESSAGES_SLIDER_ID;
+        TRANSPARENT_DELETED_MESSAGES_SLIDER_ID,
+        SHOW_GHOST_IN_TITLE_ID,
+        BLOCK_SCREENSHOT_NOTICE_ID,
+        SHOW_MESSAGE_DETAILS_MENU_ID,
+        TRACK_CHAT_VISITS_ID,
+        TRACK_MENTIONS_ID,
+        TRACK_CHAT_STATS_ID;
 
         public int getId() {
             return ordinal() + 1;
@@ -487,7 +493,7 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         items.add(UItemUtils.setLinkAlias(UItem.asCustom(CustomizationIds.CUSTOM_DELETED_MARK_ID.getId(), customMarkView()), "reExteraCustomDeletedMark", this));
         items.add(UItemUtils.asShadow());
         
-        items.add(UItem.asHeader("Deleted Mark Color"));
+        items.add(UItem.asHeader(Localization.DELETED_MARK_COLOR));
         items.add(UItem.asCustom(CustomizationIds.DELETED_MARK_COLOR_ID.getId(), colorSelectorView()));
         items.add(UItemUtils.asShadow());
 
@@ -499,6 +505,14 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
             items.add(UItem.asCustom(CustomizationIds.TRANSPARENT_DELETED_MESSAGES_SLIDER_ID.getId(), alphaSliderView()));
         }
         
+        items.add(UItemUtils.asShadow());
+        items.add(UItem.asHeader(Localization.STGRAM_CUSTOMIZATION));
+        items.add(UItem.asCheck(CustomizationIds.SHOW_GHOST_IN_TITLE_ID.getId(), Localization.SHOW_GHOST_IN_TITLE).setChecked(Settings.getShowGhostInTitle()));
+        items.add(UItem.asCheck(CustomizationIds.BLOCK_SCREENSHOT_NOTICE_ID.getId(), Localization.BLOCK_SCREENSHOT_NOTICE).setChecked(Settings.getBlockScreenshotNotice()));
+        items.add(UItem.asCheck(CustomizationIds.SHOW_MESSAGE_DETAILS_MENU_ID.getId(), Localization.SHOW_MESSAGE_DETAILS_MENU).setChecked(Settings.getShowMessageDetailsInMenu()));
+        items.add(UItem.asCheck(CustomizationIds.TRACK_CHAT_VISITS_ID.getId(), Localization.TRACK_CHAT_VISITS).setChecked(Settings.getTrackChatVisits()));
+        items.add(UItem.asCheck(CustomizationIds.TRACK_MENTIONS_ID.getId(), Localization.TRACK_MENTIONS).setChecked(Settings.getTrackMentions()));
+        items.add(UItem.asCheck(CustomizationIds.TRACK_CHAT_STATS_ID.getId(), Localization.TRACK_CHAT_STATS).setChecked(Settings.getTrackChatStats()));
         items.add(UItemUtils.asShadow());
         
         if (previewCell != null) {
@@ -534,6 +548,31 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
                         previewCell.setAlpha(1.0f);
                     }
                 }
+                break;
+            case SHOW_GHOST_IN_TITLE_ID:
+                Settings.setShowGhostInTitle(!Settings.getShowGhostInTitle());
+                refreshCheckBox(item, position, Settings.getShowGhostInTitle(), false);
+                org.telegram.messenger.NotificationCenter.getInstance(currentAccount).postNotificationName(org.telegram.messenger.NotificationCenter.mainUserInfoChanged);
+                break;
+            case BLOCK_SCREENSHOT_NOTICE_ID:
+                Settings.setBlockScreenshotNotice(!Settings.getBlockScreenshotNotice());
+                refreshCheckBox(item, position, Settings.getBlockScreenshotNotice(), false);
+                break;
+            case SHOW_MESSAGE_DETAILS_MENU_ID:
+                Settings.setShowMessageDetailsInMenu(!Settings.getShowMessageDetailsInMenu());
+                refreshCheckBox(item, position, Settings.getShowMessageDetailsInMenu(), false);
+                break;
+            case TRACK_CHAT_VISITS_ID:
+                Settings.setTrackChatVisits(!Settings.getTrackChatVisits());
+                refreshCheckBox(item, position, Settings.getTrackChatVisits(), false);
+                break;
+            case TRACK_MENTIONS_ID:
+                Settings.setTrackMentions(!Settings.getTrackMentions());
+                refreshCheckBox(item, position, Settings.getTrackMentions(), false);
+                break;
+            case TRACK_CHAT_STATS_ID:
+                Settings.setTrackChatStats(!Settings.getTrackChatStats());
+                refreshCheckBox(item, position, Settings.getTrackChatStats(), false);
                 break;
         }
     }

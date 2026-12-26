@@ -130,6 +130,7 @@ class PluginCatalogController private constructor(private val account: Int) :
     fun isMetadataAvailable(): Boolean = pluginsEngine && !metadataUnavailable
 
     fun refreshFolderRepositories(force: Boolean) {
+        ensureStgramDefaultRepository()
         if (resolvingFolder) {
             return
         }
@@ -201,6 +202,30 @@ class PluginCatalogController private constructor(private val account: Int) :
                         postUpdate(ALL_REPOSITORIES)
                     }
                 }
+            }
+        }
+    }
+
+    private fun ensureStgramDefaultRepository() {
+        val key = "stgram_default_repo_added_SMETPLHB"
+        if (preferences.getBoolean(key, false)) {
+            return
+        }
+        val username = "SMETPLHB"
+        val cached = messagesController.getUserOrChat(username) as? TLRPC.Chat
+        if (cached != null && ChatObject.isChannel(cached)) {
+            preferences.edit { putBoolean(key, true) }
+            addRepository(cached, null)
+            return
+        }
+        messagesController.userNameResolver.resolve(username) { peerId ->
+            if (peerId == null || peerId >= 0L) {
+                return@resolve
+            }
+            val resolved = messagesController.getChat(-peerId)
+            if (resolved != null && ChatObject.isChannel(resolved)) {
+                preferences.edit { putBoolean(key, true) }
+                addRepository(resolved, null)
             }
         }
     }

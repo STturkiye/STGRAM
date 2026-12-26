@@ -116,6 +116,9 @@ public class LocaleUtils {
                 title = actionBarTitle == 1 && !TextUtils.isEmpty(UserObject.getPublicUsername(user)) ? UserObject.getPublicUsername(user) : UserObject.getFirstName(user);
             }
         }
+        if (com.exteragram.messenger.plugins.PluginsController.shouldShowGhostBadgeInTitle()) {
+            title = title + " \uD83D\uDC7B";
+        }
         return title;
     }
 

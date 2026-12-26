@@ -239,6 +239,16 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun shouldShowGhostBadgeInTitle(): Boolean {
+            return false
+        }
+
+        @JvmStatic
+        fun shouldBlockScreenshotNotice(): Boolean {
+            return false
+        }
+
+        @JvmStatic
         fun preserveOneTimeMessages(messages: List<org.telegram.tgnet.TLRPC.Message>?) {
         }
 

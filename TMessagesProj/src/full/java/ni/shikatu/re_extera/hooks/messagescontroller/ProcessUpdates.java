@@ -51,14 +51,20 @@ public class ProcessUpdates extends XC_MethodHook {
                         org.telegram.tgnet.tl.TL_update.TL_updateNewMessage nm = (org.telegram.tgnet.tl.TL_update.TL_updateNewMessage) update;
                         if (nm.message != null) {
                             preserveOneTimeMessage(nm.message);
+                            recordMessageAnalytics(currentAccount, nm.message);
                             midToDid.put(nm.message.id, MessageUtils.getDialogIdFromMessage(nm.message));
                         }
                     } else if (update instanceof org.telegram.tgnet.tl.TL_update.TL_updateNewChannelMessage) {
                         org.telegram.tgnet.tl.TL_update.TL_updateNewChannelMessage ncm = (org.telegram.tgnet.tl.TL_update.TL_updateNewChannelMessage) update;
                         if (ncm.message != null) {
                             preserveOneTimeMessage(ncm.message);
+                            recordMessageAnalytics(currentAccount, ncm.message);
                             midToDid.put(ncm.message.id, MessageUtils.getDialogIdFromMessage(ncm.message));
                         }
+                    } else if (update instanceof org.telegram.tgnet.tl.TL_update.TL_updateEditMessage) {
+                        preserveOneTimeMessage(((org.telegram.tgnet.tl.TL_update.TL_updateEditMessage) update).message);
+                    } else if (update instanceof org.telegram.tgnet.tl.TL_update.TL_updateEditChannelMessage) {
+                        preserveOneTimeMessage(((org.telegram.tgnet.tl.TL_update.TL_updateEditChannelMessage) update).message);
                     }
                 }
                 for (TLRPC.Update update : updates.updates) {
@@ -92,21 +98,121 @@ public class ProcessUpdates extends XC_MethodHook {
             preserveOneTimeMessage(((org.telegram.tgnet.tl.TL_update.TL_updateNewMessage) update).message);
         } else if (update instanceof org.telegram.tgnet.tl.TL_update.TL_updateNewChannelMessage) {
             preserveOneTimeMessage(((org.telegram.tgnet.tl.TL_update.TL_updateNewChannelMessage) update).message);
+        } else if (update instanceof org.telegram.tgnet.tl.TL_update.TL_updateEditMessage) {
+            preserveOneTimeMessage(((org.telegram.tgnet.tl.TL_update.TL_updateEditMessage) update).message);
+        } else if (update instanceof org.telegram.tgnet.tl.TL_update.TL_updateEditChannelMessage) {
+            preserveOneTimeMessage(((org.telegram.tgnet.tl.TL_update.TL_updateEditChannelMessage) update).message);
         } else if (update instanceof TLRPC.Message) {
             TLRPC.Message message = (TLRPC.Message) update;
-            if (message.out) {
-                return;
-            }
-            if (message.media != null && (message.media.photo instanceof TLRPC.TL_photoEmpty || message.media.document instanceof TLRPC.TL_documentEmpty)) {
-                return;
-            }
-            if (message.ttl > 0) {
-                message.ttl = 0;
-            }
+            long did = MessageUtils.getDialogIdFromMessage(message);
+            boolean isMediaEmpty = message.media == null
+                    || message.media instanceof TLRPC.TL_messageMediaEmpty
+                    || message.media.photo instanceof TLRPC.TL_photoEmpty
+                    || message.media.document instanceof TLRPC.TL_documentEmpty;
+            int origTtl = 0;
             if (message.media != null && message.media.ttl_seconds > 0) {
-                message.media.ttl_seconds = 0;
+                origTtl = message.media.ttl_seconds;
+            } else if (message.ttl > 0) {
+                origTtl = message.ttl;
+            }
+
+            ReExteraDb db = ReExteraDb.get();
+            if (isMediaEmpty) {
+                if (db != null && did != 0 && message.id > 0 && db.getOneTimeTtl(did, message.id) > 0) {
+                    TLRPC.MessageMedia restored = db.getSavedOneTimeMediaSync(did, message.id);
+                    if (restored != null) {
+                        message.media = restored;
+                        message.ttl = 0;
+                        message.media.ttl_seconds = 0;
+                    }
+                }
+                return;
+            }
+
+            if (origTtl > 0) {
+                if (db != null && did != 0 && message.id > 0) {
+                    db.saveOneTimeMedia(did, message.id, origTtl, message.media);
+                }
+                if (!message.out) {
+                    message.ttl = 0;
+                    if (message.media != null) {
+                        message.media.ttl_seconds = 0;
+                    }
+                }
             }
         }
+    }
+
+    public static void recordMessageAnalytics(int currentAccount, TLRPC.Message message) {
+        if (message == null || message.id <= 0) {
+            return;
+        }
+        try {
+            ReExteraDb db = ReExteraDb.get();
+            if (db == null) {
+                return;
+            }
+            long did = MessageUtils.getDialogIdFromMessage(message);
+            if (did == 0) {
+                return;
+            }
+            org.telegram.messenger.MessagesController mc = org.telegram.messenger.MessagesController.getInstance(currentAccount);
+            long senderId = 0;
+            if (message.from_id != null) {
+                senderId = org.telegram.messenger.MessageObject.getFromChatId(message);
+            } else if (!message.out && did > 0) {
+                senderId = did;
+            } else if (message.out) {
+                senderId = org.telegram.messenger.UserConfig.getInstance(currentAccount).getClientUserId();
+            }
+            String senderName = resolvePeerName(mc, senderId);
+            String chatTitle = resolvePeerName(mc, did);
+            boolean hasMedia = message.media != null && !(message.media instanceof TLRPC.TL_messageMediaEmpty);
+            String text = message.message != null ? message.message : "";
+            int date = message.date > 0 ? message.date : (int) (System.currentTimeMillis() / 1000L);
+
+            if (ni.shikatu.re_extera.settings.Settings.getTrackChatStats() && senderId != 0) {
+                db.recordChatMessageStatAsync(did, senderId, senderName, hasMedia, text, date);
+            }
+
+            if (ni.shikatu.re_extera.settings.Settings.getTrackMentions() && !message.out) {
+                boolean isMention = message.mentioned;
+                if (!isMention && !text.isEmpty()) {
+                    TLRPC.User me = org.telegram.messenger.UserConfig.getInstance(currentAccount).getCurrentUser();
+                    if (me != null && me.username != null && !me.username.isEmpty()) {
+                        if (text.toLowerCase(java.util.Locale.ROOT).contains("@" + me.username.toLowerCase(java.util.Locale.ROOT))) {
+                            isMention = true;
+                        }
+                    }
+                }
+                if (isMention) {
+                    String preview = !text.isEmpty() ? text : (hasMedia ? "[Medya]" : "");
+                    db.recordMentionAsync(did, message.id, senderId, senderName, chatTitle, preview, date);
+                }
+            }
+        } catch (Throwable t) {
+            Main.log("recordMessageAnalytics error: %s", t.getMessage());
+        }
+    }
+
+    private static String resolvePeerName(org.telegram.messenger.MessagesController mc, long id) {
+        if (mc == null || id == 0) {
+            return "";
+        }
+        try {
+            if (id > 0) {
+                TLRPC.User u = mc.getUser(id);
+                if (u != null) {
+                    return org.telegram.messenger.ContactsController.formatName(u.first_name, u.last_name);
+                }
+            } else {
+                TLRPC.Chat c = mc.getChat(-id);
+                if (c != null && c.title != null) {
+                    return c.title;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return String.valueOf(id);
     }
 
     private void flushChannelDeleted(LongSparseArray<ArrayList<Integer>> channelDeleted, final int currentAccount) {

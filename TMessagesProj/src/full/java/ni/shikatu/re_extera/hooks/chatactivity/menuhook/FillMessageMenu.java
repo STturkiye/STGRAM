@@ -72,7 +72,10 @@ public class FillMessageMenu extends XC_MethodHook {
         }
         boolean hideReading = Settings.getHideReadingWithGhost() || SendRequest.getCurrentReadingStatus() == -1;
         boolean alwaysRead = SendRequest.getCurrentReadingStatus() == 1;
-        if (((hideReading && !alwaysRead) || oneTime) && !msgObj.isOut()) {
+        int markedReadMaxId = Settings.getMarkedReadMsgId(msgObj.getDialogId());
+        boolean alreadyMarkedRead = markedReadMaxId > 0 && msgObj.getId() <= markedReadMaxId;
+        boolean needsReadButton = !alreadyMarkedRead && (((hideReading && !alwaysRead) && msgObj.isUnread()) || (oneTime && msgObj.isUnread()));
+        if (needsReadButton && !msgObj.isOut()) {
             icons.add(0, Integer.valueOf(Res.drawable("msg_markread", R.drawable.msg_markread)));
             items.add(0, Localization.READ_MESSAGE);
             options.add(0, Integer.valueOf(ProcessSelectedOption.OPT_READ_MESSAGE));
@@ -97,12 +100,9 @@ public class FillMessageMenu extends XC_MethodHook {
             options.add(Integer.valueOf(ProcessSelectedOption.OPT_MESSAGE_DETAILS));
         }
         if (Settings.getLocalMessageEditEnabled() && msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_LOCAL_EDIT)) {
-            boolean hasTextOrCaption = (msgObj.messageOwner.message != null && !msgObj.messageOwner.message.isEmpty()) || msgObj.caption != null;
-            if (hasTextOrCaption) {
-                icons.add(Integer.valueOf(Res.drawable("msg_edit", R.drawable.msg_edit)));
-                items.add("Yerel Düzenle (Test)");
-                options.add(Integer.valueOf(ProcessSelectedOption.OPT_LOCAL_EDIT));
-            }
+            icons.add(Integer.valueOf(Res.drawable("msg_edit", R.drawable.msg_edit)));
+            items.add("Yerel Düzenle / Rol Yap (Test)");
+            options.add(Integer.valueOf(ProcessSelectedOption.OPT_LOCAL_EDIT));
         }
         if (Settings.getFiltersEnabled() && (msgObj.messageOwner != null && msgObj.messageOwner.message != null || msgObj.messageText != null)) {
             if (Settings.getShowCheckFiltersInMenu()) {

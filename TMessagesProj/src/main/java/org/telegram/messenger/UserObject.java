@@ -79,6 +79,10 @@ public class UserObject {
         if (user == null || isDeleted(user)) {
             return LocaleController.getString(R.string.HiddenName);
         }
+        String localOverride = com.exteragram.messenger.plugins.PluginsController.getLocalUserOverrideName(user.id);
+        if (!TextUtils.isEmpty(localOverride)) {
+            return localOverride;
+        }
         if (user.self && com.exteragram.messenger.plugins.PluginsController.isLocalProfileNameEnabled()) {
             String override = com.exteragram.messenger.plugins.PluginsController.getLocalProfileName();
             if (!TextUtils.isEmpty(override)) {
@@ -136,6 +140,10 @@ public class UserObject {
     public static String getFirstName(TLRPC.User user, boolean allowShort) {
         if (user == null || isDeleted(user)) {
             return "DELETED";
+        }
+        String localOverride = com.exteragram.messenger.plugins.PluginsController.getLocalUserOverrideName(user.id);
+        if (!TextUtils.isEmpty(localOverride)) {
+            return localOverride;
         }
         if (user.self && com.exteragram.messenger.plugins.PluginsController.isLocalProfileNameEnabled()) {
             String override = com.exteragram.messenger.plugins.PluginsController.getLocalProfileName();

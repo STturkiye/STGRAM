@@ -3774,6 +3774,15 @@ public class StarsController {
                 } else {
                     endReached = true;
                 }
+                if (!isCollection && craftingGiftId == 0) {
+                    boolean[] hideReal = new boolean[1];
+                    com.exteragram.messenger.plugins.PluginsController.injectLocalProfileGifts(dialogId, gifts, hideReal);
+                    if (hideReal[0]) {
+                        totalCount = gifts.size();
+                    } else if (gifts.size() > totalCount) {
+                        totalCount = gifts.size();
+                    }
+                }
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starUserGiftsLoaded, dialogId, GiftsList.this);
             }));
         }

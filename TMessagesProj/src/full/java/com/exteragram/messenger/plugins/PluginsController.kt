@@ -1400,6 +1400,129 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun interceptSendStarGift(
+            account: Int,
+            dialogId: Long,
+            starGift: Any?,
+            anonymous: Boolean,
+            upgrade: Boolean,
+            message: Any?,
+            onDone: Runnable?
+        ): Boolean {
+            return try {
+                initNativeFeatures()
+                ni.shikatu.re_extera.ui.LocalProfileEditor.interceptSendStarGift(
+                    account, dialogId, starGift, anonymous, upgrade, message, onDone
+                )
+            } catch (t: Throwable) {
+                FileLog.e("interceptSendStarGift failed", t)
+                false
+            }
+        }
+
+        @JvmStatic
+        fun injectLocalProfileGifts(
+            dialogId: Long,
+            gifts: ArrayList<org.telegram.tgnet.tl.TL_stars.SavedStarGift>?,
+            hideRealOut: BooleanArray?
+        ) {
+            try {
+                initNativeFeatures()
+                ni.shikatu.re_extera.ui.LocalProfileEditor.injectLocalProfileGifts(dialogId, gifts, hideRealOut)
+            } catch (_: Throwable) {
+            }
+        }
+
+        @JvmStatic
+        fun getLocalUserOverrideName(userId: Long): String? {
+            return try {
+                ni.shikatu.re_extera.ui.LocalProfileEditor.getOverrideName(userId)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        @JvmStatic
+        fun getLocalUserOverrideUsername(userId: Long): String? {
+            return try {
+                ni.shikatu.re_extera.ui.LocalProfileEditor.getOverrideUsername(userId)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        @JvmStatic
+        fun handleLocalEditorActivityResult(
+            activity: Any?,
+            requestCode: Int,
+            resultCode: Int,
+            data: android.content.Intent?
+        ): Boolean {
+            return if (activity is org.telegram.ui.ChatActivity) {
+                try {
+                    ni.shikatu.re_extera.ui.LocalMessageEditor.handleActivityResult(activity, requestCode, resultCode, data)
+                } catch (_: Throwable) {
+                    false
+                }
+            } else {
+                false
+            }
+        }
+
+        @JvmStatic
+        fun shouldShowTopMentionsPanel(): Boolean {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getShowTopMentionsPanel()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
+        fun getTopMentionPanelInfo(): Array<String>? {
+            return try {
+                initNativeFeatures()
+                val db = ni.shikatu.re_extera.db.ReExteraDb.get() ?: return null
+                val list = db.getMentionsSync(20)
+                if (list == null || list.isEmpty()) return null
+                val latest = list[0]
+                val key = (latest.did xor (latest.mid.toLong() shl 20))
+                if (key == ni.shikatu.re_extera.settings.Settings.getDismissedTopMentionKey()) {
+                    return null
+                }
+                val sender = if (!latest.senderName.isNullOrEmpty()) latest.senderName else "Bir kullanıcı"
+                val preview = if (!latest.msgText.isNullOrEmpty()) latest.msgText else "@ etiket"
+                arrayOf(
+                    sender,
+                    preview,
+                    list.size.toString(),
+                    key.toString()
+                )
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        @JvmStatic
+        fun dismissTopMentionPanel(keyStr: String?) {
+            try {
+                val key = keyStr?.toLongOrNull() ?: 0L
+                ni.shikatu.re_extera.settings.Settings.setDismissedTopMentionKey(key)
+            } catch (_: Throwable) {
+            }
+        }
+
+        @JvmStatic
+        fun openMentionHistory(fragment: BaseFragment?) {
+            if (fragment == null) return
+            try {
+                initNativeFeatures()
+                fragment.presentFragment(ni.shikatu.re_extera.ui.MentionHistoryFragment())
+            } catch (_: Throwable) {
+            }
+        }
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return try {
                 initNativeFeatures()

@@ -5044,6 +5044,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             exportPanelCell = new ExportPanelCell(context, this, this::checkExportPanelVisibility);
             topPanelLayout.addView(exportPanelCell);
 
+            buildStgramTopMentionsBar(context);
+            updateStgramTopMentionsBar();
+
             if (communityId != 0) {
                 communityPendingRequests = new CommunityRequestsCell(context, resourceProvider, true);
                 communityPendingRequests.set(IconBackgroundColors.BLUE_ALT.top, IconBackgroundColors.BLUE_ALT.bottom,
@@ -7327,9 +7330,88 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private LinearLayout stgramTopMentionsBar;
+    private TextView stgramTopMentionsTitle;
+    private TextView stgramTopMentionsSub;
+    private String stgramTopMentionKey;
+
+    private void buildStgramTopMentionsBar(Context context) {
+        if (topPanelLayout == null) return;
+        stgramTopMentionsBar = new LinearLayout(context);
+        stgramTopMentionsBar.setOrientation(LinearLayout.HORIZONTAL);
+        stgramTopMentionsBar.setGravity(Gravity.CENTER_VERTICAL);
+        stgramTopMentionsBar.setPadding(dp(14), dp(8), dp(8), dp(8));
+        stgramTopMentionsBar.setBackground(Theme.getSelectorDrawable(false));
+
+        TextView atBadge = new TextView(context);
+        atBadge.setText("@");
+        atBadge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15);
+        atBadge.setTypeface(AndroidUtilities.bold());
+        atBadge.setGravity(Gravity.CENTER);
+        atBadge.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
+        android.graphics.drawable.GradientDrawable badgeBg = new android.graphics.drawable.GradientDrawable();
+        badgeBg.setCornerRadius(dp(15));
+        badgeBg.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        atBadge.setBackground(badgeBg);
+        stgramTopMentionsBar.addView(atBadge, LayoutHelper.createLinear(30, 30, Gravity.CENTER_VERTICAL, 0, 0, 10, 0));
+
+        LinearLayout textCol = new LinearLayout(context);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        stgramTopMentionsTitle = new TextView(context);
+        stgramTopMentionsTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+        stgramTopMentionsTitle.setTypeface(AndroidUtilities.bold());
+        stgramTopMentionsTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        stgramTopMentionsTitle.setSingleLine(true);
+        stgramTopMentionsTitle.setEllipsize(TextUtils.TruncateAt.END);
+        textCol.addView(stgramTopMentionsTitle);
+
+        stgramTopMentionsSub = new TextView(context);
+        stgramTopMentionsSub.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f);
+        stgramTopMentionsSub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        stgramTopMentionsSub.setSingleLine(true);
+        stgramTopMentionsSub.setEllipsize(TextUtils.TruncateAt.END);
+        textCol.addView(stgramTopMentionsSub);
+        stgramTopMentionsBar.addView(textCol, LayoutHelper.createLinear(0, -2, 1f));
+
+        TextView closeBtn = new TextView(context);
+        closeBtn.setText("\u2715");
+        closeBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14);
+        closeBtn.setGravity(Gravity.CENTER);
+        closeBtn.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        closeBtn.setOnClickListener(v -> {
+            com.exteragram.messenger.plugins.PluginsController.dismissTopMentionPanel(stgramTopMentionKey);
+            topPanelLayout.setViewVisible(stgramTopMentionsBar, false);
+        });
+        stgramTopMentionsBar.addView(closeBtn, LayoutHelper.createLinear(34, 34, Gravity.CENTER_VERTICAL));
+
+        stgramTopMentionsBar.setOnClickListener(v -> com.exteragram.messenger.plugins.PluginsController.openMentionHistory(this));
+        topPanelLayout.addView(stgramTopMentionsBar);
+        topPanelLayout.setPriority(stgramTopMentionsBar, 2);
+        topPanelLayout.setDebugName(stgramTopMentionsBar, "stgram mentions");
+        topPanelLayout.setViewVisible(stgramTopMentionsBar, false, false);
+    }
+
+    private void updateStgramTopMentionsBar() {
+        if (topPanelLayout == null || stgramTopMentionsBar == null) return;
+        if (!com.exteragram.messenger.plugins.PluginsController.shouldShowTopMentionsPanel()) {
+            topPanelLayout.setViewVisible(stgramTopMentionsBar, false);
+            return;
+        }
+        String[] info = com.exteragram.messenger.plugins.PluginsController.getTopMentionPanelInfo();
+        if (info == null || info.length < 4) {
+            topPanelLayout.setViewVisible(stgramTopMentionsBar, false);
+            return;
+        }
+        stgramTopMentionKey = info[3];
+        stgramTopMentionsTitle.setText("Etiketleyenler (" + info[2] + ") · " + info[0]);
+        stgramTopMentionsSub.setText(info[1]);
+        topPanelLayout.setViewVisible(stgramTopMentionsBar, true);
+    }
+
     @Override
     public void onResume() {
         super.onResume();
+        updateStgramTopMentionsBar();
         mainTabsHiddenByScroll = false;
         hideOnScrollTracker.reset();
         checkUi_mainTabsVisible();

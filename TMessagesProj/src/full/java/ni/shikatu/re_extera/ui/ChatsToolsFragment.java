@@ -13,7 +13,9 @@ import org.telegram.ui.Components.UniversalAdapter;
 public class ChatsToolsFragment extends BasePreferencesActivityExtended {
     private static final int ID_LOCAL_MSG_EDIT = 1;
     private static final int ID_CONTACTS_LP_HISTORY = 2;
+    private static final int ID_TOP_MENTIONS_PANEL = 8;
     private static final int ID_CORRECTION = 3;
+    private static final int ID_FOLDERS = 9;
     private static final int ID_VISITS = 4;
     private static final int ID_MENTIONS = 5;
     private static final int ID_STATS = 6;
@@ -34,16 +36,18 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.clear();
         items.add(UItem.asHeader("Yerel Düzenleme ve Kısayollar"));
-        items.add(UItem.asCheck(ID_LOCAL_MSG_EDIT, "Yerel mesaj düzenleme (Test)").setChecked(Settings.getLocalMessageEditEnabled()));
+        items.add(UItem.asCheck(ID_LOCAL_MSG_EDIT, "Yerel mesaj düzenleme / rol yapma (Test)").setChecked(Settings.getLocalMessageEditEnabled()));
         items.add(UItem.asCheck(ID_CONTACTS_LP_HISTORY, "Kişilere basılı tutunca sohbet geçmişi").setChecked(Settings.getContactsLongPressHistory()));
-        items.add(UItem.asButton(ID_CORRECTION, R.drawable.msg_edit, "Düzeltme", "Yıldız, hediye ve profil (yerel)"));
+        items.add(UItem.asCheck(ID_TOP_MENTIONS_PANEL, "Ana ekranda üstte etiketleyenler paneli").setChecked(Settings.getShowTopMentionsPanel()));
+        items.add(UItem.asButton(ID_CORRECTION, R.drawable.msg_edit, "Düzeltme", "Profil, yıldız, hediye ve yerel medya"));
         items.add(UItem.asShadow("Yerel düzenleme ve Düzeltme ekranındaki tüm işlemler yalnızca cihazınızda test amaçlı görünür; sunucuya gönderilmez."));
 
-        items.add(UItem.asHeader("Geçmiş ve Filtreler"));
+        items.add(UItem.asHeader("Kategoriler, Geçmiş ve Filtreler"));
+        items.add(UItem.asButton(ID_FOLDERS, R.drawable.msg_folders, "Sohbet Klasörlerini Düzenle", "Kişiler, Gruplar, Kanallar, Botlar"));
         items.add(UItem.asButton(ID_VISITS, R.drawable.msg_recent, Localization.CHAT_VISIT_HISTORY));
         items.add(UItem.asButton(ID_MENTIONS, R.drawable.msg_mention, Localization.MENTION_HISTORY));
         items.add(UItem.asButton(ID_STATS, R.drawable.msg_stats, Localization.CHAT_STATS));
-        items.add(UItem.asButton(ID_FILTERS, R.drawable.msg_folders, Localization.FILTERS));
+        items.add(UItem.asButton(ID_FILTERS, R.drawable.msg_search, Localization.FILTERS));
         items.add(UItem.asShadow());
     }
 
@@ -57,6 +61,13 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
             case ID_CONTACTS_LP_HISTORY:
                 Settings.setContactsLongPressHistory(!Settings.getContactsLongPressHistory());
                 refreshCheckBox(item, position, Settings.getContactsLongPressHistory(), false);
+                break;
+            case ID_TOP_MENTIONS_PANEL:
+                Settings.setShowTopMentionsPanel(!Settings.getShowTopMentionsPanel());
+                refreshCheckBox(item, position, Settings.getShowTopMentionsPanel(), false);
+                break;
+            case ID_FOLDERS:
+                presentFragment(new org.telegram.ui.FiltersSetupActivity());
                 break;
             case ID_CORRECTION:
                 presentFragment(new LocalCorrectionFragment());

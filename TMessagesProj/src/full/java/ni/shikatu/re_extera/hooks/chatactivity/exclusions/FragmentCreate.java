@@ -68,18 +68,11 @@ public class FragmentCreate extends XC_MethodHook {
         }
         MessageUtils.updatePatterns();
         SendRequest.notifyDialogIdChanged(dialog_id);
-    }
-
-    public void afterHookedMethod(XC_MethodHook.MethodHookParam param) {
-        ActionBarMenuItem headerItem;
-        ChatActivity thisObject = (ChatActivity) param.thisObject;
-        long dialog_id = thisObject.getDialogId();
-        int currentAccount = thisObject.getCurrentAccount();
         if (dialog_id != 0 && ReExteraDb.get() != null) {
             try {
                 String title = "";
                 String username = "";
-                org.telegram.messenger.MessagesController mc = org.telegram.messenger.MessagesController.getInstance(currentAccount);
+                org.telegram.messenger.MessagesController mc = org.telegram.messenger.MessagesController.getInstance(thisObject.getCurrentAccount());
                 if (dialog_id > 0) {
                     org.telegram.tgnet.TLRPC.User u = mc.getUser(dialog_id);
                     if (u != null) {
@@ -96,6 +89,13 @@ public class FragmentCreate extends XC_MethodHook {
                 ReExteraDb.get().recordChatVisitAsync(dialog_id, title, username);
             } catch (Throwable ignored) {}
         }
+    }
+
+    public void afterHookedMethod(XC_MethodHook.MethodHookParam param) {
+        ActionBarMenuItem headerItem;
+        ChatActivity thisObject = (ChatActivity) param.thisObject;
+        long dialog_id = thisObject.getDialogId();
+        int currentAccount = thisObject.getCurrentAccount();
         if (HEADER_ITEM_FIELD == null || (headerItem = (ActionBarMenuItem) ReflectionUtils.get(HEADER_ITEM_FIELD, thisObject)) == null) {
             return;
         }

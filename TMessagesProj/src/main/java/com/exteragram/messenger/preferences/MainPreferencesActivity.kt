@@ -72,7 +72,12 @@ class MainPreferencesActivity : BasePreferencesActivity() {
         items.add(uButton(PreferenceItem.APPEARANCE_CATEGORY, getString(R.string.Appearance), R.drawable.msg_theme, linkAlias = "appearance"))
         items.add(uButton(PreferenceItem.CHATS_CATEGORY, getString(R.string.SearchAllChatsShort), R.drawable.msg_discussion, linkAlias = "chats"))
         items.addIf(PluginsController.isPluginEngineSupported(), uButton(PreferenceItem.PLUGINS_CATEGORY, getString(R.string.Plugins), R.drawable.msg_plugins, linkAlias = "plugins"))
-        items.add(uButton(PreferenceItem.OTHER_CATEGORY, getString(R.string.StgramBackupAndData), R.drawable.msg_archive, linkAlias = "other"))
+        val backupTitle = run {
+            val s = getString(R.string.StgramBackupAndData)
+            val tr = org.telegram.messenger.LocaleController.getInstance().currentLocale?.language?.startsWith("tr") == true
+            if (tr && s == "Backup & Data") "Yedek ve Veri" else s
+        }
+        items.add(uButton(PreferenceItem.OTHER_CATEGORY, backupTitle, R.drawable.msg_archive, linkAlias = "other"))
         items.add(UItem.asShadow())
 
         items.add(UItem.asHeader(getString(R.string.Links)))

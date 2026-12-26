@@ -1,8 +1,16 @@
 package ni.shikatu.re_extera.ui;
 
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -11,20 +19,46 @@ import java.util.Locale;
 import ni.shikatu.re_extera.db.ReExteraDb;
 import ni.shikatu.re_extera.localization.Localization;
 import ni.shikatu.re_extera.settings.newui.BasePreferencesActivityExtended;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Components.AvatarDrawable;
+import org.telegram.ui.Components.BackupImageView;
+import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
+import org.telegram.ui.FiltersSetupActivity;
+import org.telegram.ui.ProfileActivity;
 
+/**
+ * Upgraded Chat Visit History with:
+ *  - Real Telegram avatars (users, groups, channels, bots)
+ *  - Category filter bar (Tümü, Kişiler, Gruplar, Kanallar, Botlar)
+ *  - Folder management shortcut (FiltersSetupActivity)
+ *  - Long-press actions (Open Chat, Open Profile, Local Edit, Remove from History)
+ */
 public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
+    private static final int ID_FILTER_BAR = 90001;
+    private static final int ID_MANAGE_FOLDERS = 90002;
     private static final int ID_CLEAR = 100001;
     private static final int ID_BASE_ROW = 200000;
-    private final List<ReExteraDb.ChatVisitEntry> entries = new ArrayList<>();
+
+    private static final int CAT_ALL = 0;
+    private static final int CAT_USERS = 1;
+    private static final int CAT_GROUPS = 2;
+    private static final int CAT_CHANNELS = 3;
+    private static final int CAT_BOTS = 4;
+
+    private int selectedCat = CAT_ALL;
+    private final List<ReExteraDb.ChatVisitEntry> allEntries = new ArrayList<>();
+    private final List<ReExteraDb.ChatVisitEntry> filteredEntries = new ArrayList<>();
     private final SimpleDateFormat fmt = new SimpleDateFormat("dd.MM HH:mm", Locale.getDefault());
 
     @Override
@@ -40,31 +74,255 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
     }
 
     private void reloadData() {
-        entries.clear();
+        allEntries.clear();
         ReExteraDb db = ReExteraDb.get();
         if (db != null) {
-            entries.addAll(db.getChatVisitsSync(100));
+            allEntries.addAll(db.getChatVisitsSync(200));
+        }
+        applyFilter();
+    }
+
+    private int classify(MessagesController mc, long did) {
+        if (did > 0) {
+            TLRPC.User u = mc.getUser(did);
+            if (u != null && u.bot) return CAT_BOTS;
+            return CAT_USERS;
+        }
+        TLRPC.Chat c = mc.getChat(-did);
+        if (c != null && ChatObject.isChannel(c) && !c.megagroup) {
+            return CAT_CHANNELS;
+        }
+        return CAT_GROUPS;
+    }
+
+    private String categoryLabel(int cat) {
+        switch (cat) {
+            case CAT_USERS: return "Kişi";
+            case CAT_GROUPS: return "Grup";
+            case CAT_CHANNELS: return "Kanal";
+            case CAT_BOTS: return "Bot";
+            default: return "Sohbet";
+        }
+    }
+
+    private void applyFilter() {
+        filteredEntries.clear();
+        MessagesController mc = MessagesController.getInstance(currentAccount);
+        for (ReExteraDb.ChatVisitEntry e : allEntries) {
+            if (selectedCat == CAT_ALL || classify(mc, e.did) == selectedCat) {
+                filteredEntries.add(e);
+            }
         }
     }
 
     @Override
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.clear();
-        if (entries.isEmpty()) {
-            items.add(UItem.asShadow(Localization.CHAT_VISIT_HISTORY_EMPTY));
+        Context ctx = getParentActivity();
+        MessagesController mc = MessagesController.getInstance(currentAccount);
+
+        if (ctx != null) {
+            items.add(UItem.asCustom(ID_FILTER_BAR, buildFilterBar(ctx, mc)).setTransparent(true));
+        }
+        items.add(UItem.asButton(ID_MANAGE_FOLDERS, R.drawable.msg_folders, "Sohbet Klasörlerini Düzenle", "Gruplar, Kişiler, Kanallar"));
+        items.add(UItem.asShadow());
+
+        if (filteredEntries.isEmpty()) {
+            items.add(UItem.asShadow(
+                    allEntries.isEmpty()
+                            ? Localization.CHAT_VISIT_HISTORY_EMPTY
+                            : "Bu kategoride henüz ziyaret edilen sohbet yok."
+            ));
             return;
         }
-        items.add(UItem.asHeader(Localization.CHAT_VISIT_HISTORY + " (" + entries.size() + ")"));
-        MessagesController mc = MessagesController.getInstance(currentAccount);
-        for (int i = 0; i < entries.size(); i++) {
-            ReExteraDb.ChatVisitEntry e = entries.get(i);
-            String title = resolveTitle(mc, e);
-            String value = e.visitCount + "x · " + fmt.format(new Date(e.lastVisitMs));
-            items.add(UItem.asButton(ID_BASE_ROW + i, R.drawable.msg_recent, title, value));
+
+        items.add(UItem.asHeader(Localization.CHAT_VISIT_HISTORY + " (" + filteredEntries.size() + ")"));
+        for (int i = 0; i < filteredEntries.size(); i++) {
+            ReExteraDb.ChatVisitEntry e = filteredEntries.get(i);
+            int cat = classify(mc, e.did);
+            if (ctx != null) {
+                items.add(UItem.asCustom(ID_BASE_ROW + i, buildHistoryRow(ctx, mc, e, cat, i)));
+            } else {
+                String title = resolveTitle(mc, e);
+                String value = categoryLabel(cat) + " · " + e.visitCount + "x · " + fmt.format(new Date(e.lastVisitMs));
+                items.add(UItem.asButton(ID_BASE_ROW + i, R.drawable.msg_recent, title, value));
+            }
         }
-        items.add(UItem.asShadow());
+        items.add(UItem.asShadow("Kişi, grup veya kanal seçenekleri için satıra uzun basın."));
         items.add(UItem.asButton(ID_CLEAR, R.drawable.msg_delete, Localization.CLEAR_HISTORY).red());
         items.add(UItem.asShadow());
+    }
+
+    private View buildFilterBar(Context ctx, MessagesController mc) {
+        int[] counts = new int[5];
+        counts[CAT_ALL] = allEntries.size();
+        for (ReExteraDb.ChatVisitEntry e : allEntries) {
+            counts[classify(mc, e.did)]++;
+        }
+        String[] labels = {
+                "Tümü (" + counts[CAT_ALL] + ")",
+                "Kişiler (" + counts[CAT_USERS] + ")",
+                "Gruplar (" + counts[CAT_GROUPS] + ")",
+                "Kanallar (" + counts[CAT_CHANNELS] + ")",
+                "Botlar (" + counts[CAT_BOTS] + ")"
+        };
+        HorizontalScrollView scroll = new HorizontalScrollView(ctx);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setClipToPadding(false);
+        scroll.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(6));
+
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < labels.length; i++) {
+            final int catId = i;
+            boolean sel = selectedCat == catId;
+            TextView chip = new TextView(ctx);
+            chip.setText(labels[i]);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            chip.setTypeface(AndroidUtilities.bold());
+            chip.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(7), AndroidUtilities.dp(14), AndroidUtilities.dp(7));
+            chip.setTextColor(sel ? Theme.getColor(Theme.key_featuredStickers_buttonText) : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(AndroidUtilities.dp(16));
+            bg.setColor(sel ? Theme.getColor(Theme.key_featuredStickers_addButton) : Theme.getColor(Theme.key_windowBackgroundWhite));
+            chip.setBackground(bg);
+            chip.setOnClickListener(v -> {
+                if (selectedCat != catId) {
+                    selectedCat = catId;
+                    applyFilter();
+                    if (listView != null && listView.adapter != null) {
+                        listView.adapter.update(true);
+                    }
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = AndroidUtilities.dp(8);
+            row.addView(chip, lp);
+        }
+        scroll.addView(row);
+        return scroll;
+    }
+
+    private View buildHistoryRow(Context ctx, MessagesController mc, final ReExteraDb.ChatVisitEntry e, int cat, final int idx) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(9), AndroidUtilities.dp(14), AndroidUtilities.dp(9));
+        row.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        row.setForeground(Theme.getSelectorDrawable(false));
+
+        BackupImageView avatar = new BackupImageView(ctx);
+        avatar.setRoundRadius(AndroidUtilities.dp(22));
+        AvatarDrawable ad = new AvatarDrawable();
+        String title = resolveTitle(mc, e);
+        if (e.did > 0) {
+            TLRPC.User u = mc.getUser(e.did);
+            if (u != null) {
+                ad.setInfo(currentAccount, u);
+                avatar.setForUserOrChat(u, ad);
+            } else {
+                ad.setInfo(e.did, title, null);
+                avatar.setImageDrawable(ad);
+            }
+        } else {
+            TLRPC.Chat c = mc.getChat(-e.did);
+            if (c != null) {
+                ad.setInfo(currentAccount, c);
+                avatar.setForUserOrChat(c, ad);
+            } else {
+                ad.setInfo(e.did, title, null);
+                avatar.setImageDrawable(ad);
+            }
+        }
+        row.addView(avatar, LayoutHelper.createLinear(44, 44, Gravity.CENTER_VERTICAL, 0, 0, 12, 0));
+
+        LinearLayout textCol = new LinearLayout(ctx);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+
+        TextView titleTv = new TextView(ctx);
+        titleTv.setText(title);
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
+        titleTv.setTypeface(AndroidUtilities.bold());
+        titleTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        titleTv.setSingleLine(true);
+        titleTv.setEllipsize(TextUtils.TruncateAt.END);
+        textCol.addView(titleTv);
+
+        TextView subTv = new TextView(ctx);
+        String userPart = (e.username != null && !e.username.isEmpty()) ? ("@" + e.username + " · ") : "";
+        subTv.setText(userPart + categoryLabel(cat) + " · " + e.visitCount + "x · " + fmt.format(new Date(e.lastVisitMs)));
+        subTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        subTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        subTv.setSingleLine(true);
+        subTv.setEllipsize(TextUtils.TruncateAt.END);
+        textCol.addView(subTv, LayoutHelper.createLinear(-1, -2, 0, 0, 2, 0, 0));
+
+        row.addView(textCol, LayoutHelper.createLinear(0, -2, 1f));
+
+        TextView badge = new TextView(ctx);
+        badge.setText(categoryLabel(cat));
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        badge.setTypeface(AndroidUtilities.bold());
+        badge.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+        badge.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(3), AndroidUtilities.dp(8), AndroidUtilities.dp(3));
+        GradientDrawable bBg = new GradientDrawable();
+        bBg.setCornerRadius(AndroidUtilities.dp(8));
+        bBg.setColor(Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_addButton), 0.14f));
+        badge.setBackground(bBg);
+        row.addView(badge, LayoutHelper.createLinear(-2, -2, Gravity.CENTER_VERTICAL, 8, 0, 0, 0));
+
+        row.setOnClickListener(v -> openDialog(e.did));
+        row.setOnLongClickListener(v -> {
+            showRowActions(e);
+            return true;
+        });
+
+        FrameLayout wrap = new FrameLayout(ctx);
+        wrap.addView(row, LayoutHelper.createFrame(-1, -2));
+        View div = new View(ctx);
+        div.setBackgroundColor(Theme.getColor(Theme.key_divider));
+        wrap.addView(div, LayoutHelper.createFrame(-1, 1, Gravity.BOTTOM, 70, 0, 0, 0));
+        return wrap;
+    }
+
+    private void showRowActions(final ReExteraDb.ChatVisitEntry e) {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        ArrayList<String> opts = new ArrayList<>();
+        opts.add("Sohbeti Aç");
+        if (e.did > 0 || e.did < 0) {
+            opts.add("Profili Aç");
+        }
+        if (e.did > 0) {
+            opts.add("Yerel Profil & Hediye Editörü");
+        }
+        opts.add("Geçmişten Kaldır");
+
+        new AlertDialog.Builder(ctx)
+                .setTitle(resolveTitle(MessagesController.getInstance(currentAccount), e))
+                .setItems(opts.toArray(new String[0]), (d, which) -> {
+                    String sel = opts.get(which);
+                    if ("Sohbeti Aç".equals(sel)) {
+                        openDialog(e.did);
+                    } else if ("Profili Aç".equals(sel)) {
+                        Bundle args = new Bundle();
+                        if (e.did > 0) args.putLong("user_id", e.did);
+                        else args.putLong("chat_id", -e.did);
+                        presentFragment(new ProfileActivity(args));
+                    } else if ("Yerel Profil & Hediye Editörü".equals(sel)) {
+                        LocalProfileEditor.showProfileEditorDialog(this, e.did);
+                    } else if ("Geçmişten Kaldır".equals(sel)) {
+                        ReExteraDb db = ReExteraDb.get();
+                        if (db != null) db.deleteChatVisitAsync(e.did);
+                        allEntries.remove(e);
+                        filteredEntries.remove(e);
+                        if (listView != null && listView.adapter != null) {
+                            listView.adapter.update(true);
+                        }
+                    }
+                })
+                .setNegativeButton(Localization.CANCEL, null)
+                .show();
     }
 
     private static String resolveTitle(MessagesController mc, ReExteraDb.ChatVisitEntry e) {
@@ -89,6 +347,10 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
 
     @Override
     public void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id == ID_MANAGE_FOLDERS) {
+            presentFragment(new FiltersSetupActivity());
+            return;
+        }
         if (item.id == ID_CLEAR) {
             new AlertDialog.Builder(getParentActivity())
                     .setTitle(Localization.CLEAR_HISTORY)
@@ -98,7 +360,8 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
                         if (db != null) {
                             db.clearChatVisitsAsync();
                         }
-                        entries.clear();
+                        allEntries.clear();
+                        filteredEntries.clear();
                         if (listView != null && listView.adapter != null) {
                             listView.adapter.update(true);
                         }
@@ -108,8 +371,8 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
             return;
         }
         int idx = item.id - ID_BASE_ROW;
-        if (idx >= 0 && idx < entries.size()) {
-            openDialog(entries.get(idx).did);
+        if (idx >= 0 && idx < filteredEntries.size()) {
+            openDialog(filteredEntries.get(idx).did);
         }
     }
 

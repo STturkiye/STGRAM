@@ -1716,6 +1716,16 @@ public final class ReExteraDb {
         });
     }
 
+    public void deleteChatVisitAsync(final long did) {
+        this.dbHandler.post(() -> {
+            try {
+                this.helper.getWritableDatabase().delete("chat_visits", "did = ?", new String[]{String.valueOf(did)});
+            } catch (Throwable t) {
+                Main.log("deleteChatVisitAsync error: %s", t.getMessage());
+            }
+        });
+    }
+
     public void recordMentionAsync(final long did, final int mid, final long senderId, final String senderName, final String chatTitle, final String msgText, final int date) {
         if (did == 0 || mid <= 0 || !Settings.getTrackMentions()) {
             return;

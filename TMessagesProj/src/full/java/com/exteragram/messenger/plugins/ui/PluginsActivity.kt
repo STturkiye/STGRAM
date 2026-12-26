@@ -266,13 +266,17 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
                 }
             }
 
-            items.add(
-                UItem.asFullscreenCustom(
-                    localEmptyView,
-                    AndroidUtilities.dp((74 * if (searching) 2 else 1).toFloat()),
-                    true
-                ).setTransparent(true)
-            )
+            if (!searching && plugins.isEmpty()) {
+                items.add(UItem.asHeader("Aktif Eklentiler (0)"))
+                items.add(UItem.asShadow("Etkin eklenti yok."))
+                items.add(UItem.asHeader("Pasif Eklentiler (0)"))
+                items.add(UItem.asShadow("Downloads/Buddy/ klasöründeki .plugin dosyalarını TEStgram ile açarak yükleyebilirsiniz."))
+            } else {
+                items.add(
+                    UItem.asCustom(ID_EMPTY_COMPACT, localEmptyView)
+                        .setTransparent(true)
+                )
+            }
         } else {
             val pinnedList = ArrayList<Plugin>()
             val activeList = ArrayList<Plugin>()
@@ -641,6 +645,7 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
     companion object {
         private const val CATALOG_BUTTON_HEIGHT = 60f
         private const val ID_FILTER_BAR = 90001
+        private const val ID_EMPTY_COMPACT = 90005
         private const val ID_ADV_INFO = 90002
         private const val ID_ADV_CATALOG = 90003
         private const val ID_ADV_RESTART = 90004

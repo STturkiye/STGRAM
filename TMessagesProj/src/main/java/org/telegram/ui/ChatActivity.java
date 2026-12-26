@@ -22769,6 +22769,9 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (com.exteragram.messenger.plugins.PluginsController.handleLocalEditorActivityResult(this, requestCode, resultCode, data)) {
+            return;
+        }
         super.onActivityResultFragment(requestCode, resultCode, data);
         if (resultCode == Activity.RESULT_OK) {
             if (requestCode == 0 || requestCode == 2) {

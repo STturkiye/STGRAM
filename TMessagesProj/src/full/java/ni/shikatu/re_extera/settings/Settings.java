@@ -722,6 +722,40 @@ public final class Settings {
         putString("stgram_local_profile_name", name != null ? name : "");
     }
 
+    public static String getLocalProfilesJson() {
+        return getString("stgram_local_profiles_json", "{}");
+    }
+
+    public static void setLocalProfilesJson(String json) {
+        putString("stgram_local_profiles_json", json != null ? json : "{}");
+    }
+
+    public static int getMarkedReadMsgId(long did) {
+        return getInt("stgram_marked_read_" + did, 0);
+    }
+
+    public static void setMarkedReadMsgId(long did, int msgId) {
+        if (msgId > getMarkedReadMsgId(did)) {
+            putInt("stgram_marked_read_" + did, msgId);
+        }
+    }
+
+    public static boolean getShowTopMentionsPanel() {
+        return getBool("stgram_show_top_mentions_panel", true);
+    }
+
+    public static void setShowTopMentionsPanel(boolean v) {
+        putBool("stgram_show_top_mentions_panel", v);
+    }
+
+    public static long getDismissedTopMentionKey() {
+        return getLong("stgram_dismissed_top_mention_key", 0L);
+    }
+
+    public static void setDismissedTopMentionKey(long key) {
+        putLong("stgram_dismissed_top_mention_key", key);
+    }
+
     public static String exportAllSettingsJson() {
         try {
             org.json.JSONObject root = new org.json.JSONObject();

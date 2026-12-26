@@ -41,15 +41,31 @@ class OtherPreferencesActivity : BasePreferencesActivity() {
         val id: Int = ordinal + 1
     }
 
-    override fun getTitle(): String = getString(R.string.StgramBackupAndData)
+    private fun isTr(): Boolean {
+        return try {
+            org.telegram.messenger.LocaleController.getInstance().currentLocale?.language?.startsWith("tr") == true
+        } catch (_: Throwable) {
+            java.util.Locale.getDefault().language.startsWith("tr")
+        }
+    }
+
+    override fun getTitle(): String {
+        val s = getString(R.string.StgramBackupAndData)
+        return if (isTr() && s == "Backup & Data") "Yedek ve Veri" else s
+    }
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
-        items.add(UItem.asHeader(getString(R.string.StgramBackupAndData)))
+        val tr = isTr()
+        val header = if (tr) "Yedek ve Veri" else getString(R.string.StgramBackupAndData)
+        val importLabel = if (tr) "Ayarları Geri Yükle" else getString(R.string.StgramImportSettings)
+        val moduleLabel = if (tr) "TEStgram Ayarları Yedek / Geri Yükle" else getString(R.string.StgramBackupModule)
+        val infoLabel = if (tr) "Yalnızca veri dışa aktarma, yedekleme ve geri yükleme araçları burada bulunur." else getString(R.string.StgramBackupInfo)
+        items.add(UItem.asHeader(header))
         items.add(uButton(OtherItem.EXPORT_DATA, getString(R.string.ExportData), R.drawable.msg_archive, linkAlias = "exportData"))
         items.add(uButton(OtherItem.EXPORT_SETTINGS, getString(R.string.ExportSettings), R.drawable.msg_download, linkAlias = "exportSettings"))
-        items.add(uButton(OtherItem.IMPORT_SETTINGS, getString(R.string.StgramImportSettings), R.drawable.msg_retry, linkAlias = "importSettings"))
-        items.add(uButton(OtherItem.STGRAM_BACKUP, getString(R.string.StgramBackupModule), R.drawable.msg_settings, showDivider = false, linkAlias = "stgramBackup"))
-        items.add(UItem.asShadow(getString(R.string.StgramBackupInfo)))
+        items.add(uButton(OtherItem.IMPORT_SETTINGS, importLabel, R.drawable.msg_retry, linkAlias = "importSettings"))
+        items.add(uButton(OtherItem.STGRAM_BACKUP, moduleLabel, R.drawable.msg_settings, showDivider = false, linkAlias = "stgramBackup"))
+        items.add(UItem.asShadow(infoLabel))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {

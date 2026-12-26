@@ -39,6 +39,11 @@ public class ProfileMenuShadowban extends XC_MethodHook {
             final ActionBarMenuItem otherItem = (ActionBarMenuItem) ReflectionUtils.get(OTHER_ITEM_FIELD, activity);
             final long userId = ((Long) ReflectionUtils.get(USER_ID_FIELD, activity)).longValue();
             if (otherItem != null && userId > 0) {
+                ActionBarMenuSubItem localEditItem = otherItem.addSubItem(0, Res.drawable("msg_edit", R.drawable.msg_edit), "Yerel Profil & Hediye Editörü");
+                localEditItem.setOnClickListener(view -> {
+                    otherItem.closeSubMenu();
+                    ni.shikatu.re_extera.ui.LocalProfileEditor.showProfileEditorDialog(activity, userId);
+                });
                 if (ShadowbanCache.isShadowbanned(userId)) {
                     ActionBarMenuSubItem subItem = otherItem.addSubItem(0, Res.drawable("msg_block2", R.drawable.msg_block2), Localization.REMOVE_FROM_SHADOWBAN);
                     subItem.setOnClickListener(new View.OnClickListener() { 

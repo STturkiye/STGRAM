@@ -328,8 +328,17 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
             obj.put("ts", System.currentTimeMillis());
             giftEntries.add(0, obj);
             saveGifts();
+            long selfId = org.telegram.messenger.UserConfig.getInstance(currentAccount).getClientUserId();
+            LocalProfileEditor.addLocalGiftRecord(selfId, System.currentTimeMillis(), name, price, selfId, note, false, 0);
+            org.telegram.ui.Stars.StarsController.GiftsList gl = org.telegram.ui.Stars.StarsController.getInstance(currentAccount).getProfileGiftsList(selfId, false);
+            if (gl != null) {
+                boolean[] hideOut = new boolean[1];
+                LocalProfileEditor.injectLocalProfileGifts(selfId, gl.gifts, hideOut);
+                gl.totalCount = Math.max(gl.totalCount, gl.gifts.size());
+                gl.notifyUpdate();
+            }
             reloadList();
-            showInfo(name + " yerel olarak eklendi.");
+            showInfo(name + " profile ve listeye yerel olarak eklendi.");
         } catch (Throwable ignored) {}
     }
 

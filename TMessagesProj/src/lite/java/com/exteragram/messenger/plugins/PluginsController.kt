@@ -268,6 +268,50 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun interceptSendStarGift(
+            account: Int,
+            dialogId: Long,
+            starGift: Any?,
+            anonymous: Boolean,
+            upgrade: Boolean,
+            message: Any?,
+            onDone: Runnable?
+        ): Boolean = false
+
+        @JvmStatic
+        fun injectLocalProfileGifts(
+            dialogId: Long,
+            gifts: ArrayList<org.telegram.tgnet.tl.TL_stars.SavedStarGift>?,
+            hideRealOut: BooleanArray?
+        ) {}
+
+        @JvmStatic
+        fun getLocalUserOverrideName(userId: Long): String? = null
+
+        @JvmStatic
+        fun getLocalUserOverrideUsername(userId: Long): String? = null
+
+        @JvmStatic
+        fun handleLocalEditorActivityResult(
+            activity: Any?,
+            requestCode: Int,
+            resultCode: Int,
+            data: android.content.Intent?
+        ): Boolean = false
+
+        @JvmStatic
+        fun shouldShowTopMentionsPanel(): Boolean = false
+
+        @JvmStatic
+        fun getTopMentionPanelInfo(): Array<String>? = null
+
+        @JvmStatic
+        fun dismissTopMentionPanel(keyStr: String?) {}
+
+        @JvmStatic
+        fun openMentionHistory(fragment: BaseFragment?) {}
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return false
         }

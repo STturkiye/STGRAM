@@ -63,7 +63,17 @@ public class ProcessSelectedOption extends XC_MethodHook {
             return;
         }
         if (option == 6565) {
-            InternalUtils.sendReadMessage(messageObject, true);
+            MessageObject target = messageObject != null ? messageObject : selectedObject;
+            if (target != null) {
+                ni.shikatu.re_extera.settings.Settings.setMarkedReadMsgId(target.getDialogId(), target.getId());
+                InternalUtils.sendReadMessage(target, true);
+                try {
+                    org.telegram.ui.Components.BulletinFactory.of(thisObj)
+                            .createSimpleBulletin(org.telegram.messenger.R.raw.info, "Mesaj okundu olarak işaretlendi.")
+                            .show();
+                } catch (Throwable ignored) {}
+            }
+            param.setResult(null);
             return;
         }
         if (option == OPT_CHECK_FILTERS) {
@@ -78,7 +88,7 @@ public class ProcessSelectedOption extends XC_MethodHook {
         if (option == OPT_ONE_TIME_INFO || option == OPT_MESSAGE_DETAILS) {
             MessageObject target = messageObject != null ? messageObject : selectedObject;
             if (target != null && thisObj.getParentActivity() != null) {
-                showMessageDetailsDialog(thisObj.getParentActivity(), target, option == OPT_ONE_TIME_INFO);
+                ni.shikatu.re_extera.ui.MessageDetailsBottomSheet.show(thisObj.getParentActivity(), target);
             }
             param.setResult(null);
             return;
@@ -86,7 +96,7 @@ public class ProcessSelectedOption extends XC_MethodHook {
         if (option == OPT_LOCAL_EDIT) {
             MessageObject target = messageObject != null ? messageObject : selectedObject;
             if (target != null && thisObj.getParentActivity() != null) {
-                showLocalEditDialog(thisObj, target);
+                ni.shikatu.re_extera.ui.LocalMessageEditor.showLocalActionsSheet(thisObj, target);
             }
             param.setResult(null);
             return;

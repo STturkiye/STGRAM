@@ -707,6 +707,28 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void buyStarGift() {
+        if (com.exteragram.messenger.plugins.PluginsController.interceptSendStarGift(
+                currentAccount,
+                dialogId,
+                this.starGift,
+                anonymous,
+                upgrade,
+                getMessage(),
+                () -> {
+                    BulletinFactory bf = getParentBulletinFactory();
+                    if (bf != null) {
+                        bf.createSimpleBulletin(R.raw.info, "Yerel test hediyesi gönderildi ve profile eklendi!").show();
+                    }
+                }
+        )) {
+            if (closeParentSheet != null) {
+                closeParentSheet.run();
+            }
+            AndroidUtilities.hideKeyboard(messageEdit);
+            dismiss();
+            button.setLoading(false);
+            return;
+        }
         StarsController.getInstance(currentAccount).buyStarGift(
             this.starGift,
             anonymous,

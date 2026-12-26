@@ -327,6 +327,12 @@ class PluginsController private constructor() : PluginsHooks {
         fun isSnowInActionBar(): Boolean = false
 
         @JvmStatic
+        fun isStreamerModeEnabled(): Boolean = false
+
+        @JvmStatic
+        fun confirmBeforeSend(ctx: android.content.Context?, kind: Int, onConfirm: Runnable?): Boolean = false
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return false
         }

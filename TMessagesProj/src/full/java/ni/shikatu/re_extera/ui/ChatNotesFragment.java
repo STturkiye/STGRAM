@@ -29,6 +29,7 @@ import org.telegram.ui.Components.UniversalAdapter;
  * Private Local Notes per user / group / channel (never sent to Telegram servers).
  */
 public class ChatNotesFragment extends BasePreferencesActivityExtended {
+    private static final int ID_HERO = 100;
     private static final int ID_CLEAR_ALL = 1;
     private static final int ID_ROW_BASE = 1000;
 
@@ -170,6 +171,18 @@ public class ChatNotesFragment extends BasePreferencesActivityExtended {
     @Override
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.clear();
+        Context ctx = getParentActivity();
+        if (ctx != null) {
+            items.add(UItem.asCustom(ID_HERO, StgramDrawables.createHeroBanner(
+                    ctx,
+                    StgramDrawables.ICON_BOOKMARK,
+                    "Kişi ve Sohbet Notları",
+                    rows.isEmpty() ? "Kişilere ve gruplara özel yerel notlar ekleyin" : (rows.size() + " özel not yalnızca cihazınızda saklanıyor"),
+                    "GİZLİ NOTLAR",
+                    0xFF4A148C,
+                    0xFF6A1B9A
+            )).setTransparent(true));
+        }
         if (rows.isEmpty()) {
             items.add(UItem.asShadow("Henüz kayıtlı özel not yok. Bir kişinin profilinden veya sohbet 3-nokta → STGRAM menüsünden özel not ekleyebilirsiniz."));
             return;

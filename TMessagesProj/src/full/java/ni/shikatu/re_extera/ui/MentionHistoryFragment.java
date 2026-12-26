@@ -19,6 +19,7 @@ import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 
 public class MentionHistoryFragment extends BasePreferencesActivityExtended {
+    private static final int ID_HERO = 90001;
     private static final int ID_CLEAR = 100001;
     private static final int ID_BASE_ROW = 200000;
     private final List<ReExteraDb.MentionEntry> entries = new ArrayList<>();
@@ -47,6 +48,18 @@ public class MentionHistoryFragment extends BasePreferencesActivityExtended {
     @Override
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.clear();
+        Context ctx = getParentActivity();
+        if (ctx != null) {
+            items.add(UItem.asCustom(ID_HERO, StgramDrawables.createHeroBanner(
+                    ctx,
+                    StgramDrawables.ICON_SPARKLE,
+                    Localization.MENTION_HISTORY,
+                    entries.isEmpty() ? "Sizi etiketleyen herkes burada listelenir" : (entries.size() + " etiket kaydı bulundu"),
+                    "ETİKET MERKEZİ",
+                    0xFF283593,
+                    0xFF1565C0
+            )).setTransparent(true));
+        }
         if (entries.isEmpty()) {
             items.add(UItem.asShadow(Localization.MENTION_HISTORY_EMPTY));
             return;

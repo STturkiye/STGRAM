@@ -13174,7 +13174,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                                 delegate.onMessageSend(null, notify, scheduleDate, 0, 0);
                             }
                         };
-                        if (!showConfirmAlert(runnable)) {
+                        if (!showConfirmAlert(runnable) && !com.exteragram.messenger.plugins.PluginsController.confirmBeforeSend(parentActivity, 2, runnable)) {
                             runnable.run();
                         }
                     });
@@ -13450,7 +13450,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                     MediaDataController.getInstance(currentAccount).addRecentSticker(MediaDataController.TYPE_IMAGE, parent, sticker, (int) (System.currentTimeMillis() / 1000), false);
                 };
-                if (!showConfirmAlert(runnable)) {
+                if (!showConfirmAlert(runnable) && !com.exteragram.messenger.plugins.PluginsController.confirmBeforeSend(parentActivity, 1, runnable)) {
                     runnable.run();
                 }
             });

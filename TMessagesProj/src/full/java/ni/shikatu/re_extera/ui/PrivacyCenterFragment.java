@@ -29,6 +29,8 @@ public class PrivacyCenterFragment extends BasePreferencesActivityExtended {
     private static final int ID_FLAG_SECURE = 4;
     private static final int ID_NO_FORWARD = 5;
     private static final int ID_DISABLE_ADS = 6;
+    private static final int ID_STREAMER_MODE = 10;
+    private static final int ID_CONFIRM_SHIELD = 11;
     private static final int ID_CLEAR_VISITS = 7;
     private static final int ID_CLEAR_MENTIONS = 8;
     private static final int ID_CLEAR_LOCAL_TESTS = 9;
@@ -67,6 +69,8 @@ public class PrivacyCenterFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asCheck(ID_FLAG_SECURE, "Ekran görüntüsü kilidini kaldır (FLAG_SECURE)").setChecked(Settings.getRemoveFlagSecure()));
         items.add(UItem.asCheck(ID_NO_FORWARD, "İletim/kopyalama kısıtlarını kaldır").setChecked(Settings.noForward()));
         items.add(UItem.asCheck(ID_DISABLE_ADS, "Sponsorlu reklamları gizle").setChecked(Settings.getDisableAds()));
+        items.add(UItem.asCheck(ID_STREAMER_MODE, "Yayıncı modu (Telefon numarasını maskele)").setChecked(Settings.getStreamerMode()));
+        items.add(UItem.asButton(ID_CONFIRM_SHIELD, R.drawable.msg_secret, "Onay Kalkanı (Sticker / GIF / Arama)", "Yanlışlıkla gönderimi engelle"));
         items.add(UItem.asShadow());
 
         items.add(UItem.asHeader("Seçici Yerel Temizlik"));
@@ -117,6 +121,15 @@ public class PrivacyCenterFragment extends BasePreferencesActivityExtended {
             case ID_DISABLE_ADS:
                 Settings.setDisableAds(!Settings.getDisableAds());
                 reload();
+                break;
+            case ID_STREAMER_MODE:
+                Settings.setStreamerMode(!Settings.getStreamerMode());
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
+                reload();
+                showInfo(Settings.getStreamerMode() ? "Yayıncı modu açıldı: telefon numaraları maskeleniyor." : "Yayıncı modu kapatıldı.");
+                break;
+            case ID_CONFIRM_SHIELD:
+                presentFragment(new ConfirmShieldFragment());
                 break;
             case ID_CLEAR_VISITS:
                 confirmAction("Ziyaret Geçmişini Temizle", "Tüm sohbet ziyaret geçmişi silinsin mi?", () -> {

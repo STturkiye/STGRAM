@@ -45,6 +45,7 @@ import org.telegram.ui.ProfileActivity;
  *  - Long-press actions (Open Chat, Open Profile, Local Edit, Remove from History)
  */
 public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
+    private static final int ID_HERO = 89999;
     private static final int ID_SEARCH_BAR = 90000;
     private static final int ID_FILTER_BAR = 90001;
     private static final int ID_MANAGE_FOLDERS = 90002;
@@ -170,6 +171,15 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
         MessagesController mc = MessagesController.getInstance(currentAccount);
 
         if (ctx != null) {
+            items.add(UItem.asCustom(ID_HERO, StgramDrawables.createHeroBanner(
+                    ctx,
+                    StgramDrawables.ICON_GHOST,
+                    Localization.CHAT_VISIT_HISTORY,
+                    allEntries.size() + " ziyaret kaydı · Kişi, grup, kanal ve bot kategorileri",
+                    "SOHBET GEÇMİŞİ",
+                    0xFF1A237E,
+                    0xFF283593
+            )).setTransparent(true));
             items.add(UItem.asCustom(ID_SEARCH_BAR, buildSearchBar(ctx)).setTransparent(true));
             items.add(UItem.asCustom(ID_FILTER_BAR, buildFilterBar(ctx, mc)).setTransparent(true));
         }

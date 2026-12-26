@@ -19,6 +19,7 @@ import ni.shikatu.re_extera.ui.ChatStatsFragment;
 import ni.shikatu.re_extera.ui.ChatVaultFragment;
 import ni.shikatu.re_extera.ui.ChatVisitHistoryFragment;
 import ni.shikatu.re_extera.ui.ChatsToolsFragment;
+import ni.shikatu.re_extera.ui.ConfirmShieldFragment;
 import ni.shikatu.re_extera.ui.MentionHistoryFragment;
 import ni.shikatu.re_extera.ui.PrivacyCenterFragment;
 import ni.shikatu.re_extera.ui.StgramDrawables;
@@ -57,6 +58,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         FILTERS_BTN_ID,
         SHADOWBAN_BTN_ID,
         PRIVACY_CENTER_BTN_ID,
+        CONFIRM_SHIELD_BTN_ID,
         VAULT_BTN_ID,
         AUTO_REPLY_BTN_ID,
         BOOKMARKS_BTN_ID,
@@ -125,6 +127,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItem.asHeader(Localization.STGRAM_TOOLS));
         int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4);
         items.add(UItem.asButton(IDs.PRIVACY_CENTER_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_SHIELD, accent, 24), "Gizlilik & Güvenlik Merkezi"));
+        items.add(UItem.asButton(IDs.CONFIRM_SHIELD_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_SPARKLE, accent, 24), "Onay Kalkanı (Sticker / GIF / Arama)"));
         items.add(UItem.asButton(IDs.VAULT_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_LOCK, accent, 24), "Sohbet Kilidi (Kasa)"));
         items.add(UItem.asButton(IDs.AUTO_REPLY_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_BOLT, accent, 24), "Otomatik Yanıtlayıcı"));
         items.add(UItem.asButton(IDs.BOOKMARKS_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_BOOKMARK, accent, 24), "Mesaj Yer İmleri"));
@@ -159,6 +162,9 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 break;
             case PRIVACY_CENTER_BTN_ID:
                 presentFragment(new PrivacyCenterFragment());
+                break;
+            case CONFIRM_SHIELD_BTN_ID:
+                presentFragment(new ConfirmShieldFragment());
                 break;
             case VAULT_BTN_ID:
                 presentFragment(new ChatVaultFragment());

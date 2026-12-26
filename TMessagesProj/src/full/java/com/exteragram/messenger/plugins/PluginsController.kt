@@ -1570,6 +1570,24 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun isStreamerModeEnabled(): Boolean {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getStreamerMode()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
+        fun confirmBeforeSend(ctx: android.content.Context?, kind: Int, onConfirm: Runnable?): Boolean {
+            return try {
+                ni.shikatu.re_extera.ui.ConfirmShieldFragment.confirmBeforeSend(ctx, kind, onConfirm)
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return try {
                 initNativeFeatures()

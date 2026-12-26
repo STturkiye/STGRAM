@@ -89,6 +89,9 @@ public class VoIPHelper {
 		}
 
 		if (!confirmed) {
+			if (com.exteragram.messenger.plugins.PluginsController.confirmBeforeSend(activity, 3, () -> startCall(user, videoCall, canVideoCall, activity, userFull, accountInstance, true))) {
+				return;
+			}
 			final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
 			if (lastFragment != null) {
 				AlertsCreator.createCallDialogAlert(lastFragment, lastFragment.getMessagesController().getUser(user.id), videoCall);

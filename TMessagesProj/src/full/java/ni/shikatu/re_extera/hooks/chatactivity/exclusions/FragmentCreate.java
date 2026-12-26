@@ -228,6 +228,28 @@ public class FragmentCreate extends XC_MethodHook {
             } catch (Throwable ignored) {}
         }
 
+        @Override
+        public void openJumpToDate() {
+            final android.app.Activity act = this.val$thisObject.getParentActivity();
+            if (act == null) return;
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            final ChatActivity chatRef = this.val$thisObject;
+            new android.app.DatePickerDialog(
+                    act,
+                    new android.app.DatePickerDialog.OnDateSetListener() {
+                        @Override
+                        public void onDateSet(android.widget.DatePicker view, int year, int month, int dayOfMonth) {
+                            java.util.Calendar target = java.util.Calendar.getInstance();
+                            target.set(year, month, dayOfMonth, 12, 0, 0);
+                            chatRef.jumpToDate((int) (target.getTimeInMillis() / 1000L));
+                        }
+                    },
+                    cal.get(java.util.Calendar.YEAR),
+                    cal.get(java.util.Calendar.MONTH),
+                    cal.get(java.util.Calendar.DAY_OF_MONTH)
+            ).show();
+        }
+
         @Override // ni.shikatu.re_extera.utils.ExceptionsPopupWrapper.Callback
         public void showFilteredPosts() {
             this.val$thisObject.presentFragment(new FilteredLogFragment());

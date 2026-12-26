@@ -185,6 +185,9 @@ public class PhoneFormat {
 
     @NonNull
     public String format(String orig) {
+        if (orig != null && orig.length() >= 7 && com.exteragram.messenger.plugins.PluginsController.isStreamerModeEnabled()) {
+            return "+•• ••• ••• •• ••";
+        }
         if (!initialzed) {
             return orig;
         }

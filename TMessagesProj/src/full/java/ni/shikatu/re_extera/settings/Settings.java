@@ -886,6 +886,38 @@ public final class Settings {
         putString("stgram_bookmarks_json", json != null ? json : "[]");
     }
 
+    public static boolean getConfirmSendSticker() {
+        return getBool("stgram_confirm_sticker", false);
+    }
+
+    public static void setConfirmSendSticker(boolean v) {
+        putBool("stgram_confirm_sticker", v);
+    }
+
+    public static boolean getConfirmSendGif() {
+        return getBool("stgram_confirm_gif", false);
+    }
+
+    public static void setConfirmSendGif(boolean v) {
+        putBool("stgram_confirm_gif", v);
+    }
+
+    public static boolean getConfirmStartCall() {
+        return getBool("stgram_confirm_call", false);
+    }
+
+    public static void setConfirmStartCall(boolean v) {
+        putBool("stgram_confirm_call", v);
+    }
+
+    public static boolean getStreamerMode() {
+        return getBool("stgram_streamer_mode", false);
+    }
+
+    public static void setStreamerMode(boolean v) {
+        putBool("stgram_streamer_mode", v);
+    }
+
     public static String exportAllSettingsJson() {
         try {
             org.json.JSONObject root = new org.json.JSONObject();

@@ -45,6 +45,8 @@ public class ExceptionsPopupWrapper {
 
         void toggleChatLock();
 
+        void openJumpToDate();
+
         void showFilteredPosts();
 
         void openFilterSettings();
@@ -152,6 +154,14 @@ public class ExceptionsPopupWrapper {
             public void onClick(View view) {
                 callback.dismiss();
                 callback.toggleChatLock();
+            }
+        });
+        ActionBarMenuSubItem itemJumpDate = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_calendar2", R.drawable.msg_calendar2), "Tarihe Hızlı Atla", false, resourcesProvider);
+        itemJumpDate.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.openJumpToDate();
             }
         });
         if (Settings.getLocalMessageEditEnabled()) {

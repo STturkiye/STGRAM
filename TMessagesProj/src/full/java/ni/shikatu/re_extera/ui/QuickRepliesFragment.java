@@ -25,6 +25,7 @@ import org.telegram.ui.Components.UniversalAdapter;
  * Stored strictly locally in Settings JSON.
  */
 public class QuickRepliesFragment extends BasePreferencesActivityExtended {
+    private static final int ID_HERO = 100;
     private static final int ID_ADD = 1;
     private static final int ID_RESET = 2;
     private static final int ID_ROW_BASE = 1000;
@@ -118,6 +119,18 @@ public class QuickRepliesFragment extends BasePreferencesActivityExtended {
     @Override
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.clear();
+        Context ctx = getParentActivity();
+        if (ctx != null) {
+            items.add(UItem.asCustom(ID_HERO, StgramDrawables.createHeroBanner(
+                    ctx,
+                    StgramDrawables.ICON_BOLT,
+                    "Hızlı Cevap Şablonları",
+                    templates.size() + " hazır şablon · Sohbette tek tıkla yazma kutusuna aktar",
+                    "HIZLI ŞABLON",
+                    0xFF004D40,
+                    0xFF00796B
+            )).setTransparent(true));
+        }
         items.add(UItem.asHeader("Hazır Şablonlar (" + templates.size() + ")"));
         items.add(UItem.asButton(ID_ADD, R.drawable.msg_add, "Yeni Hızlı Cevap Ekle"));
         for (int i = 0; i < templates.size(); i++) {

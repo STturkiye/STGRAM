@@ -31,6 +31,7 @@ internal fun startServices() {
     if (!servicesStarted.compareAndSet(false, true)) return
     ApiController.init()
     RemoteUtils.init()
+    PluginsController.initNativeFeatures()
     PluginsController.getInstance().init(pluginsSafeMode) {
         PluginsController.getInstance().executeOnAppEvent(PluginsConstants.APP_START)
         if (!ApplicationLoader.mainInterfacePaused) {

@@ -215,8 +215,35 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun initNativeFeatures() {
+        }
+
+        @JvmStatic
+        fun createNativeFeaturesFragment(): BaseFragment? {
+            return null
+        }
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return false
+        }
+
+        @JvmStatic
+        fun shouldSaveOneTimeMessages(): Boolean {
+            return false
+        }
+
+        @JvmStatic
+        fun shouldRemoveFlagSecure(): Boolean {
+            return false
+        }
+
+        @JvmStatic
+        fun preserveOneTimeMessages(messages: List<org.telegram.tgnet.TLRPC.Message>?) {
+        }
+
+        @JvmStatic
+        fun preserveOneTimeUpdates(updates: List<org.telegram.tgnet.TLRPC.Update>?) {
         }
     }
 }

@@ -286,12 +286,6 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
             }
 
             override fun deletePlugin() {
-                if (plugin.getId() == "re_extera_loader") {
-                    BulletinFactory.of(this@PluginsActivity)
-                        .createSimpleBulletin(R.raw.error, "Yerleşik TEStgram modülü silinemez.")
-                        .show()
-                    return
-                }
                 if (plugin.isNotResponding()) {
                     PluginsWatchdog.showNotRespondingAlert(plugin)
                     return

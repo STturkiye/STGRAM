@@ -996,11 +996,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             case -1:
                 presentSettingFragment(new MainPreferencesActivity());
                 break;
-            case -2:
-                if (!PluginsController.openReExteraSettings()) {
-                    PluginsController.openPluginSettings("re_extera_loader");
+            case -2: {
+                BaseFragment nativeFeatures = PluginsController.createNativeFeaturesFragment();
+                if (nativeFeatures != null) {
+                    presentSettingFragment(nativeFeatures);
                 }
                 break;
+            }
             case 1:
                 presentSettingFragment(new UserInfoActivity());
                 break;

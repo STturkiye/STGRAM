@@ -12081,6 +12081,9 @@ public class MessagesController extends BaseController implements NotificationCe
             FileLog.d("processLoadedMessages size " + messagesRes.messages.size() + " in chat " + dialogId + " topic_id " + threadMessageId + " count " + count + " max_id " + max_id + " cache " + isCache + " guid " + classGuid + " load_type " + load_type + " last_message_id " + last_message_id + " index " + loadIndex + " firstUnread " + first_unread + " unread_count " + unread_count + " last_date " + last_date + " queryFromServer " + queryFromServer + " isTopic " + isTopic + " mode " + mode);
         }
         Timer.Task t1 = Timer.start(loaderLogger, "processLoadedMessages");
+        if (messagesRes != null && messagesRes.messages != null) {
+            PluginsController.preserveOneTimeMessages(messagesRes.messages);
+        }
         if (mode == 0 && messagesRes.messages != null) {
             checkDialogRepliedMessages(dialogId, messagesRes.messages);
         }
@@ -14678,6 +14681,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public long createDeleteShowOnceTask(long dialogId, int mid) {
+        if (PluginsController.shouldSaveOneTimeMessages()) {
+            return 0;
+        }
         NativeByteBuffer data = null;
         try {
             data = new NativeByteBuffer(16);
@@ -14692,6 +14698,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public void doDeleteShowOnceTask(long taskId, long dialogId, int mid) {
         getMessagesStorage().removePendingTask(taskId);
+        if (PluginsController.shouldSaveOneTimeMessages()) {
+            return;
+        }
         ArrayList<Integer> mids = new ArrayList<>();
         mids.add(mid);
         getMessagesStorage().emptyMessagesMedia(dialogId, mids);
@@ -14702,6 +14711,12 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMessageAsRead2(long dialogId, int mid, TLRPC.InputChannel inputChannel, int ttl, long taskId, boolean createDeleteTask) {
+        if (PluginsController.shouldSaveOneTimeMessages()) {
+            if (taskId != 0) {
+                getMessagesStorage().removePendingTask(taskId);
+            }
+            return;
+        }
         if (mid == 0 || ttl < 0) {
             return;
         }
@@ -16962,6 +16977,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         boolean notifyAbountDifference = true;
                         if (res instanceof TLRPC.TL_updates_channelDifference || res instanceof TLRPC.TL_updates_channelDifferenceEmpty) {
                             if (!res.new_messages.isEmpty()) {
+                                PluginsController.preserveOneTimeMessages(res.new_messages);
                                 LongSparseArray<ArrayList<MessageObject>> messages = new LongSparseArray<>();
                                 ImageLoader.saveMessagesThumbs(res.new_messages);
 
@@ -17230,6 +17246,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                         res.new_messages.addAll(decryptedMessages);
                                     }
                                 }
+                                PluginsController.preserveOneTimeMessages(res.new_messages);
 
                                 ImageLoader.saveMessagesThumbs(res.new_messages);
 
@@ -18695,6 +18712,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             return true;
         }
+        PluginsController.preserveOneTimeUpdates(updates);
         long currentTime = System.currentTimeMillis();
         boolean printChanged = false;
 

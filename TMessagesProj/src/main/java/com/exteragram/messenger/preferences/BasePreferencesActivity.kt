@@ -59,7 +59,7 @@ import kotlin.math.roundToInt
 
 abstract class BasePreferencesActivity : BaseFragment() {
 
-    internal lateinit var listView: UniversalRecyclerView
+    lateinit var listView: UniversalRecyclerView
     private var pinnedHeader: View? = null
     protected lateinit var layoutManager: LinearLayoutManager
     private var headerFadeView: View? = null

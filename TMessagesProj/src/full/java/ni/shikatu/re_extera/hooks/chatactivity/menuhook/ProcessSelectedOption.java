@@ -33,6 +33,7 @@ public class ProcessSelectedOption extends XC_MethodHook {
     public static final int OPT_ONE_TIME_INFO = 7171;
     public static final int OPT_MESSAGE_DETAILS = 7272;
     public static final int OPT_LOCAL_EDIT = 7373;
+    public static final int OPT_BOOKMARK = 7474;
     private static final Field SELECTED_OBJECT_FIELD;
     public static MessageObject selectedObject;
 
@@ -97,6 +98,19 @@ public class ProcessSelectedOption extends XC_MethodHook {
             MessageObject target = messageObject != null ? messageObject : selectedObject;
             if (target != null && thisObj.getParentActivity() != null) {
                 ni.shikatu.re_extera.ui.LocalMessageEditor.showLocalActionsSheet(thisObj, target);
+            }
+            param.setResult(null);
+            return;
+        }
+        if (option == OPT_BOOKMARK) {
+            MessageObject target = messageObject != null ? messageObject : selectedObject;
+            if (target != null) {
+                ni.shikatu.re_extera.ui.BookmarksFragment.addBookmark(target);
+                try {
+                    org.telegram.ui.Components.BulletinFactory.of(thisObj)
+                            .createSimpleBulletin(org.telegram.messenger.R.raw.info, "Mesaj yer imlerine kaydedildi.")
+                            .show();
+                } catch (Throwable ignored) {}
             }
             param.setResult(null);
             return;

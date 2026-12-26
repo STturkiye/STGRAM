@@ -50,8 +50,8 @@ public class FillMessageMenu extends XC_MethodHook {
         boolean oneTime = savedOneTimeTtl > 0 || msgObj.isSecret() || msgObj.isSecretMedia() || msgObj.isVoiceOnce() || msgObj.isRoundOnce();
         if (oneTime) {
             String ttlLabel = savedOneTimeTtl == Integer.MAX_VALUE || savedOneTimeTtl <= 0
-                    ? "\uD83D\uDD25 Tek seferlik medya (1x)"
-                    : "\uD83D\uDD25 S\u00fcreli medya (" + savedOneTimeTtl + " sn)";
+                    ? "Tek seferlik medya (1x)"
+                    : "S\u00fcreli medya (" + savedOneTimeTtl + " sn)";
             icons.add(0, Integer.valueOf(Res.drawable("msg_autodelete", R.drawable.msg_autodelete)));
             items.add(0, ttlLabel);
             options.add(0, Integer.valueOf(ProcessSelectedOption.OPT_ONE_TIME_INFO));
@@ -98,6 +98,11 @@ public class FillMessageMenu extends XC_MethodHook {
             icons.add(Integer.valueOf(Res.drawable("msg_info", R.drawable.msg_info)));
             items.add(Localization.MESSAGE_DETAILS);
             options.add(Integer.valueOf(ProcessSelectedOption.OPT_MESSAGE_DETAILS));
+        }
+        if (msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_BOOKMARK)) {
+            icons.add(Integer.valueOf(Res.drawable("msg_fave", R.drawable.msg_fave)));
+            items.add("Yer İmine Kaydet");
+            options.add(Integer.valueOf(ProcessSelectedOption.OPT_BOOKMARK));
         }
         if (Settings.getLocalMessageEditEnabled() && msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_LOCAL_EDIT)) {
             icons.add(Integer.valueOf(Res.drawable("msg_edit", R.drawable.msg_edit)));

@@ -37,6 +37,7 @@ import org.telegram.ui.Components.LayoutHelper;
  */
 public class MessageDetailsBottomSheet extends BottomSheet {
     private final StringBuilder allText = new StringBuilder();
+    private final org.json.JSONObject jsonDump = new org.json.JSONObject();
     private final Context ctx;
     private final LinearLayout content;
 
@@ -79,9 +80,8 @@ public class MessageDetailsBottomSheet extends BottomSheet {
         titleRow.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(6), AndroidUtilities.dp(20), AndroidUtilities.dp(10));
 
         ImageView icon = new ImageView(context);
-        icon.setImageResource(R.drawable.msg_info);
-        icon.setColorFilter(accent);
-        titleRow.addView(icon, LayoutHelper.createLinear(24, 24, Gravity.CENTER_VERTICAL, 0, 0, 12, 0));
+        icon.setImageDrawable(StgramDrawables.createIcon(StgramDrawables.ICON_SHIELD, accent, 26));
+        titleRow.addView(icon, LayoutHelper.createLinear(26, 26, Gravity.CENTER_VERTICAL, 0, 0, 12, 0));
 
         LinearLayout titleCol = new LinearLayout(context);
         titleCol.setOrientation(LinearLayout.VERTICAL);
@@ -110,10 +110,14 @@ public class MessageDetailsBottomSheet extends BottomSheet {
 
         populate(msg);
 
-        // Copy All button
+        // Action buttons row (Copy All + Copy JSON)
+        LinearLayout btnRow = new LinearLayout(context);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(6), AndroidUtilities.dp(14), AndroidUtilities.dp(14));
+
         TextView copyAllBtn = new TextView(context);
         copyAllBtn.setText("Tümünü Kopyala");
-        copyAllBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        copyAllBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
         copyAllBtn.setTypeface(AndroidUtilities.bold());
         copyAllBtn.setGravity(Gravity.CENTER);
         copyAllBtn.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
@@ -125,7 +129,26 @@ public class MessageDetailsBottomSheet extends BottomSheet {
             AndroidUtilities.addToClipboard(allText.toString().trim());
             Toast.makeText(ctx, "Tüm mesaj bilgileri kopyalandı", Toast.LENGTH_SHORT).show();
         });
-        root.addView(copyAllBtn, LayoutHelper.createLinear(-1, 46, 0, 14, 6, 14, 14));
+        btnRow.addView(copyAllBtn, LayoutHelper.createLinear(0, 46, 1.3f, 0, 0, 8, 0));
+
+        TextView jsonBtn = new TextView(context);
+        jsonBtn.setText("JSON Kopyala");
+        jsonBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
+        jsonBtn.setTypeface(AndroidUtilities.bold());
+        jsonBtn.setGravity(Gravity.CENTER);
+        jsonBtn.setTextColor(accent);
+        GradientDrawable jsonBg = new GradientDrawable();
+        jsonBg.setCornerRadius(AndroidUtilities.dp(12));
+        jsonBg.setColor(Theme.multAlpha(accent, 0.14f));
+        jsonBtn.setBackground(jsonBg);
+        jsonBtn.setOnClickListener(v -> {
+            try {
+                AndroidUtilities.addToClipboard(jsonDump.toString(2));
+                Toast.makeText(ctx, "JSON olarak kopyalandı", Toast.LENGTH_SHORT).show();
+            } catch (Throwable ignored) {}
+        });
+        btnRow.addView(jsonBtn, LayoutHelper.createLinear(0, 46, 1f));
+        root.addView(btnRow, LayoutHelper.createLinear(-1, -2));
 
         setCustomView(root);
     }
@@ -147,7 +170,7 @@ public class MessageDetailsBottomSheet extends BottomSheet {
         if (savedTtl > 0) {
             LinearLayout ttlCard = startCard("Gizlilik ve Süre");
             String ttlDesc = savedTtl == Integer.MAX_VALUE ? "Tek seferlik (1x)" : (savedTtl + " saniye süreli");
-            addRow(ttlCard, "Medya Türü", "\uD83D\uDD25 " + ttlDesc);
+            addRow(ttlCard, "Medya Türü", ttlDesc);
             addRow(ttlCard, "Koruma Durumu", "Yerel olarak korundu (süresi dolmaz)");
         }
 
@@ -309,6 +332,7 @@ public class MessageDetailsBottomSheet extends BottomSheet {
     private void addRow(LinearLayout card, final String label, final String value) {
         if (TextUtils.isEmpty(value)) return;
         allText.append(label).append(": ").append(value).append("\n");
+        try { jsonDump.put(label, value); } catch (Throwable ignored) {}
 
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.VERTICAL);

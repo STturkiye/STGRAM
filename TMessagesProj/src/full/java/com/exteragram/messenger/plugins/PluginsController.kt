@@ -1541,6 +1541,15 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun getSnowShape(): Int {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getSnowShape()
+            } catch (_: Throwable) {
+                0
+            }
+        }
+
+        @JvmStatic
         fun isSnowInChatBg(): Boolean {
             return try {
                 ni.shikatu.re_extera.settings.Settings.getSnowEffectEnabled() &&

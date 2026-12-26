@@ -374,7 +374,7 @@ public final class LocalProfileEditor {
 
     private static void showQuickAddGift(final BaseFragment fragment, final long userId) {
         final Context ctx = fragment.getParentActivity();
-        final String[] names = {"🎅 Santa Hat", "💎 Elmas", "👑 Taç", "🧸 Ayıcık", "🌹 Çiçek", "🚀 Roket"};
+        final String[] names = {"Santa Hat", "Mavi Elmas", "Kraliyet Tacı", "Peluş Ayıcık", "Kırmızı Gül", "Uzay Roketi"};
         final long[] prices = {150, 100, 500, 15, 50, 50};
         new AlertDialog.Builder(ctx)
                 .setTitle("Profile Yerel Hediye Ekle")

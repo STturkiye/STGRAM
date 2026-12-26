@@ -13,11 +13,15 @@ import com.exteragram.messenger.utils.text.LocaleUtils;
 import java.util.ArrayList;
 import ni.shikatu.re_extera.Main;
 import ni.shikatu.re_extera.localization.Localization;
+import ni.shikatu.re_extera.ui.AutoReplyFragment;
+import ni.shikatu.re_extera.ui.BookmarksFragment;
 import ni.shikatu.re_extera.ui.ChatStatsFragment;
+import ni.shikatu.re_extera.ui.ChatVaultFragment;
 import ni.shikatu.re_extera.ui.ChatVisitHistoryFragment;
 import ni.shikatu.re_extera.ui.ChatsToolsFragment;
 import ni.shikatu.re_extera.ui.MentionHistoryFragment;
 import ni.shikatu.re_extera.ui.PrivacyCenterFragment;
+import ni.shikatu.re_extera.ui.StgramDrawables;
 import ni.shikatu.re_extera.ui.RegexFiltersFragment;
 import ni.shikatu.re_extera.ui.ShadowbanFragment;
 import ni.shikatu.re_extera.utils.DrawableUtils;
@@ -53,6 +57,9 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         FILTERS_BTN_ID,
         SHADOWBAN_BTN_ID,
         PRIVACY_CENTER_BTN_ID,
+        VAULT_BTN_ID,
+        AUTO_REPLY_BTN_ID,
+        BOOKMARKS_BTN_ID,
         CHATS_TOOLS_BTN_ID,
         CHAT_VISITS_BTN_ID,
         MENTIONS_BTN_ID,
@@ -91,42 +98,16 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
     private FrameLayout createHeaderView() {
         Context context = getContext();
         FrameLayout frameLayout = new FrameLayout(context);
-        LinearLayout container = new LinearLayout(context);
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setGravity(Gravity.CENTER_HORIZONTAL);
-        container.setPadding(AndroidUtilities.dp(16f), AndroidUtilities.dp(14f), AndroidUtilities.dp(16f), AndroidUtilities.dp(10f));
-
-        FrameLayout iconBadge = new FrameLayout(context);
-        GradientDrawable badgeBg = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF5C6BC0, 0xFF3949AB}
+        View hero = StgramDrawables.createHeroBanner(
+                context,
+                StgramDrawables.ICON_SHIELD,
+                LocaleController.getString(R.string.TEStgramFeatures),
+                "Hayalet modu, yerel düzenleyici, kasa kilidi, çizimli kar efektleri ve gelişmiş araçlar",
+                "v" + org.telegram.messenger.BuildVars.BUILD_VERSION_STRING + " · KALICI İMZA",
+                0xFF102A43,
+                0xFF243B53
         );
-        badgeBg.setCornerRadius(AndroidUtilities.dp(24f));
-        iconBadge.setBackground(badgeBg);
-
-        ImageView iconView = new ImageView(context);
-        iconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        iconView.setImageResource(Res.drawable("ghost", R.drawable.ghost));
-        iconView.setColorFilter(0xFFFFFFFF);
-        iconBadge.addView(iconView, LayoutHelper.createFrame(44, 44, Gravity.CENTER));
-        container.addView(iconBadge, LayoutHelper.createLinear(78, 78, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 12));
-
-        EffectsTextView title = new EffectsTextView(context);
-        title.setGravity(Gravity.CENTER);
-        title.setTypeface(AndroidUtilities.bold());
-        title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        title.setText(LocaleController.getString(R.string.TEStgramFeatures));
-        title.setTextSize(20.0f);
-        container.addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 4));
-
-        EffectsTextView subtitle = new EffectsTextView(context);
-        subtitle.setGravity(Gravity.CENTER);
-        subtitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-        subtitle.setText(LocaleController.getString(R.string.TEStgramFeaturesInfo));
-        subtitle.setTextSize(13.0f);
-        container.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
-
-        frameLayout.addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+        frameLayout.addView(hero, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         return frameLayout;
     }
 
@@ -142,7 +123,11 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(IDs.SHADOWBAN_BTN_ID.getId(), this.shadowbanIcon, Localization.SHADOWBAN));
         items.add(UItem.asShadow());
         items.add(UItem.asHeader(Localization.STGRAM_TOOLS));
-        items.add(UItem.asButton(IDs.PRIVACY_CENTER_BTN_ID.getId(), this.privacyIcon, "Gizlilik & Güvenlik Merkezi"));
+        int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4);
+        items.add(UItem.asButton(IDs.PRIVACY_CENTER_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_SHIELD, accent, 24), "Gizlilik & Güvenlik Merkezi"));
+        items.add(UItem.asButton(IDs.VAULT_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_LOCK, accent, 24), "Sohbet Kilidi (Kasa)"));
+        items.add(UItem.asButton(IDs.AUTO_REPLY_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_BOLT, accent, 24), "Otomatik Yanıtlayıcı"));
+        items.add(UItem.asButton(IDs.BOOKMARKS_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_BOOKMARK, accent, 24), "Mesaj Yer İmleri"));
         items.add(UItem.asButton(IDs.CHATS_TOOLS_BTN_ID.getId(), this.chatsIcon, "Sohbetler (Düzeltme ve Araçlar)"));
         items.add(UItem.asButton(IDs.CHAT_VISITS_BTN_ID.getId(), this.visitsIcon, Localization.CHAT_VISIT_HISTORY));
         items.add(UItem.asButton(IDs.MENTIONS_BTN_ID.getId(), this.mentionsIcon, Localization.MENTION_HISTORY));
@@ -174,6 +159,15 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 break;
             case PRIVACY_CENTER_BTN_ID:
                 presentFragment(new PrivacyCenterFragment());
+                break;
+            case VAULT_BTN_ID:
+                presentFragment(new ChatVaultFragment());
+                break;
+            case AUTO_REPLY_BTN_ID:
+                presentFragment(new AutoReplyFragment());
+                break;
+            case BOOKMARKS_BTN_ID:
+                presentFragment(new BookmarksFragment());
                 break;
             case CHATS_TOOLS_BTN_ID:
                 presentFragment(new ChatsToolsFragment());

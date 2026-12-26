@@ -58,7 +58,9 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         TRACK_MENTIONS_ID,
         TRACK_CHAT_STATS_ID,
         SNOW_ENABLED_ID,
+        SNOW_PREVIEW_ID,
         SNOW_MODE_ID,
+        SNOW_SHAPE_ID,
         SNOW_CHAT_BG_ID,
         SNOW_ACTION_BAR_ID;
 
@@ -519,16 +521,23 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asCheck(CustomizationIds.TRACK_CHAT_STATS_ID.getId(), Localization.TRACK_CHAT_STATS).setChecked(Settings.getTrackChatStats()));
         items.add(UItemUtils.asShadow());
 
-        items.add(UItem.asHeader("Kar ve Kış Animasyonları ❄️"));
+        items.add(UItem.asHeader("Kar ve Vektör Parçacık Animasyonları"));
         items.add(UItem.asCheck(CustomizationIds.SNOW_ENABLED_ID.getId(), "Kar ve kış animasyonları").setChecked(Settings.getSnowEffectEnabled()));
         if (Settings.getSnowEffectEnabled()) {
             int mode = Settings.getSnowMode();
-            String modeLabel = mode == 1 ? "Yoğun Kar 🌨️" : (mode == 2 ? "Havai Fişek 🎆" : "Kar Yağışı ❄️");
-            items.add(UItem.asButton(CustomizationIds.SNOW_MODE_ID.getId(), "Animasyon Türü", modeLabel));
-            items.add(UItem.asCheck(CustomizationIds.SNOW_CHAT_BG_ID.getId(), "Sohbet arka planında kar yağışı").setChecked(Settings.getSnowInChatBg()));
+            String modeLabel = mode == 1 ? "Yoğun Yağış" : (mode == 2 ? "Havai Fişek" : "Normal Kar Yağışı");
+            int shape = Settings.getSnowShape();
+            String[] shapeLabels = {"Kar Kristali (6 Köşeli)", "Beş Köşeli Yıldız", "Elmas Parıltı", "Vektör Kalp"};
+            String shapeLabel = shapeLabels[Math.max(0, Math.min(3, shape))];
+            if (getParentActivity() != null) {
+                items.add(UItem.asCustom(CustomizationIds.SNOW_PREVIEW_ID.getId(), ni.shikatu.re_extera.ui.StgramDrawables.createParticlePreviewCard(getParentActivity(), shape, shapeLabel)).setTransparent(true));
+            }
+            items.add(UItem.asButton(CustomizationIds.SNOW_MODE_ID.getId(), "Animasyon Modu", modeLabel));
+            items.add(UItem.asButton(CustomizationIds.SNOW_SHAPE_ID.getId(), "Çizim Parçacık Şekli", shapeLabel));
+            items.add(UItem.asCheck(CustomizationIds.SNOW_CHAT_BG_ID.getId(), "Sohbet arka planında yağış efekti").setChecked(Settings.getSnowInChatBg()));
             items.add(UItem.asCheck(CustomizationIds.SNOW_ACTION_BAR_ID.getId(), "Üst çubukta kar ve yılbaşı ikonu").setChecked(Settings.getSnowInActionBar()));
         }
-        items.add(UItem.asShadow("Açık ve koyu temaya göre otomatik görünür renk ayarlanır; 6 köşeli gerçek kar taneleri çizilir."));
+        items.add(UItem.asShadow("Tüm parçacıklar ham emoji değil, Android Canvas ile gerçek vektör geometrisi olarak çizilir; açık ve koyu temada net görünür."));
         
         if (previewCell != null) {
             if (Settings.getTransparentDeletedMessages()) {
@@ -594,11 +603,23 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
                 if (listView != null && listView.adapter != null) listView.adapter.update(true);
                 break;
             case SNOW_MODE_ID: {
-                final String[] modes = {"Kar Yağışı ❄️", "Yoğun Kar 🌨️", "Havai Fişek 🎆"};
+                final String[] modes = {"Normal Kar Yağışı", "Yoğun Yağış", "Havai Fişek"};
                 new AlertDialog.Builder(getParentActivity())
-                        .setTitle("Animasyon Türü")
+                        .setTitle("Animasyon Modu")
                         .setItems(modes, (d, which) -> {
                             Settings.setSnowMode(which);
+                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                        })
+                        .setNegativeButton(Localization.CANCEL, null)
+                        .show();
+                break;
+            }
+            case SNOW_SHAPE_ID: {
+                final String[] shapes = {"Kar Kristali (6 Köşeli)", "Beş Köşeli Yıldız", "Elmas Parıltı", "Vektör Kalp"};
+                new AlertDialog.Builder(getParentActivity())
+                        .setTitle("Çizim Parçacık Şekli")
+                        .setItems(shapes, (d, which) -> {
+                            Settings.setSnowShape(which);
                             if (listView != null && listView.adapter != null) listView.adapter.update(true);
                         })
                         .setNegativeButton(Localization.CANCEL, null)

@@ -74,9 +74,24 @@ public class ChatStatsFragment extends BasePreferencesActivityExtended {
 
         int totalMsgs = 0;
         int totalSpam = 0;
+        int maxCount = 1;
         for (ReExteraDb.ChatStatEntry s : senders) {
             totalMsgs += s.msgCount;
             totalSpam += s.spamHits;
+            if (s.msgCount > maxCount) maxCount = s.msgCount;
+        }
+
+        Context ctx = getParentActivity();
+        if (ctx != null) {
+            items.add(UItem.asCustom(90001, StgramDrawables.createHeroBanner(
+                    ctx,
+                    StgramDrawables.ICON_BOLT,
+                    totalMsgs + " Mesaj Analiz Edildi",
+                    totalSpam > 0 ? (senders.size() + " yazar · " + totalSpam + " seri spam sinyali") : (senders.size() + " yazar · Spam sinyali yok"),
+                    "CANLI İSTATİSTİK",
+                    0xFF1B3A4B,
+                    0xFF2C5E73
+            )).setTransparent(true));
         }
 
         if (!senders.isEmpty()) {
@@ -87,19 +102,15 @@ public class ChatStatsFragment extends BasePreferencesActivityExtended {
             for (int i = 0; i < senders.size(); i++) {
                 ReExteraDb.ChatStatEntry s = senders.get(i);
                 String name = resolveSenderName(mc, s);
-                if (name.length() > 16) {
-                    name = name.substring(0, 15) + "…";
+                if (name.length() > 18) {
+                    name = name.substring(0, 17) + "…";
                 }
                 int pct = totalMsgs > 0 ? Math.max(1, (s.msgCount * 100) / totalMsgs) : 0;
-                StringBuilder val = new StringBuilder();
-                val.append(s.msgCount).append(" (").append(pct).append("%)");
-                if (s.mediaCount > 0) {
-                    val.append(" · ").append(s.mediaCount).append("m");
+                if (ctx != null) {
+                    items.add(UItem.asCustom(ID_SENDER_BASE + i, StgramDrawables.createStatsBarRow(ctx, i + 1, name, s.msgCount, maxCount, pct, s.mediaCount, s.spamHits)));
+                } else {
+                    items.add(UItem.asButton(ID_SENDER_BASE + i, R.drawable.msg_stats, (i + 1) + ". " + name, s.msgCount + " (" + pct + "%)"));
                 }
-                if (s.spamHits > 0) {
-                    val.append(" · \u26A0").append(s.spamHits);
-                }
-                items.add(UItem.asButton(ID_SENDER_BASE + i, R.drawable.msg_stats, (i + 1) + ". " + name, val.toString()));
             }
             items.add(UItem.asShadow(totalSpam > 0
                     ? "Toplam " + totalSpam + " hızlı seri / tekrar spam sinyali algılandı."
@@ -111,7 +122,7 @@ public class ChatStatsFragment extends BasePreferencesActivityExtended {
             for (int i = 0; i < dialogs.size(); i++) {
                 ReExteraDb.DialogStatEntry d = dialogs.get(i);
                 String title = resolveDialogTitle(mc, d.did);
-                String val = d.totalMessages + " msj · " + d.uniqueSenders + " kişi" + (d.totalSpam > 0 ? " · \u26A0 " + d.totalSpam : "");
+                String val = d.totalMessages + " msj · " + d.uniqueSenders + " kişi" + (d.totalSpam > 0 ? " · " + d.totalSpam + " spam" : "");
                 items.add(UItem.asButton(ID_DIALOG_BASE + i, R.drawable.msg_groups, title, val));
             }
             items.add(UItem.asShadow("Bir sohbete dokunarak o sohbetin detaylı yazar ve spam istatistiğini açabilirsiniz."));

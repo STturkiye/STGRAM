@@ -28,7 +28,8 @@ import java.util.ArrayList;
 
 public class SnowflakesEffect {
     private final BatchParticlesDrawHelper.BatchParticlesBuffer batchParticlesBuffer;
-    private final Paint batchParticlesPaint;
+    private Paint batchParticlesPaint;
+    private int currentShape = -1;
 
     private final Paint particlePaint;
     private final Paint particleThinPaint;
@@ -106,7 +107,8 @@ public class SnowflakesEffect {
 
         if (BatchParticlesDrawHelper.isAvailable()) {
             batchParticlesBuffer = new BatchParticlesDrawHelper.BatchParticlesBuffer(maxCount);
-            batchParticlesPaint = BatchParticlesDrawHelper.createBatchParticlesPaint(createParticlesBitmap(true));
+            currentShape = com.exteragram.messenger.plugins.PluginsController.getSnowShape();
+            batchParticlesPaint = BatchParticlesDrawHelper.createBatchParticlesPaint(createParticlesBitmap(true, currentShape));
         } else {
             batchParticlesBuffer = null;
             batchParticlesPaint = null;
@@ -177,6 +179,14 @@ public class SnowflakesEffect {
             return;
         }
         updateColors(); // cheap (cached), follows theme switches: owners never call it
+        int desiredShape = com.exteragram.messenger.plugins.PluginsController.getSnowShape();
+        if (desiredShape != currentShape) {
+            currentShape = desiredShape;
+            particleBitmap = null;
+            if (batchParticlesBuffer != null) {
+                batchParticlesPaint = BatchParticlesDrawHelper.createBatchParticlesPaint(createParticlesBitmap(true, currentShape));
+            }
+        }
 
         final boolean heavySnow = com.exteragram.messenger.plugins.PluginsController.getSnowMode() == 1;
         final float parentArea = Math.max(1, parent.getMeasuredWidth() * parent.getMeasuredHeight());
@@ -269,39 +279,85 @@ public class SnowflakesEffect {
 
     private static final int TEXTURE_SIZE_DP = 10;
     private static Bitmap createParticlesBitmap(boolean useFull) {
+        return createParticlesBitmap(useFull, com.exteragram.messenger.plugins.PluginsController.getSnowShape());
+    }
+
+    private static Bitmap createParticlesBitmap(boolean useFull, int shape) {
         final Paint particleThinPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        particleThinPaint.setStrokeWidth(dp(0.5f));
+        particleThinPaint.setStrokeWidth(dp(0.6f));
         particleThinPaint.setStrokeCap(Paint.Cap.ROUND);
+        particleThinPaint.setStrokeJoin(Paint.Join.ROUND);
         particleThinPaint.setStyle(Paint.Style.STROKE);
         particleThinPaint.setColor(0xFFFFFFFF);
 
+        final Paint particleFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        particleFillPaint.setStyle(Paint.Style.FILL);
+        particleFillPaint.setColor(0xFFFFFFFF);
+
         final Bitmap particleBitmap = Bitmap.createBitmap(useFull ? dp(TEXTURE_SIZE_DP * 2) : dp(TEXTURE_SIZE_DP), dp(TEXTURE_SIZE_DP), Bitmap.Config.ARGB_8888);
         final Canvas bitmapCanvas = new Canvas(particleBitmap);
-        final float px = dpf2(2.0f) * 2;
-        final float px1 = -dpf2(0.57f) * 2;
-        final float py1 = dpf2(1.55f) * 2;
         final float x = dp(TEXTURE_SIZE_DP / 2f);
         final float y = dp(TEXTURE_SIZE_DP / 2f);
-        final float angleDiff = (float) (Math.PI / 180 * 60);
+        final float r = dp(TEXTURE_SIZE_DP * 0.42f);
 
-        float angle = (float) -Math.PI / 2;
-        for (int a = 0; a < 6; a++) {
-            float x1 = (float) Math.cos(angle) * px;
-            float y1 = (float) Math.sin(angle) * px;
-            float cx = x1 * 0.66f;
-            float cy = y1 * 0.66f;
-            bitmapCanvas.drawLine(x, y, x + x1, y + y1, particleThinPaint);
+        if (shape == 1) {
+            // 5-pointed geometric star Path
+            android.graphics.Path p = new android.graphics.Path();
+            float inner = r * 0.44f;
+            for (int i = 0; i < 10; i++) {
+                double a = -Math.PI / 2.0 + i * Math.PI / 5.0;
+                float rad = (i % 2 == 0) ? r : inner;
+                float sx = x + (float) Math.cos(a) * rad;
+                float sy = y + (float) Math.sin(a) * rad;
+                if (i == 0) p.moveTo(sx, sy);
+                else p.lineTo(sx, sy);
+            }
+            p.close();
+            bitmapCanvas.drawPath(p, particleFillPaint);
+        } else if (shape == 2) {
+            // 4-pointed diamond sparkle Path
+            android.graphics.Path p = new android.graphics.Path();
+            float in = r * 0.25f;
+            p.moveTo(x, y - r);
+            p.quadTo(x + in * 0.6f, y - in * 0.6f, x + r, y);
+            p.quadTo(x + in * 0.6f, y + in * 0.6f, x, y + r);
+            p.quadTo(x - in * 0.6f, y + in * 0.6f, x - r, y);
+            p.quadTo(x - in * 0.6f, y - in * 0.6f, x, y - r);
+            p.close();
+            bitmapCanvas.drawPath(p, particleFillPaint);
+        } else if (shape == 3) {
+            // Cubic-Bezier vector heart Path
+            android.graphics.Path p = new android.graphics.Path();
+            p.moveTo(x, y + r * 0.82f);
+            p.cubicTo(x - r * 1.15f, y + r * 0.15f, x - r * 0.95f, y - r * 0.85f, x, y - r * 0.28f);
+            p.cubicTo(x + r * 0.95f, y - r * 0.85f, x + r * 1.15f, y + r * 0.15f, x, y + r * 0.82f);
+            p.close();
+            bitmapCanvas.drawPath(p, particleFillPaint);
+        } else {
+            // 6-pointed crystalline snowflake
+            final float px = dpf2(2.0f) * 2;
+            final float px1 = -dpf2(0.57f) * 2;
+            final float py1 = dpf2(1.55f) * 2;
+            final float angleDiff = (float) (Math.PI / 180 * 60);
+            float angle = (float) -Math.PI / 2;
+            for (int a = 0; a < 6; a++) {
+                float x1 = (float) Math.cos(angle) * px;
+                float y1 = (float) Math.sin(angle) * px;
+                float cx = x1 * 0.66f;
+                float cy = y1 * 0.66f;
+                bitmapCanvas.drawLine(x, y, x + x1, y + y1, particleThinPaint);
 
-            float angle2 = (float) (angle - Math.PI / 2);
-            x1 = (float) (Math.cos(angle2) * px1 - Math.sin(angle2) * py1);
-            y1 = (float) (Math.sin(angle2) * px1 + Math.cos(angle2) * py1);
-            bitmapCanvas.drawLine(x + cx, y + cy, x + x1, y + y1, particleThinPaint);
+                float angle2 = (float) (angle - Math.PI / 2);
+                x1 = (float) (Math.cos(angle2) * px1 - Math.sin(angle2) * py1);
+                y1 = (float) (Math.sin(angle2) * px1 + Math.cos(angle2) * py1);
+                bitmapCanvas.drawLine(x + cx, y + cy, x + x1, y + y1, particleThinPaint);
 
-            x1 = (float) (-Math.cos(angle2) * px1 - Math.sin(angle2) * py1);
-            y1 = (float) (-Math.sin(angle2) * px1 + Math.cos(angle2) * py1);
-            bitmapCanvas.drawLine(x + cx, y + cy, x + x1, y + y1, particleThinPaint);
+                x1 = (float) (-Math.cos(angle2) * px1 - Math.sin(angle2) * py1);
+                y1 = (float) (-Math.sin(angle2) * px1 + Math.cos(angle2) * py1);
+                bitmapCanvas.drawLine(x + cx, y + cy, x + x1, y + y1, particleThinPaint);
 
-            angle += angleDiff;
+                angle += angleDiff;
+            }
         }
 
         if (useFull) {

@@ -805,6 +805,87 @@ public final class Settings {
         putString("stgram_chat_notes_json", json != null ? json : "{}");
     }
 
+    // 0 = Kar Kristali, 1 = Beş Köşeli Yıldız, 2 = Elmas Parıltı, 3 = Vektör Kalp
+    public static int getSnowShape() {
+        return getInt("stgram_snow_shape", 0);
+    }
+
+    public static void setSnowShape(int shape) {
+        putInt("stgram_snow_shape", Math.max(0, Math.min(3, shape)));
+    }
+
+    public static boolean getVaultEnabled() {
+        return getBool("stgram_vault_enabled", false);
+    }
+
+    public static void setVaultEnabled(boolean v) {
+        putBool("stgram_vault_enabled", v);
+    }
+
+    public static String getVaultPinHash() {
+        return getString("stgram_vault_pin_hash", "");
+    }
+
+    public static void setVaultPinHash(String hash) {
+        putString("stgram_vault_pin_hash", hash != null ? hash : "");
+    }
+
+    public static String getVaultLockedChatsJson() {
+        return getString("stgram_vault_locked_json", "[]");
+    }
+
+    public static void setVaultLockedChatsJson(String json) {
+        putString("stgram_vault_locked_json", json != null ? json : "[]");
+    }
+
+    public static boolean getAutoReplyEnabled() {
+        return getBool("stgram_autoreply_enabled", false);
+    }
+
+    public static void setAutoReplyEnabled(boolean v) {
+        putBool("stgram_autoreply_enabled", v);
+    }
+
+    public static boolean getAutoReplyPrivateOnly() {
+        return getBool("stgram_autoreply_private_only", true);
+    }
+
+    public static void setAutoReplyPrivateOnly(boolean v) {
+        putBool("stgram_autoreply_private_only", v);
+    }
+
+    public static String getAutoReplyText() {
+        return getString("stgram_autoreply_text", "Şu an müsait değilim, en kısa sürede dönüş yapacağım.");
+    }
+
+    public static void setAutoReplyText(String text) {
+        putString("stgram_autoreply_text", text != null ? text : "");
+    }
+
+    public static String getAutoReplyKeyword() {
+        return getString("stgram_autoreply_keyword", "");
+    }
+
+    public static void setAutoReplyKeyword(String kw) {
+        putString("stgram_autoreply_keyword", kw != null ? kw : "");
+    }
+
+    public static int getAutoReplyCooldownMin() {
+        return getInt("stgram_autoreply_cooldown_min", 30);
+    }
+
+    public static void setAutoReplyCooldownMin(int min) {
+        putInt("stgram_autoreply_cooldown_min", Math.max(1, min));
+    }
+
+    public static String getBookmarksJson() {
+        return getString("stgram_bookmarks_json", "[]");
+    }
+
+    public static void setBookmarksJson(String json) {
+        putString("stgram_bookmarks_json", json != null ? json : "[]");
+    }
+
     public static String exportAllSettingsJson() {
         try {
             org.json.JSONObject root = new org.json.JSONObject();

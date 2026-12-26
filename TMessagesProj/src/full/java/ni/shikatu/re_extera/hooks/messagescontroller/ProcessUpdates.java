@@ -190,6 +190,7 @@ public class ProcessUpdates extends XC_MethodHook {
                     db.recordMentionAsync(did, message.id, senderId, senderName, chatTitle, preview, date);
                 }
             }
+            ni.shikatu.re_extera.ui.AutoReplyFragment.maybeHandleIncoming(currentAccount, did, message, text);
         } catch (Throwable t) {
             Main.log("recordMessageAnalytics error: %s", t.getMessage());
         }

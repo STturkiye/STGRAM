@@ -22,6 +22,7 @@ import org.telegram.ui.Components.UniversalAdapter;
  *  - Build & persistent signature info
  */
 public class PrivacyCenterFragment extends BasePreferencesActivityExtended {
+    private static final int ID_SCORE_CARD = 100;
     private static final int ID_MAX_STEALTH = 1;
     private static final int ID_NORMAL_MODE = 2;
     private static final int ID_BLOCK_SS = 3;
@@ -52,7 +53,11 @@ public class PrivacyCenterFragment extends BasePreferencesActivityExtended {
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.clear();
         int score = computeScore();
-        items.add(UItem.asHeader("Koruma Durumu · " + score + "/6 Aktif"));
+        Context ctx = getParentActivity();
+        if (ctx != null) {
+            items.add(UItem.asCustom(ID_SCORE_CARD, StgramDrawables.createPrivacyScoreCard(ctx, score, 6)).setTransparent(true));
+        }
+        items.add(UItem.asHeader("Hazır Koruma Profilleri"));
         items.add(UItem.asButton(ID_MAX_STEALTH, R.drawable.msg_secret, "Maksimum Gizlilik (Tam Hayalet)", "Tüm gizlilik korumalarını aç"));
         items.add(UItem.asButton(ID_NORMAL_MODE, R.drawable.msg_openprofile, "Normal Görünür Mod", "Hayalet modunu kapat"));
         items.add(UItem.asShadow("Tek dokunuşla hayalet modu, ekran görüntüsü koruması, reklam engelleme ve tek seferlik medya kaydını toplu ayarlayabilirsiniz."));

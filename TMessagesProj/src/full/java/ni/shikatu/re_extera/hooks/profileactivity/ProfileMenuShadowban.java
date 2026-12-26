@@ -40,14 +40,20 @@ public class ProfileMenuShadowban extends XC_MethodHook {
             final long userId = ((Long) ReflectionUtils.get(USER_ID_FIELD, activity)).longValue();
             if (otherItem != null && userId > 0) {
                 ActionBarMenuSubItem localEditItem = otherItem.addSubItem(0, Res.drawable("msg_edit", R.drawable.msg_edit), "Yerel Profil & Hediye Editörü");
-                localEditItem.setOnClickListener(view -> {
-                    otherItem.closeSubMenu();
-                    ni.shikatu.re_extera.ui.LocalProfileEditor.showProfileEditorDialog(activity, userId);
+                localEditItem.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        otherItem.closeSubMenu();
+                        ni.shikatu.re_extera.ui.LocalProfileEditor.showProfileEditorDialog(activity, userId);
+                    }
                 });
                 ActionBarMenuSubItem noteItem = otherItem.addSubItem(0, Res.drawable("msg_log", R.drawable.msg_log), "Özel Not Ekle / Gör");
-                noteItem.setOnClickListener(view -> {
-                    otherItem.closeSubMenu();
-                    ni.shikatu.re_extera.ui.ChatNotesFragment.showNoteDialog(activity, userId, "", null);
+                noteItem.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        otherItem.closeSubMenu();
+                        ni.shikatu.re_extera.ui.ChatNotesFragment.showNoteDialog(activity, userId, "", null);
+                    }
                 });
                 if (ShadowbanCache.isShadowbanned(userId)) {
                     ActionBarMenuSubItem subItem = otherItem.addSubItem(0, Res.drawable("msg_block2", R.drawable.msg_block2), Localization.REMOVE_FROM_SHADOWBAN);

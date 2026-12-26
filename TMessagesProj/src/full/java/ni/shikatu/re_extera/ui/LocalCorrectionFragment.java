@@ -24,6 +24,7 @@ import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 
 public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
+    private static final int ID_WALLET_HERO = 100;
     private static final int ID_LOCAL_MSG_EDIT = 1;
     private static final int ID_STARS_TOGGLE = 2;
     private static final int ID_STARS_ADD_500 = 3;
@@ -38,13 +39,13 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
     private static final int ID_GIFT_ROW_BASE = 1000;
 
     private static final String[] GIFT_NAMES = {
-            "❤️ Kalp",
-            "🧸 Ayıcık",
-            "🌹 Çiçek",
-            "🚀 Roket",
-            "🎂 Pasta",
-            "💎 Elmas",
-            "👑 Taç"
+            "Kırmızı Kalp",
+            "Peluş Ayıcık",
+            "Kırmızı Gül",
+            "Uzay Roketi",
+            "Doğum Günü Pastası",
+            "Mavi Elmas",
+            "Kraliyet Tacı"
     };
     private static final int[] GIFT_PRICES = {15, 15, 50, 50, 50, 100, 500};
 
@@ -84,12 +85,16 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
     }
 
     private String formatStars(long amount) {
-        return NumberFormat.getInstance(new Locale("tr", "TR")).format(amount) + " ⭐";
+        return NumberFormat.getInstance(new Locale("tr", "TR")).format(amount) + " Yıldız";
     }
 
     @Override
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.clear();
+        Context ctx = getParentActivity();
+        if (ctx != null) {
+            items.add(UItem.asCustom(ID_WALLET_HERO, StgramDrawables.createStarsWalletCard(ctx, Settings.getLocalStarsBalance(), Settings.getLocalStarsEnabled())).setTransparent(true));
+        }
 
         items.add(UItem.asHeader("Mesaj Düzenleme"));
         items.add(UItem.asCheck(ID_LOCAL_MSG_EDIT, "Sohbette yerel mesaj düzenleme").setChecked(Settings.getLocalMessageEditEnabled()));
@@ -100,8 +105,8 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
         if (Settings.getLocalStarsEnabled()) {
             long bal = Settings.getLocalStarsBalance();
             items.add(UItem.asButton(ID_STARS_CUSTOM, R.drawable.filled_earn_stars, "Mevcut Bakiye (Düzenle)", formatStars(bal)));
-            items.add(UItem.asButton(ID_STARS_ADD_500, R.drawable.msg_add, "+500 ⭐ Ekle"));
-            items.add(UItem.asButton(ID_STARS_ADD_5000, R.drawable.msg_add, "+5.000 ⭐ Ekle"));
+            items.add(UItem.asButton(ID_STARS_ADD_500, R.drawable.msg_add, "+500 Yıldız Ekle"));
+            items.add(UItem.asButton(ID_STARS_ADD_5000, R.drawable.msg_add, "+5.000 Yıldız Ekle"));
             items.add(UItem.asButton(ID_STARS_RESET, R.drawable.msg_reset, "Bakiyeyi Sıfırla"));
         }
         items.add(UItem.asShadow("Gerçek ödeme yapılmaz; yalnızca arayüz testleri için yerel bakiye simüle edilir."));
@@ -121,7 +126,7 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
                 int stars = o.optInt("stars", 0);
                 String target = o.optString("target", "Kendi Profilim");
                 String note = o.optString("note", "");
-                String val = stars + " ⭐ · " + target + (note.isEmpty() ? "" : (" · " + note));
+                String val = stars + " Yıldız · " + target + (note.isEmpty() ? "" : (" · " + note));
                 items.add(UItem.asButton(ID_GIFT_ROW_BASE + i, R.drawable.filled_giveaway_premium, name, val));
             }
         }
@@ -278,7 +283,7 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
         if (ctx == null) return;
         String[] labels = new String[GIFT_NAMES.length];
         for (int i = 0; i < GIFT_NAMES.length; i++) {
-            labels[i] = GIFT_NAMES[i] + "  (" + GIFT_PRICES[i] + " ⭐)";
+            labels[i] = GIFT_NAMES[i] + "  (" + GIFT_PRICES[i] + " Yıldız)";
         }
         new AlertDialog.Builder(ctx)
                 .setTitle("Yerel Test Hediyesi Seç")
@@ -300,11 +305,11 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
         wrap.addView(noteInput, LayoutHelper.createFrame(-1, -2, 0, 24, 12, 24, 0));
 
         new AlertDialog.Builder(ctx)
-                .setTitle(giftName + " (" + price + " ⭐)")
+                .setTitle(giftName + " (" + price + " Yıldız)")
                 .setMessage("Yalnızca cihazınızda test hediyesi olarak kaydedilir.")
                 .setView(wrap)
                 .setPositiveButton("Kendime Ekle", (d, w) -> addLocalGift(giftName, price, "Kendi Profilim", noteInput.getText().toString().trim(), false))
-                .setNeutralButton("Test Gönder (-" + price + "⭐)", (d, w) -> addLocalGift(giftName, price, "Test Hediyesi", noteInput.getText().toString().trim(), true))
+                .setNeutralButton("Test Gönder (-" + price + " Yıldız)", (d, w) -> addLocalGift(giftName, price, "Test Hediyesi", noteInput.getText().toString().trim(), true))
                 .setNegativeButton(Localization.CANCEL, null)
                 .show();
     }

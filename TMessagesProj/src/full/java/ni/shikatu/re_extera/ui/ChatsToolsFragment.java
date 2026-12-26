@@ -11,12 +11,16 @@ import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 
 public class ChatsToolsFragment extends BasePreferencesActivityExtended {
+    private static final int ID_HERO = 100;
     private static final int ID_LOCAL_MSG_EDIT = 1;
     private static final int ID_CONTACTS_LP_HISTORY = 2;
     private static final int ID_TOP_MENTIONS_PANEL = 8;
     private static final int ID_CORRECTION = 3;
     private static final int ID_QUICK_REPLIES = 10;
     private static final int ID_CHAT_NOTES = 11;
+    private static final int ID_VAULT = 12;
+    private static final int ID_AUTO_REPLY = 13;
+    private static final int ID_BOOKMARKS = 14;
     private static final int ID_FOLDERS = 9;
     private static final int ID_VISITS = 4;
     private static final int ID_MENTIONS = 5;
@@ -37,11 +41,26 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
     @Override
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.clear();
+        Context ctx = getParentActivity();
+        if (ctx != null) {
+            items.add(UItem.asCustom(ID_HERO, StgramDrawables.createHeroBanner(
+                    ctx,
+                    StgramDrawables.ICON_SPARKLE,
+                    "Sohbet Araçları ve Kontrol",
+                    "Yerel düzenleme, kasa kilidi, yer imleri, hızlı cevaplar ve klasörler",
+                    "TESTGRAM ARAÇLARI",
+                    0xFF1A2A6C,
+                    0xFF2A5298
+            )).setTransparent(true));
+        }
         items.add(UItem.asHeader("Yerel Düzenleme ve Kısayollar"));
         items.add(UItem.asCheck(ID_LOCAL_MSG_EDIT, "Yerel mesaj düzenleme / rol yapma (Test)").setChecked(Settings.getLocalMessageEditEnabled()));
         items.add(UItem.asCheck(ID_CONTACTS_LP_HISTORY, "Kişilere basılı tutunca sohbet geçmişi").setChecked(Settings.getContactsLongPressHistory()));
         items.add(UItem.asCheck(ID_TOP_MENTIONS_PANEL, "Ana ekranda üstte etiketleyenler paneli").setChecked(Settings.getShowTopMentionsPanel()));
         items.add(UItem.asButton(ID_CORRECTION, R.drawable.msg_edit, "Düzeltme", "Profil, yıldız, hediye ve yerel medya"));
+        items.add(UItem.asButton(ID_VAULT, R.drawable.msg_secret, "Sohbet Kilidi (Kasa)", Settings.getVaultEnabled() ? "Aktif" : "Kapalı"));
+        items.add(UItem.asButton(ID_AUTO_REPLY, R.drawable.msg_recent, "Otomatik Yanıtlayıcı (Meşgul Modu)", Settings.getAutoReplyEnabled() ? "Aktif" : "Kapalı"));
+        items.add(UItem.asButton(ID_BOOKMARKS, R.drawable.msg_fave, "Mesaj Yer İmleri", "Kaydedilen önemli mesajlar"));
         items.add(UItem.asButton(ID_QUICK_REPLIES, R.drawable.menu_quickreply, "Hızlı Cevap Şablonları", "Tek tıkla hazır mesajlar"));
         items.add(UItem.asButton(ID_CHAT_NOTES, R.drawable.msg_log, "Kişi & Sohbet Özel Notları", "Yalnızca cihazda saklanan notlar"));
         items.add(UItem.asShadow("Yerel düzenleme ve Düzeltme ekranındaki tüm işlemler yalnızca cihazınızda test amaçlı görünür; sunucuya gönderilmez."));
@@ -81,6 +100,15 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_CHAT_NOTES:
                 presentFragment(new ChatNotesFragment());
+                break;
+            case ID_VAULT:
+                presentFragment(new ChatVaultFragment());
+                break;
+            case ID_AUTO_REPLY:
+                presentFragment(new AutoReplyFragment());
+                break;
+            case ID_BOOKMARKS:
+                presentFragment(new BookmarksFragment());
                 break;
             case ID_VISITS:
                 presentFragment(new ChatVisitHistoryFragment());

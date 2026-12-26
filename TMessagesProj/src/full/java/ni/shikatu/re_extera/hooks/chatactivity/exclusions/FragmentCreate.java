@@ -96,6 +96,29 @@ public class FragmentCreate extends XC_MethodHook {
         ChatActivity thisObject = (ChatActivity) param.thisObject;
         long dialog_id = thisObject.getDialogId();
         int currentAccount = thisObject.getCurrentAccount();
+        if (dialog_id != 0
+                && ni.shikatu.re_extera.ui.ChatVaultFragment.isChatLocked(dialog_id)
+                && !ni.shikatu.re_extera.ui.ChatVaultFragment.isSessionUnlocked(dialog_id)
+                && thisObject.getParentActivity() != null) {
+            final ChatActivity chatRef = thisObject;
+            final long lockedDid = dialog_id;
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(new Runnable() {
+                @Override
+                public void run() {
+                    ni.shikatu.re_extera.ui.ChatVaultFragment.promptUnlock(
+                            chatRef.getParentActivity(),
+                            lockedDid,
+                            null,
+                            new Runnable() {
+                                @Override
+                                public void run() {
+                                    chatRef.finishFragment();
+                                }
+                            }
+                    );
+                }
+            }, 120);
+        }
         if (HEADER_ITEM_FIELD == null || (headerItem = (ActionBarMenuItem) ReflectionUtils.get(HEADER_ITEM_FIELD, thisObject)) == null) {
             return;
         }
@@ -188,6 +211,21 @@ public class FragmentCreate extends XC_MethodHook {
         @Override
         public void openLocalRoleplay() {
             ni.shikatu.re_extera.ui.LocalMessageEditor.showLocalActionsSheet(this.val$thisObject, null);
+        }
+
+        @Override
+        public void toggleChatLock() {
+            if (!ni.shikatu.re_extera.ui.ChatVaultFragment.hasPin()) {
+                this.val$thisObject.presentFragment(new ni.shikatu.re_extera.ui.ChatVaultFragment());
+                return;
+            }
+            boolean wasLocked = ni.shikatu.re_extera.ui.ChatVaultFragment.isChatLocked(this.val$dialog_id);
+            ni.shikatu.re_extera.ui.ChatVaultFragment.toggleLockChat(this.val$dialog_id);
+            try {
+                org.telegram.ui.Components.BulletinFactory.of(this.val$thisObject)
+                        .createSimpleBulletin(org.telegram.messenger.R.raw.info, wasLocked ? "Sohbet kilidi kaldırıldı." : "Sohbet kasa PIN ile kilitlendi.")
+                        .show();
+            } catch (Throwable ignored) {}
         }
 
         @Override // ni.shikatu.re_extera.utils.ExceptionsPopupWrapper.Callback

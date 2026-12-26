@@ -43,6 +43,8 @@ public class ExceptionsPopupWrapper {
 
         void openLocalRoleplay();
 
+        void toggleChatLock();
+
         void showFilteredPosts();
 
         void openFilterSettings();
@@ -129,20 +131,37 @@ public class ExceptionsPopupWrapper {
             }
         });
         ActionBarMenuSubItem itemQuickReplies = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("menu_quickreply", R.drawable.menu_quickreply), "Hızlı Cevaplar", false, resourcesProvider);
-        itemQuickReplies.setOnClickListener(view -> {
-            callback.dismiss();
-            callback.openQuickReplies();
+        itemQuickReplies.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.openQuickReplies();
+            }
         });
         ActionBarMenuSubItem itemChatNote = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_log", R.drawable.msg_log), "Özel Sohbet Notu", false, resourcesProvider);
-        itemChatNote.setOnClickListener(view -> {
-            callback.dismiss();
-            callback.openChatNote();
+        itemChatNote.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.openChatNote();
+            }
+        });
+        ActionBarMenuSubItem itemVaultLock = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_secret", R.drawable.msg_secret), "Sohbeti Kilitle / Kilidi Aç", false, resourcesProvider);
+        itemVaultLock.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.toggleChatLock();
+            }
         });
         if (Settings.getLocalMessageEditEnabled()) {
             ActionBarMenuSubItem itemRoleplay = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_edit", R.drawable.msg_edit), "Yerel Mesaj / Medya (Test)", false, resourcesProvider);
-            itemRoleplay.setOnClickListener(view -> {
-                callback.dismiss();
-                callback.openLocalRoleplay();
+            itemRoleplay.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    callback.dismiss();
+                    callback.openLocalRoleplay();
+                }
             });
         }
         if (Settings.getFiltersEnabled()) {

@@ -69,7 +69,7 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asHeader("TEStgram Ayar Yedeği (JSON)"));
         items.add(UItem.asButton(AdditionalIds.EXPORT_SETTINGS_JSON_ID.getId(), R.drawable.msg_download, "TEStgram ayarlarını yedekle"));
         items.add(UItem.asButton(AdditionalIds.IMPORT_SETTINGS_JSON_ID.getId(), R.drawable.msg_retry, "TEStgram ayarlarını geri yükle"));
-        items.add(UItemUtils.asShadow("Tüm Hayalet Modu, Casus, Özelleştirme ve Araç ayarlarını JSON dosyası olarak İndirilenler'e kaydeder."));
+        items.add(UItem.asShadow("Tüm Hayalet Modu, Casus, Özelleştirme ve Araç ayarlarını JSON dosyası olarak İndirilenler'e kaydeder."));
 
         items.add(UItem.asHeader("Veritabanı Yedeği"));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(AdditionalIds.CLEAR_DB_ID.getId(), Localization.CLEAR_DB), "reExteraClearDb", this));
@@ -207,11 +207,11 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
                 Settings.setDisableColoredReplies(!Settings.getDisableColoredReplies());
                 refreshCheckBox(item, position, Settings.getDisableColoredReplies());
                 break;
-            case 11:
+            case 13:
                 Settings.setWorkInBackground(!Settings.getWorkInBackground());
                 refreshCheckBox(item, position, Settings.getWorkInBackground());
                 break;
-            case 12:
+            case 14:
                 Main.getInstance().onUnload();
                 BulletinFactory.of(this).createSuccessBulletin(Localization.UNLOAD_SUCCESSFULL).show();
                 break;

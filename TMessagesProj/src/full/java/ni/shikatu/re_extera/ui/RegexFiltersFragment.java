@@ -262,7 +262,7 @@ public class RegexFiltersFragment extends BasePreferencesActivity {
             showDeleteConfirmation(index);
             return true;
         }
-        return false;
+        return super.onLongClick(item, view, position, x, y);
     }
 
     private void showPresetFiltersDialog() {

@@ -114,7 +114,10 @@ abstract class BasePreferencesActivity : BaseFragment() {
 
         pinnedHeader = createPinnedHeader(context, simpleGlass.factory)
 
-        listView = UniversalRecyclerView(this, ::fillItems, ::onClick, ::onLongClick).apply {
+        listView = UniversalRecyclerView(this, { items, adapter ->
+            fillItems(items, adapter)
+            autoRegisterSettingLinks(items)
+        }, ::onClick, ::onLongClick).apply {
             setSections()
             if (needHideTitle()) actionBar.setAdaptiveBackground(this, true)
             adapter.setApplyBackground(false)
@@ -278,6 +281,31 @@ abstract class BasePreferencesActivity : BaseFragment() {
     }
 
     protected abstract fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter)
+
+    private fun autoRegisterSettingLinks(items: ArrayList<UItem>) {
+        val registry = SettingsRegistry.getInstance()
+        val cls = this.javaClass
+        val simpleSlug = cls.simpleName
+            .replace("FragmentNew", "Home")
+            .replace("Fragment", "")
+            .replace("Activity", "")
+        registry.registerPageAlias("page_$simpleSlug", cls)
+        for (i in 0 until items.size) {
+            val item = items[i]
+            if (item.id <= 0 || item.id >= 90000) continue
+            if (item.text.isNullOrEmpty()) continue
+            if (item.viewType < 0
+                || item.viewType == UniversalAdapter.VIEW_TYPE_HEADER
+                || item.viewType == UniversalAdapter.VIEW_TYPE_BLACK_HEADER
+                || item.viewType == UniversalAdapter.VIEW_TYPE_SHADOW
+                || item.viewType == UniversalAdapter.VIEW_TYPE_LARGE_SHADOW
+            ) continue
+            registry.addSearchEntry(this, item)
+            if (registry.getFirstSettingLink(cls, item) == null) {
+                registry.addLinkAliasForOption("stgram_${simpleSlug}_${item.id}", this, item)
+            }
+        }
+    }
 
     protected open fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {}
 

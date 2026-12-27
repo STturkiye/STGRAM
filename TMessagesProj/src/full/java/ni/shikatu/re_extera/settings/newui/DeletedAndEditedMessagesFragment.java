@@ -177,22 +177,10 @@ public class DeletedAndEditedMessagesFragment extends BasePreferencesActivityExt
                 });
                 view.performHapticFeedback(VibratorUtils.getType(3), 1);
                 options.show();
-                break;
+                return true;
             default:
-                final String settingLink2 = SettingsRegistryHelper.getFirstSettingLink(getClass(), item);
-                if (!TextUtils.isEmpty(settingLink2)) {
-                    view.performHapticFeedback(VibratorUtils.getType(3), 1);
-                    ItemOptions.makeOptions(this, view).add(Res.drawable("msg_copy", R.drawable.msg_copy), LocaleController.getString(Res.string("CopyLink", R.string.CopyLink)), new Runnable() { 
-                        @Override // java.lang.Runnable
-                        public final void run() {
-                            AndroidUtilities.addToClipboard(settingLink2);
-                        }
-                    }).show();
-                    break;
-                }
-                break;
+                return super.onLongClick(item, view, position, x, y);
         }
-        return false;
     }
 
     /* JADX INFO: Access modifiers changed from: private */

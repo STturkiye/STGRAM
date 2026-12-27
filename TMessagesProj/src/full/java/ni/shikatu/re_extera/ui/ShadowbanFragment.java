@@ -99,7 +99,7 @@ public class ShadowbanFragment extends BasePreferencesActivity {
     }
 
     public boolean onLongClick(UItem item, View view, int position, float x, float y) {
-        return false;
+        return super.onLongClick(item, view, position, x, y);
     }
 
     private View createShadowbanCell(Context context, final ShadowbanEntry entry, final int position) {

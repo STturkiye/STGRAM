@@ -198,6 +198,6 @@ public class BookmarksFragment extends BasePreferencesActivityExtended {
                     .show();
             return true;
         }
-        return false;
+        return super.onLongClick(item, view, position, x, y);
     }
 }

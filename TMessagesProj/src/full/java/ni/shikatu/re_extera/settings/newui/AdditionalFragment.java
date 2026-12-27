@@ -226,18 +226,7 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
     }
 
     public boolean onLongClick(UItem item, View view, int position, float x, float y) {
-        final String settingLink = SettingsRegistryHelper.getFirstSettingLink(getClass(), item);
-        if (TextUtils.isEmpty(settingLink)) {
-            return false;
-        }
-        view.performHapticFeedback(VibratorUtils.getType(3), 1);
-        ItemOptions.makeOptions(this, view).add(Res.drawable("msg_copy", R.drawable.msg_copy), LocaleController.getString(Res.string("CopyLink", R.string.CopyLink)), new Runnable() { 
-            @Override // java.lang.Runnable
-            public final void run() {
-                AndroidUtilities.addToClipboard(settingLink);
-            }
-        }).show();
-        return false;
+        return super.onLongClick(item, view, position, x, y);
     }
 
     private void showClearDbDialog() {

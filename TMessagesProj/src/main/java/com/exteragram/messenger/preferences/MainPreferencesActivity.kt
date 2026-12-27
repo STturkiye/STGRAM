@@ -40,6 +40,7 @@ class MainPreferencesActivity : BasePreferencesActivity() {
 
     enum class PreferenceItem {
         HEADER_CELL,
+        TESTGRAM_FEATURES_CATEGORY,
         GENERAL_CATEGORY,
         APPEARANCE_CATEGORY,
         CHATS_CATEGORY,
@@ -68,6 +69,7 @@ class MainPreferencesActivity : BasePreferencesActivity() {
         items.add(UItem.asCustomShadow(headerSettingsCell, 198).setId(PreferenceItem.HEADER_CELL.id))
 
         items.add(UItem.asHeader(getString(R.string.Categories)))
+        items.add(uButton(PreferenceItem.TESTGRAM_FEATURES_CATEGORY, getString(R.string.TEStgramFeatures), R.drawable.extera_outline, linkAlias = "stgramFeatures"))
         items.add(uButton(PreferenceItem.GENERAL_CATEGORY, getString(R.string.General), R.drawable.msg_media, linkAlias = "general"))
         items.add(uButton(PreferenceItem.APPEARANCE_CATEGORY, getString(R.string.Appearance), R.drawable.msg_theme, linkAlias = "appearance"))
         items.add(uButton(PreferenceItem.CHATS_CATEGORY, getString(R.string.SearchAllChatsShort), R.drawable.msg_discussion, linkAlias = "chats"))
@@ -92,6 +94,13 @@ class MainPreferencesActivity : BasePreferencesActivity() {
         val clickedItem = PreferenceItem.entries[item.id - 1]
         when (clickedItem) {
             PreferenceItem.HEADER_CELL -> if (!BuildVars.PM_BUILD) (parentActivity as? LaunchActivity)?.checkAppUpdate(true)
+            PreferenceItem.TESTGRAM_FEATURES_CATEGORY -> {
+                try {
+                    val cls = Class.forName("ni.shikatu.re_extera.settings.newui.SettingsFragmentNew")
+                    val frag = cls.getDeclaredConstructor().newInstance() as org.telegram.ui.ActionBar.BaseFragment
+                    presentFragment(frag)
+                } catch (_: Throwable) {}
+            }
             PreferenceItem.GENERAL_CATEGORY -> presentFragment(GeneralPreferencesActivity())
             PreferenceItem.APPEARANCE_CATEGORY -> presentFragment(AppearancePreferencesActivity())
             PreferenceItem.CHATS_CATEGORY -> presentFragment(ChatsPreferencesActivity())

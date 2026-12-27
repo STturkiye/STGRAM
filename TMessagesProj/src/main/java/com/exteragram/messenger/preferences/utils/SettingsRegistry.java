@@ -51,7 +51,8 @@ import java.util.concurrent.TimeUnit;
 
 public class SettingsRegistry {
 
-    public static final String deeplinkPrefix = "exteraSettings";
+    public static final String deeplinkPrefix = "stgramSettings";
+    public static final String legacyDeeplinkPrefix = "exteraSettings";
     public static final String deeplinkPluginIdQueryKey = "p";
     public static final String deeplinkSettingQueryKey = "s";
     public static final String SHRUG_MAN = "🤷‍♂️";
@@ -59,20 +60,58 @@ public class SettingsRegistry {
     private final ConcurrentHashMap<Integer, Entry> preparedEntries = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Entry> entriesStringAlias = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Integer, String> primaryAliases = new ConcurrentHashMap<>();
-    private static final Map<Class<? extends BaseFragment>, Integer> categoriesIcons = Map.ofEntries(
-            Map.entry(MainPreferencesActivity.class, R.drawable.extera_outline),
-            Map.entry(GeneralPreferencesActivity.class, R.drawable.msg_media),
-            Map.entry(AppearancePreferencesActivity.class, R.drawable.msg_theme),
-            Map.entry(ChatsPreferencesActivity.class, R.drawable.msg_discussion),
-            Map.entry(PluginsInfoActivity.class, R.drawable.msg_plugins),
-            Map.entry(OtherPreferencesActivity.class, R.drawable.msg_fave),
-            Map.entry(AiPreferencesActivity.class, R.drawable.msg_bot),
-            Map.entry(AppNavigationPreferencesActivity.class, R.drawable.msg_list),
-            Map.entry(PillStackPreferencesActivity.class, R.drawable.outline_header_search),
-            Map.entry(FeedChannelsActivity.class, R.drawable.ic_feed),
-            Map.entry(SwipeActionsPreferencesActivity.class, R.drawable.menu_reply),
-            Map.entry(InlineResultsPreferencesActivity.class, R.drawable.msg_calculator)
-    );
+    private final ConcurrentHashMap<String, Class<? extends BaseFragment>> pageAliases = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Class<? extends BaseFragment>, String> primaryPageAliases = new ConcurrentHashMap<>();
+    private static final java.util.LinkedHashMap<Class<? extends BaseFragment>, Integer> categoriesIcons = new java.util.LinkedHashMap<>();
+
+    static {
+        categoriesIcons.put(MainPreferencesActivity.class, R.drawable.extera_outline);
+        categoriesIcons.put(GeneralPreferencesActivity.class, R.drawable.msg_media);
+        categoriesIcons.put(AppearancePreferencesActivity.class, R.drawable.msg_theme);
+        categoriesIcons.put(ChatsPreferencesActivity.class, R.drawable.msg_discussion);
+        categoriesIcons.put(PluginsInfoActivity.class, R.drawable.msg_plugins);
+        categoriesIcons.put(OtherPreferencesActivity.class, R.drawable.msg_fave);
+        categoriesIcons.put(AiPreferencesActivity.class, R.drawable.msg_bot);
+        categoriesIcons.put(AppNavigationPreferencesActivity.class, R.drawable.msg_list);
+        categoriesIcons.put(PillStackPreferencesActivity.class, R.drawable.outline_header_search);
+        categoriesIcons.put(FeedChannelsActivity.class, R.drawable.ic_feed);
+        categoriesIcons.put(SwipeActionsPreferencesActivity.class, R.drawable.menu_reply);
+        categoriesIcons.put(InlineResultsPreferencesActivity.class, R.drawable.msg_calculator);
+
+        registerOptionalCategory("ni.shikatu.re_extera.settings.newui.SettingsFragmentNew", R.drawable.extera_outline);
+        registerOptionalCategory("ni.shikatu.re_extera.settings.newui.GhostFragment", R.drawable.ghost);
+        registerOptionalCategory("ni.shikatu.re_extera.settings.newui.DeletedAndEditedMessagesFragment", R.drawable.menu_hide_gift);
+        registerOptionalCategory("ni.shikatu.re_extera.settings.newui.CustomizationFragment", R.drawable.msg_theme);
+        registerOptionalCategory("ni.shikatu.re_extera.settings.newui.AdditionalFragment", R.drawable.msg_archive);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.PrivacyCenterFragment", R.drawable.msg_secret);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.ConfirmShieldFragment", R.drawable.msg_secret);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.ChatVaultFragment", R.drawable.msg_secret);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.AutoReplyFragment", R.drawable.menu_quickreply);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.BookmarksFragment", R.drawable.msg_fave);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.LocalPremiumStudioFragment", R.drawable.filled_giveaway_premium);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.ChatsToolsFragment", R.drawable.msg_discussion);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.LocalCorrectionFragment", R.drawable.msg_edit);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.ChatVisitHistoryFragment", R.drawable.msg_recent);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.MentionHistoryFragment", R.drawable.msg_mention);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.ChatStatsFragment", R.drawable.msg_stats);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.StorageDashboardFragment", R.drawable.msg_archive);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.ChangelogFragment", R.drawable.msg_info);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.RegexFiltersFragment", R.drawable.msg_folders);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.ShadowbanFragment", R.drawable.msg_block);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.QuickRepliesFragment", R.drawable.menu_quickreply);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.ChatNotesFragment", R.drawable.msg_log);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.ExclusionsFragment", R.drawable.msg_secret);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void registerOptionalCategory(String className, int iconRes) {
+        try {
+            Class<?> cls = Class.forName(className);
+            if (BaseFragment.class.isAssignableFrom(cls)) {
+                categoriesIcons.put((Class<? extends BaseFragment>) cls, iconRes);
+            }
+        } catch (Throwable ignored) {}
+    }
 
     public static List<String> newFeatures = List.of(
             // General
@@ -202,7 +241,15 @@ public class SettingsRegistry {
 
         createEntriesIfNeeded();
 
-        var entry = entriesStringAlias.get(alias);
+        if (alias != null) {
+            var pageClass = pageAliases.get(alias);
+            if (pageClass != null) {
+                openActivity(pageClass, null);
+                return;
+            }
+        }
+
+        var entry = alias != null ? entriesStringAlias.get(alias) : null;
         if (entry == null) {
             onSettingNotFound();
             return;
@@ -211,6 +258,26 @@ public class SettingsRegistry {
         FileLog.d("[Extera] Found entry for alias: " + entry);
         FileLog.d("[Extera] Opening fragment...");
         openActivity(entry.fragmentClass, entry.itemId);
+    }
+
+    public void registerPageAlias(String alias, Class<? extends BaseFragment> fragmentClass) {
+        if (TextUtils.isEmpty(alias) || fragmentClass == null) return;
+        pageAliases.putIfAbsent(alias, fragmentClass);
+        primaryPageAliases.putIfAbsent(fragmentClass, alias);
+    }
+
+    public String getPageLink(Class<? extends BaseFragment> fragmentClass) {
+        if (fragmentClass == null) return null;
+        String alias = primaryPageAliases.get(fragmentClass);
+        if (alias == null) {
+            String simple = fragmentClass.getSimpleName()
+                    .replace("FragmentNew", "Home")
+                    .replace("Fragment", "")
+                    .replace("Activity", "");
+            alias = "page_" + simple;
+            registerPageAlias(alias, fragmentClass);
+        }
+        return "https://t.me/" + deeplinkPrefix + "?" + deeplinkSettingQueryKey + "=" + alias;
     }
 
     public void onSettingNotFound() {
@@ -245,7 +312,15 @@ public class SettingsRegistry {
             if (lastFragment == null)
                 return null;
 
-            var fragment = fragmentClass.getDeclaredConstructor().newInstance();
+            String simple = fragmentClass.getSimpleName()
+                    .replace("FragmentNew", "Home")
+                    .replace("Fragment", "")
+                    .replace("Activity", "");
+            registerPageAlias("page_" + simple, fragmentClass);
+
+            var ctor = fragmentClass.getDeclaredConstructor();
+            ctor.setAccessible(true);
+            var fragment = ctor.newInstance();
             fragment.setParentFragment(lastFragment);
             fragment.createActionBar(lastFragment.getContext());
             return fragment;
@@ -262,14 +337,16 @@ public class SettingsRegistry {
 
         BaseFragment openFragment;
         try {
-            openFragment = fragmentClass.getDeclaredConstructor().newInstance();
+            var ctor = fragmentClass.getDeclaredConstructor();
+            ctor.setAccessible(true);
+            openFragment = ctor.newInstance();
         } catch (Exception e) {
             FileLog.e(e);
             return;
         }
 
         AndroidUtilities.runOnUIThread(() -> lastFragment.presentFragment(openFragment));
-        if (itemId != null && openFragment instanceof BasePreferencesActivity prefs)
+        if (itemId != null && itemId > 0 && openFragment instanceof BasePreferencesActivity prefs)
             AndroidUtilities.runOnUIThread(() -> prefs.scrollToItem(itemId));
     }
 

@@ -29,6 +29,21 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.11",
+                    "exteraGram Tarzı Ayar Bağlantıları, Telegram BottomSheet ve Arayüz Cilası",
+                    "Tüm TEStgram ayarlarına ve sayfalarına doğrudan kopyalanabilir/paylaşılabilir ayar bağlantıları (https://t.me/stgramSettings?s=...) ve global ayar araması, üst çubukta tek dokunuş sayfa bağlantısı, 4 dengeli kategori + Bağlantılar bölümü, STGRAM Ayarları'ndan doğrudan TEStgram Özellikleri geçişi, ikonlu Telegram BottomSheet editörleri ve cam uyumlu Hero Banner tasarımı."
+            },
+            {
+                    "13.2.2.10",
+                    "120Hz Kar Fiziği, Menü Kayma Animasyonları, Yerel Premium & Gerçek Hediye Düzeltmesi",
+                    "3 derinlik katmanlı rüzgâr/parıltı kar motoru, ayar listesinde kaydırma esneme hatası giderimi, sohbet STGRAM menüsünde yönlü yatay kayma animasyonu, Yerel Premium yanlış kilitlenme hatasının çözümü ve profil test hediyelerinde gerçek Telegram kataloğu."
+            },
+            {
+                    "13.2.2.9",
+                    "Yerel Mesajı Eski Haline Döndürme, Tek Seferlik Bakıldı, 4 Kategorili Menü & Yeni STGRAM İkonları",
+                    "Yerel düzenlenen mesajları tek tıkla orijinal haline döndürme, tek seferlik medyayı karşıya bakıldı gösterme (cihazda koruyarak), 4 alt kategorili sohbet STGRAM menüsü ve yeni STGRAM kalkan+uçak uygulama ikon koleksiyonu."
+            },
+            {
                     "13.2.2.8",
                     "Yerel Premium Stüdyosu, 16 Hesap Göstergesi ve Sohbet ID/Bağlantı Kopyalama",
                     "Telegram uyumlu Yerel Premium Stüdyosu (çizimli 8/16 hesap slot göstergesi, 12 animasyonlu Telegram isim/profil vurgu rengi seçici, yerel emoji statüsü ve renk sıfırlama), Sohbet 3-nokta STGRAM → Sohbet Bağlantısı / ID Kopyala ve kalan tüm ekranlarda kırpılma sıfır cilası."

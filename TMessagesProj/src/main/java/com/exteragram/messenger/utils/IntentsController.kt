@@ -62,6 +62,11 @@ object IntentsController {
                 LaunchActivity.instance.presentFragment(MainPreferencesActivity())
             }
         },
+        "stgram" to {
+            AndroidUtilities.runOnUIThread {
+                LaunchActivity.instance.presentFragment(MainPreferencesActivity())
+            }
+        },
         "export" to {
             getSafeLastFragment()?.let { fragment ->
                 PreferencesUtils.getInstance().exportSettings(fragment)
@@ -187,6 +192,12 @@ object IntentsController {
     )
     private val callbacks: Map<String, (Uri) -> Unit> = mapOf(
         SettingsRegistry.deeplinkPrefix to { uri ->
+            SettingsRegistry.getInstance().handleLink(
+                uri.getQueryParameter(SettingsRegistry.deeplinkSettingQueryKey),
+                uri.getQueryParameter(SettingsRegistry.deeplinkPluginIdQueryKey)
+            )
+        },
+        SettingsRegistry.legacyDeeplinkPrefix to { uri ->
             SettingsRegistry.getInstance().handleLink(
                 uri.getQueryParameter(SettingsRegistry.deeplinkSettingQueryKey),
                 uri.getQueryParameter(SettingsRegistry.deeplinkPluginIdQueryKey)

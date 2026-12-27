@@ -322,70 +322,82 @@ public final class LocalMessageEditor {
         final Context ctx = activity.getParentActivity();
         final boolean hasTarget = target != null && target.messageOwner != null;
         final ArrayList<String> opts = new ArrayList<>();
+        final ArrayList<Integer> iconList = new ArrayList<>();
         final ArrayList<Integer> codes = new ArrayList<>();
         if (hasTarget && hasOriginalSnapshot(target)) {
             opts.add("Orijinal Haline Döndür");
+            iconList.add(R.drawable.msg_repeat);
             codes.add(10);
         }
         if (hasTarget && isLocalRoleplayMessage(target)) {
             opts.add("Bu Yerel Test Mesajını Kaldır");
+            iconList.add(R.drawable.msg_delete);
             codes.add(11);
         }
         if (hasTarget) {
             opts.add("Metni Düzenle (Yerel)");
+            iconList.add(R.drawable.msg_edit);
             codes.add(1);
             opts.add("Fotoğraf / Video / Dosya Değiştir (Yerel)");
+            iconList.add(R.drawable.msg_gallery);
             codes.add(2);
         }
         opts.add("Yerel Mesaj Gönder (Ben — Metin)");
+        iconList.add(R.drawable.msg_send);
         codes.add(3);
         opts.add("Yerel Mesaj Gönder (Karşı Taraf — Rol Yap)");
+        iconList.add(R.drawable.msg_discussion);
         codes.add(4);
         opts.add("Yerel Medya Gönder (Ben — Foto/Video/Dosya)");
+        iconList.add(R.drawable.msg_gallery);
         codes.add(5);
         opts.add("Yerel Medya Gönder (Karşı Taraf — Rol Yap)");
+        iconList.add(R.drawable.msg_media);
         codes.add(6);
         if (hasAnyLocalChangesInDialog(activity.getCurrentAccount(), activity.getDialogId())) {
             opts.add("Sohbetteki Tüm Yerel Değişiklikleri Sıfırla");
+            iconList.add(R.drawable.msg_clear);
             codes.add(12);
         }
 
-        new AlertDialog.Builder(ctx)
-                .setTitle("Yerel Düzenle / Rol Yap (Test)")
-                .setItems(opts.toArray(new String[0]), (d, which) -> {
-                    int code = codes.get(which);
-                    switch (code) {
-                        case 10:
-                            restoreOriginal(activity, target);
-                            break;
-                        case 11:
-                            removeLocalRoleplayMessage(activity, target);
-                            break;
-                        case 12:
-                            resetAllInDialog(activity);
-                            break;
-                        case 1:
-                            showEditTextDialog(activity, target);
-                            break;
-                        case 2:
-                            startMediaPicker(activity, target, activity.getDialogId(), false, target.isOut(), "");
-                            break;
-                        case 3:
-                            showNewTextDialog(activity, true);
-                            break;
-                        case 4:
-                            showNewTextDialog(activity, false);
-                            break;
-                        case 5:
-                            startMediaPicker(activity, null, activity.getDialogId(), true, true, "");
-                            break;
-                        case 6:
-                            startMediaPicker(activity, null, activity.getDialogId(), true, false, "");
-                            break;
-                    }
-                })
-                .setNegativeButton("İptal", null)
-                .show();
+        int[] iconsArr = new int[iconList.size()];
+        for (int i = 0; i < iconList.size(); i++) iconsArr[i] = iconList.get(i);
+
+        org.telegram.ui.ActionBar.BottomSheet.Builder sheet = new org.telegram.ui.ActionBar.BottomSheet.Builder(ctx, false, activity.getResourceProvider());
+        sheet.setTitle("Yerel Düzenle / Rol Yap (Test)", true);
+        sheet.setItems(opts.toArray(new CharSequence[0]), iconsArr, (d, which) -> {
+            int code = codes.get(which);
+            switch (code) {
+                case 10:
+                    restoreOriginal(activity, target);
+                    break;
+                case 11:
+                    removeLocalRoleplayMessage(activity, target);
+                    break;
+                case 12:
+                    resetAllInDialog(activity);
+                    break;
+                case 1:
+                    showEditTextDialog(activity, target);
+                    break;
+                case 2:
+                    startMediaPicker(activity, target, activity.getDialogId(), false, target.isOut(), "");
+                    break;
+                case 3:
+                    showNewTextDialog(activity, true);
+                    break;
+                case 4:
+                    showNewTextDialog(activity, false);
+                    break;
+                case 5:
+                    startMediaPicker(activity, null, activity.getDialogId(), true, true, "");
+                    break;
+                case 6:
+                    startMediaPicker(activity, null, activity.getDialogId(), true, false, "");
+                    break;
+            }
+        });
+        activity.showDialog(sheet.create());
     }
 
     private static void showEditTextDialog(final ChatActivity activity, final MessageObject msg) {

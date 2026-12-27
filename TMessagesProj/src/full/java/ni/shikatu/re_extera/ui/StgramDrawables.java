@@ -334,20 +334,22 @@ public final class StgramDrawables {
         try {
             preset = ni.shikatu.re_extera.settings.Settings.getCardThemePreset();
         } catch (Throwable ignored) {}
-        final boolean nativeTelegramStyle = (preset == 0);
         final int tgAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        int presetAccent = tgAccent;
+        if (preset == 1) presetAccent = 0xFF1E88E5;
+        else if (preset == 2) presetAccent = 0xFF8E24AA;
+        else if (preset == 3) presetAccent = 0xFF00897B;
+        else if (preset == 4) presetAccent = 0xFFE53935;
+        else if (preset == 5) presetAccent = 0xFFFB8C00;
+        final boolean nativeTelegramStyle = true;
+        final int activeAccent = presetAccent;
         final int surfaceBg = Theme.getColor(Theme.key_windowBackgroundWhite);
-        final int titleCol = nativeTelegramStyle ? Theme.getColor(Theme.key_windowBackgroundWhiteBlackText) : Color.WHITE;
-        final int subCol = nativeTelegramStyle ? Theme.getColor(Theme.key_windowBackgroundWhiteGrayText) : 0xE0FFFFFF;
-        final int emblemIconCol = nativeTelegramStyle ? tgAccent : Color.WHITE;
+        final int titleCol = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
+        final int subCol = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
+        final int emblemIconCol = activeAccent;
 
-        if (preset == 1) { colorStart = 0xFF0B3D91; colorEnd = 0xFF1E88E5; }
-        else if (preset == 2) { colorStart = 0xFF311B92; colorEnd = 0xFF7B1FA2; }
-        else if (preset == 3) { colorStart = 0xFF004D40; colorEnd = 0xFF00897B; }
-        else if (preset == 4) { colorStart = 0xFF8E0000; colorEnd = 0xFFE53935; }
-        else if (preset == 5) { colorStart = 0xFFB26A00; colorEnd = 0xFFFFA000; }
-        final int finalStart = colorStart;
-        final int finalEnd = colorEnd;
+        final int finalStart = Theme.multAlpha(activeAccent, preset == 0 ? 0.04f : 0.10f);
+        final int finalEnd = Theme.multAlpha(activeAccent, preset == 0 ? 0.13f : 0.24f);
 
         FrameLayout outer = new FrameLayout(ctx);
         outer.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(8), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
@@ -365,16 +367,16 @@ public final class StgramDrawables {
                 setWillNotDraw(false);
                 borderPaint.setStyle(Paint.Style.STROKE);
                 borderPaint.setStrokeWidth(Math.max(1.5f, AndroidUtilities.dp(0.8f)));
-                borderPaint.setColor(nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.20f) : 0x22FFFFFF);
+                borderPaint.setColor(Theme.multAlpha(activeAccent, 0.24f));
                 ringPaint.setStyle(Paint.Style.STROKE);
                 ringPaint.setStrokeWidth(AndroidUtilities.dp(1.1f));
-                ringPaint.setColor(nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.12f) : 0x26FFFFFF);
+                ringPaint.setColor(Theme.multAlpha(activeAccent, 0.14f));
                 decoStroke.setStyle(Paint.Style.STROKE);
                 decoStroke.setStrokeCap(Paint.Cap.ROUND);
                 decoStroke.setStrokeWidth(AndroidUtilities.dp(2f));
-                decoStroke.setColor(nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.10f) : 0x20FFFFFF);
+                decoStroke.setColor(Theme.multAlpha(activeAccent, 0.12f));
                 decoFill.setStyle(Paint.Style.FILL);
-                decoFill.setColor(nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.08f) : 0x1CFFFFFF);
+                decoFill.setColor(Theme.multAlpha(activeAccent, 0.09f));
             }
 
             @Override
@@ -383,21 +385,16 @@ public final class StgramDrawables {
                 float h = getHeight();
                 float rad = AndroidUtilities.dp(16);
                 rect.set(0, 0, w, h);
-                if (nativeTelegramStyle) {
-                    bgPaint.setShader(null);
-                    bgPaint.setColor(surfaceBg);
-                    canvas.drawRoundRect(rect, rad, rad, bgPaint);
-                    tintPaint.setShader(new LinearGradient(
-                            0, 0, w, h,
-                            Theme.multAlpha(tgAccent, 0.04f),
-                            Theme.multAlpha(tgAccent, 0.12f),
-                            Shader.TileMode.CLAMP
-                    ));
-                    canvas.drawRoundRect(rect, rad, rad, tintPaint);
-                } else {
-                    bgPaint.setShader(new LinearGradient(0, 0, w, h, finalStart, finalEnd, Shader.TileMode.CLAMP));
-                    canvas.drawRoundRect(rect, rad, rad, bgPaint);
-                }
+                bgPaint.setShader(null);
+                bgPaint.setColor(surfaceBg);
+                canvas.drawRoundRect(rect, rad, rad, bgPaint);
+                tintPaint.setShader(new LinearGradient(
+                        0, 0, w, h,
+                        finalStart,
+                        finalEnd,
+                        Shader.TileMode.CLAMP
+                ));
+                canvas.drawRoundRect(rect, rad, rad, tintPaint);
 
                 canvas.save();
                 Path clip = new Path();
@@ -410,10 +407,6 @@ public final class StgramDrawables {
                 canvas.drawRoundRect(rect, rad, rad, borderPaint);
             }
         };
-        card.setClickable(true);
-        card.setForeground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 16, 16));
-        ScaleStateListAnimator.apply(card, 0.03f, 1.4f);
-
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -422,8 +415,8 @@ public final class StgramDrawables {
         FrameLayout emblemWrap = new FrameLayout(ctx);
         GradientDrawable emblemBg = new GradientDrawable();
         emblemBg.setShape(GradientDrawable.OVAL);
-        emblemBg.setColor(nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.14f) : 0x2EFFFFFF);
-        emblemBg.setStroke(AndroidUtilities.dp(1), nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.24f) : 0x44FFFFFF);
+        emblemBg.setColor(Theme.multAlpha(activeAccent, 0.16f));
+        emblemBg.setStroke(AndroidUtilities.dp(1), Theme.multAlpha(activeAccent, 0.28f));
         emblemWrap.setBackground(emblemBg);
 
         ImageView iv = new ImageView(ctx);

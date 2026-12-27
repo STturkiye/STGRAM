@@ -339,7 +339,7 @@ public final class LocalProfileEditor {
         final boolean curVerified = existing != null && existing.optBoolean("localVerified", false);
         final boolean curHideGifts = existing != null && existing.optBoolean("hideGifts", false);
 
-        String[] items = {
+        CharSequence[] items = {
                 "Yerel Adı Değiştir" + (curName.isEmpty() ? "" : " (" + curName + ")"),
                 "Yerel @Kullanıcı Adı Değiştir" + (curUser.isEmpty() ? "" : " (@" + curUser + ")"),
                 "Yerel Biyografi (Hakkında) Değiştir" + (curBio.isEmpty() ? "" : " (Ayarlandı)"),
@@ -349,73 +349,82 @@ public final class LocalProfileEditor {
                 "Yerel Profil Özetini Gör",
                 "Yerel Profil Değişikliklerini Sıfırla"
         };
+        int[] icons = {
+                org.telegram.messenger.R.drawable.msg_edit,
+                org.telegram.messenger.R.drawable.msg_mention,
+                org.telegram.messenger.R.drawable.msg_log,
+                org.telegram.messenger.R.drawable.msg_fave,
+                org.telegram.messenger.R.drawable.msg_gift_premium,
+                org.telegram.messenger.R.drawable.menu_hide_gift,
+                org.telegram.messenger.R.drawable.msg_info,
+                org.telegram.messenger.R.drawable.msg_clear
+        };
 
-        new AlertDialog.Builder(ctx)
-                .setTitle("Yerel Profil & Hediye Editörü")
-                .setItems(items, (dialog, which) -> {
-                    switch (which) {
-                        case 0:
-                            showTextEdit(fragment, userId, "name", "Yerel Ad (Test)", curName);
-                            break;
-                        case 1:
-                            showTextEdit(fragment, userId, "username", "Yerel @Kullanıcı Adı (Test)", curUser);
-                            break;
-                        case 2:
-                            showTextEdit(fragment, userId, "bio", "Yerel Biyografi / Hakkında (Test)", curBio);
-                            break;
-                        case 3: {
-                            JSONObject root = loadRoot();
-                            JSONObject o = ensureProfileOverride(root, userId);
-                            boolean nextVer = !curVerified;
-                            try {
-                                TLRPC.User u = MessagesController.getInstance(account).getUser(userId);
-                                if (u != null && !o.has("origVerified")) {
-                                    o.put("origVerified", u.verified);
-                                }
-                                o.put("localVerified", nextVer);
-                                if (u != null) {
-                                    u.verified = nextVer || o.optBoolean("origVerified", false);
-                                }
-                            } catch (Throwable ignored) {}
-                            saveRoot(root);
-                            refreshProfile(account, userId);
-                            showBulletin(fragment, nextVer ? "Yerel doğrulanmış rozeti etkinleştirildi." : "Yerel doğrulanmış rozeti kaldırıldı.");
-                            break;
+        org.telegram.ui.ActionBar.BottomSheet.Builder sheet = new org.telegram.ui.ActionBar.BottomSheet.Builder(ctx, false, fragment.getResourceProvider());
+        sheet.setTitle("Yerel Profil & Hediye Editörü", true);
+        sheet.setItems(items, icons, (dialog, which) -> {
+            switch (which) {
+                case 0:
+                    showTextEdit(fragment, userId, "name", "Yerel Ad (Test)", curName);
+                    break;
+                case 1:
+                    showTextEdit(fragment, userId, "username", "Yerel @Kullanıcı Adı (Test)", curUser);
+                    break;
+                case 2:
+                    showTextEdit(fragment, userId, "bio", "Yerel Biyografi / Hakkında (Test)", curBio);
+                    break;
+                case 3: {
+                    JSONObject root = loadRoot();
+                    JSONObject o = ensureProfileOverride(root, userId);
+                    boolean nextVer = !curVerified;
+                    try {
+                        TLRPC.User u = MessagesController.getInstance(account).getUser(userId);
+                        if (u != null && !o.has("origVerified")) {
+                            o.put("origVerified", u.verified);
                         }
-                        case 4:
-                            showQuickAddGift(fragment, userId);
-                            break;
-                        case 5: {
-                            JSONObject root = loadRoot();
-                            JSONObject o = ensureProfileOverride(root, userId);
-                            try { o.put("hideGifts", !curHideGifts); } catch (Throwable ignored) {}
-                            saveRoot(root);
-                            refreshProfile(account, userId);
-                            showBulletin(fragment, !curHideGifts ? "Gerçek hediyeler yerelde gizlendi." : "Gerçek hediyeler yeniden gösteriliyor.");
-                            break;
+                        o.put("localVerified", nextVer);
+                        if (u != null) {
+                            u.verified = nextVer || o.optBoolean("origVerified", false);
                         }
-                        case 6: {
-                            showProfileSummary(ctx, userId, existing);
-                            break;
+                    } catch (Throwable ignored) {}
+                    saveRoot(root);
+                    refreshProfile(account, userId);
+                    showBulletin(fragment, nextVer ? "Yerel doğrulanmış rozeti etkinleştirildi." : "Yerel doğrulanmış rozeti kaldırıldı.");
+                    break;
+                }
+                case 4:
+                    showQuickAddGift(fragment, userId);
+                    break;
+                case 5: {
+                    JSONObject root = loadRoot();
+                    JSONObject o = ensureProfileOverride(root, userId);
+                    try { o.put("hideGifts", !curHideGifts); } catch (Throwable ignored) {}
+                    saveRoot(root);
+                    refreshProfile(account, userId);
+                    showBulletin(fragment, !curHideGifts ? "Gerçek hediyeler yerelde gizlendi." : "Gerçek hediyeler yeniden gösteriliyor.");
+                    break;
+                }
+                case 6: {
+                    showProfileSummary(ctx, userId, existing);
+                    break;
+                }
+                case 7: {
+                    try {
+                        TLRPC.User u = MessagesController.getInstance(account).getUser(userId);
+                        if (u != null && existing != null && existing.has("origVerified")) {
+                            u.verified = existing.optBoolean("origVerified", false);
                         }
-                        case 7: {
-                            try {
-                                TLRPC.User u = MessagesController.getInstance(account).getUser(userId);
-                                if (u != null && existing != null && existing.has("origVerified")) {
-                                    u.verified = existing.optBoolean("origVerified", false);
-                                }
-                            } catch (Throwable ignored) {}
-                            JSONObject root = loadRoot();
-                            root.remove(String.valueOf(userId));
-                            saveRoot(root);
-                            refreshProfile(account, userId);
-                            showBulletin(fragment, "Yerel profil değişiklikleri sıfırlandı.");
-                            break;
-                        }
-                    }
-                })
-                .setNegativeButton("İptal", null)
-                .show();
+                    } catch (Throwable ignored) {}
+                    JSONObject root = loadRoot();
+                    root.remove(String.valueOf(userId));
+                    saveRoot(root);
+                    refreshProfile(account, userId);
+                    showBulletin(fragment, "Yerel profil değişiklikleri sıfırlandı.");
+                    break;
+                }
+            }
+        });
+        fragment.showDialog(sheet.create());
     }
 
     private static void showProfileSummary(Context ctx, long userId, JSONObject o) {

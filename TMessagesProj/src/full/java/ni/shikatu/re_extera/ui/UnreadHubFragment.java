@@ -130,8 +130,8 @@ public class UnreadHubFragment extends BasePreferencesActivityExtended {
                     "Akıllı Okunmamış Merkezi",
                     allEntries.size() + " sohbet · " + totalUnreadMessages + " okunmamış mesaj (" + filterName + ")",
                     allEntries.isEmpty() ? "TEMİZ" : (allEntries.size() + " OKUNMAMIŞ"),
-                    0xFF0D47A1,
-                    0xFF1976D2
+                    0,
+                    0
             )).setTransparent(true));
 
             String[] mTitles = {"Kişisel", "Gruplar", "Kanallar"};

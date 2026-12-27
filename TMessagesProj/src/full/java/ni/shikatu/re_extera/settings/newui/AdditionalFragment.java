@@ -61,8 +61,8 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
                     "Yedekleme ve Sistem",
                     "TEStgram JSON ayar yedeği, veritabanı aktarımı ve yerel sistem ayarları",
                     "VERİ & SİSTEM",
-                    0xFF004D40,
-                    0xFF00796B
+                    0,
+                    0
             )), true));
         }
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(AdditionalIds.LOCAL_PREMIUM_ID.getId(), Localization.LOCAL_PREMIUM).setChecked(Settings.getLocalPremium() && !isPremium.isRealPremium(getCurrentAccount())), "reExteraLocalPremium", this));

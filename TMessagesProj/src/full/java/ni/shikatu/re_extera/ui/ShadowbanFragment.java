@@ -79,8 +79,8 @@ public class ShadowbanFragment extends BasePreferencesActivity {
                     Localization.SHADOWBAN,
                     "Engellemeden sessizce gizlenen kullanıcıları ve grup mesajlarını yönet",
                     this.shadowbanned.size() + " GİZLİ KULLANICI",
-                    0xFF212121,
-                    0xFF424242
+                    0,
+                    0
             )), true));
         }
         if (this.shadowbanned.isEmpty()) {

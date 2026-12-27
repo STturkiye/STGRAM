@@ -143,8 +143,8 @@ public class StorageDashboardFragment extends BasePreferencesActivityExtended {
                     "Veri ve Depolama Analizi",
                     "Toplam yerel önbellek ve TEStgram verisi: " + AndroidUtilities.formatFileSize(totalBytes),
                     "CANLI ANALİZ",
-                    0xFF1B3B6F,
-                    0xFF065A82
+                    0,
+                    0
             )).setTransparent(true));
 
             String[] labels = {

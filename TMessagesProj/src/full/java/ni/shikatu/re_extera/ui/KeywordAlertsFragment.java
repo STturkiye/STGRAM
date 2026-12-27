@@ -147,8 +147,8 @@ public class KeywordAlertsFragment extends BasePreferencesActivityExtended {
                     "Kelime Alarmı ve Avcısı",
                     keywords.size() + " takip edilen kelime · " + hits.size() + " yakalanan eşleşme",
                     enabled ? "TARAMA AKTİF" : "PASİF",
-                    0xFF1A237E,
-                    0xFF283593
+                    0,
+                    0
             )).setTransparent(true));
         }
 

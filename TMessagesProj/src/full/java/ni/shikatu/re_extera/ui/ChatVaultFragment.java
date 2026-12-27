@@ -176,8 +176,8 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
                     "Sohbet Kilidi ve Kasa",
                     active ? (lockedIds.size() + " sohbet yerel PIN ile korunuyor") : "PIN belirleyip dilediğiniz sohbetleri koruyun",
                     active ? "KASA AKTİF" : "PASİF",
-                    active ? 0xFF1A3B5D : 0xFF2D3748,
-                    active ? 0xFF29648A : 0xFF4A5568
+                    0,
+                    0
             )).setTransparent(true));
         }
 

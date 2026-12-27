@@ -53,8 +53,8 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
                     "Sohbet Araçları ve Kontrol",
                     "Yerel düzenleme, kasa kilidi, yer imleri, hızlı cevaplar ve klasörler",
                     "TESTGRAM ARAÇLARI",
-                    0xFF1A2A6C,
-                    0xFF2A5298
+                    0,
+                    0
             )).setTransparent(true));
         }
         items.add(UItem.asHeader("Sohbet Kısayolları ve Araçlar"));

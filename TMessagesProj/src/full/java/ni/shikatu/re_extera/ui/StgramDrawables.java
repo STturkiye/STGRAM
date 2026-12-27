@@ -554,8 +554,8 @@ public final class StgramDrawables {
                 enabled ? (formatted + " YILDIZ") : "Yerel Yıldız Modu Kapalı",
                 enabled ? "Yerel test bakiyesi aktif · Gerçek ödeme yapılmaz" : "Test bakiyesi ve yerel hediyeler için aşağıdan etkinleştirin",
                 enabled ? "YEREL TEST CÜZDANI" : "PASİF",
-                enabled ? 0xFFD98200 : 0xFF364559,
-                enabled ? 0xFFF2B705 : 0xFF4C5E75
+                0,
+                0
         );
     }
 

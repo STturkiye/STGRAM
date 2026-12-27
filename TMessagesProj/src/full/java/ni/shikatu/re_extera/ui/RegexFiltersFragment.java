@@ -162,8 +162,8 @@ public class RegexFiltersFragment extends BasePreferencesActivity {
                     Localization.FILTERS,
                     "Regex kurallarıyla reklamları, istenmeyen mesajları ve spamı otomatik gizle",
                     active ? (this.filters.size() + " KURAL AKTİF") : "FİLTRE PASİF",
-                    0xFFBF360C,
-                    0xFFE65100
+                    0,
+                    0
             )), true));
         }
         items.add(UItemUtils.setLinkAlias(filtersUItem(), "reExteraFiltersEnable", this));

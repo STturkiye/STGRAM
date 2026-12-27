@@ -156,8 +156,8 @@ public class GhostFragment extends BasePreferencesActivityExtended {
                     Localization.GHOST_MODE,
                     "Çevrimiçi, yazıyor, okundu bilgisi ve hikaye görüntüleme kontrolü",
                     active ? ("AKTİF · " + Settings.countOfGhost() + "/5 KATMAN") : "PASİF",
-                    active ? 0xFF1A237E : 0xFF263238,
-                    active ? 0xFF3949AB : 0xFF455A64
+                    0,
+                    0
             )), true));
         }
         items.add(UItemUtils.setLinkAlias(ghostUItem(), "reExteraGhostMode", this));

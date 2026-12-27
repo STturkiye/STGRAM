@@ -54,8 +54,8 @@ public class FocusScheduleFragment extends BasePreferencesActivityExtended {
                     "Odak ve Uyku Modu",
                     sub,
                     badge,
-                    0xFF1A237E,
-                    0xFF3949AB
+                    0,
+                    0
             )).setTransparent(true));
         }
 

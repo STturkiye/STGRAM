@@ -89,8 +89,8 @@ public class ChatStatsFragment extends BasePreferencesActivityExtended {
                     totalMsgs + " Mesaj Analiz Edildi",
                     totalSpam > 0 ? (senders.size() + " yazar · " + totalSpam + " seri spam sinyali") : (senders.size() + " yazar · Spam sinyali yok"),
                     "CANLI İSTATİSTİK",
-                    0xFF1B3A4B,
-                    0xFF2C5E73
+                    0,
+                    0
             )).setTransparent(true));
             if (senders.size() >= 2) {
                 int chartN = Math.min(senders.size(), 6);

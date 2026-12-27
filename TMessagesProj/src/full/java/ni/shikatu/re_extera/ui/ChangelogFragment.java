@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.21",
+                    "Hızlı Cevap Paketleri, Yer İmleri Arama & BottomSheet ve Tüm Ekranlarda Tema Cilası",
+                    "Hızlı Cevaplar ekranına 3 hazır Türkçe şablon paketi (Müsait Değilim, İş/Destek, Kısa Yanıtlar) ve canlı {isim}/{saat}/{tarih}/{gun} değişken rehberi eklendi; Mesaj Yer İmleri ekranı canlı arama, tek tıkla toplu kopyalama ve ikonlu Telegram BottomSheet aksiyonlarıyla güçlendirildi; tüm TEStgram ekranlarındaki Hero Banner'lar eski sabit hex renk parametrelerinden arındırılıp %100 Telegram temasına eşitlendi."
+            },
+            {
                     "13.2.2.20",
                     "Sohbet & Kanal Temizlik Asistanı ve Modern HTML/TXT Sohbet Raporu",
                     "Tüm sohbetleri Kanallar, Botlar ve Gruplar olarak kategorize edip en eski/pasif, en çok okunmamış veya sessize alınmış sohbetleri 3'lü canlı özet kartıyla sunan Akıllı Sohbet & Kanal Temizlik Asistanı (ChatCleanerFragment) eklendi; Sohbet Raporu Dışa Aktarıcısı (ChatLogExporter) tarayıcıda açılabilir modern HTML rapor, düz TXT ve tek tıkla pano özeti destekli Telegram BottomSheet seçicisine yükseltildi."
@@ -151,8 +156,8 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
                     "TEStgram v" + BuildVars.BUILD_VERSION_STRING,
                     "Kalıcı imzalı sürüm serisi · exteraGram 13.2.2 (GPL-3.0) tabanlı",
                     "SÜRÜM ZAMAN ÇİZELGESİ",
-                    0xFF0D47A1,
-                    0xFF1976D2
+                    0,
+                    0
             )).setTransparent(true));
         }
 

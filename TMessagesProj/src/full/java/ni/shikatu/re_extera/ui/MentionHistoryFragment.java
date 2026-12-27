@@ -56,8 +56,8 @@ public class MentionHistoryFragment extends BasePreferencesActivityExtended {
                     Localization.MENTION_HISTORY,
                     entries.isEmpty() ? "Sizi etiketleyen herkes burada listelenir" : (entries.size() + " etiket kaydı bulundu"),
                     "ETİKET MERKEZİ",
-                    0xFF283593,
-                    0xFF1565C0
+                    0,
+                    0
             )).setTransparent(true));
         }
         if (entries.isEmpty()) {

@@ -237,8 +237,8 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 LocaleController.getString(R.string.TEStgramFeatures),
                 "Herhangi bir ayara uzun basarak exteraGram tarzı doğrudan ayar bağlantısı kopyalayabilirsiniz",
                 "v" + BuildVars.BUILD_VERSION_STRING + " · KALICI İMZA",
-                0xFF102A43,
-                0xFF243B53
+                0,
+                0
         );
         frameLayout.addView(hero, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         return frameLayout;

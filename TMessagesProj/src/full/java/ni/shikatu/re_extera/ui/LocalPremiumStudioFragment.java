@@ -54,8 +54,8 @@ public class LocalPremiumStudioFragment extends BasePreferencesActivityExtended 
                     "Yerel Premium Stüdyosu",
                     anyPrem ? ("Plus aktif · En fazla " + maxAccounts + " hesap ve yerel stil kilidi açık") : ("Normal mod · En fazla " + maxAccounts + " hesap (Plus ile 16)"),
                     realPrem ? "GERÇEK PREMIUM" : (localPrem ? "YEREL PREMIUM AKTİF" : "NORMAL MOD"),
-                    0xFF0D47A1,
-                    0xFF1E88E5
+                    0,
+                    0
             )).setTransparent(true));
 
             items.add(UItem.asCustom(ID_SLOTS_CARD, StgramDrawables.createAccountSlotsCard(

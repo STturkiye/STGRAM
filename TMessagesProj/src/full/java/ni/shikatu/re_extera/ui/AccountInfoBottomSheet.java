@@ -150,8 +150,8 @@ public class AccountInfoBottomSheet extends BottomSheet {
                 displayName,
                 (!TextUtils.isEmpty(username) ? ("@" + username + " · ") : "") + "ID: " + userId + " · " + regEst,
                 dcId > 0 ? dcLabel.toUpperCase(new Locale("tr", "TR")) : "HESAP & DC ANALİZİ",
-                0xFF0D3B66,
-                0xFF1D6FA5
+                0,
+                0
         ), LayoutHelper.createLinear(-1, -2));
 
         ScrollView scroll = new ScrollView(context);

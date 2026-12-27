@@ -25,10 +25,29 @@ import org.telegram.ui.Components.UniversalAdapter;
  * Stored strictly locally in Settings JSON.
  */
 public class QuickRepliesFragment extends BasePreferencesActivityExtended {
-    private static final int ID_HERO = 100;
+    private static final int ID_HERO = 90050;
     private static final int ID_ADD = 1;
+    private static final int ID_PRESETS = 3;
+    private static final int ID_VARS_HELP = 4;
     private static final int ID_RESET = 2;
     private static final int ID_ROW_BASE = 1000;
+
+    private static final String[] PACK_BUSY = {
+            "Merhaba {isim}, şu an toplantıdayım; saat {saat} sonrası mutlaka dönüş yapacağım.",
+            "Şu an yoldayım {isim}, müsait olunca hemen yazıyorum.",
+            "Bugün ({tarih}) biraz yoğunum, akşam detaylı bakalım."
+    };
+    private static final String[] PACK_WORK = {
+            "Merhaba {isim}, talebiniz alındı ({tarih} · {saat}). En kısa sürede bilgi vereceğim.",
+            "Kontrol ettim, her şey yolunda görünüyor. Başka bir konu olursa yazabilirsiniz.",
+            "Teşekkürler {isim}, dosyayı inceleyip dönüş yapacağım."
+    };
+    private static final String[] PACK_SHORT = {
+            "Tamamdır, haberleşiriz!",
+            "Anlaşıldı, teşekkürler.",
+            "Birazdan bakıyorum.",
+            "İyi {gun} günleri dilerim!"
+    };
 
     private static final String[] DEFAULT_TEMPLATES = {
             "Merhaba {isim}, şu an müsait değilim; saat {saat} sonrası dönüş yapacağım.",
@@ -158,12 +177,16 @@ public class QuickRepliesFragment extends BasePreferencesActivityExtended {
                     "Hızlı Cevap Şablonları",
                     templates.size() + " hazır şablon · Sohbette tek tıkla yazma kutusuna aktar",
                     "HIZLI ŞABLON",
-                    0xFF004D40,
-                    0xFF00796B
+                    0,
+                    0
             )).setTransparent(true));
         }
-        items.add(UItem.asHeader("Hazır Şablonlar (" + templates.size() + ")"));
+        items.add(UItem.asHeader("Şablon Ekle ve Paketler"));
         items.add(UItem.asButton(ID_ADD, R.drawable.msg_add, "Yeni Hızlı Cevap Ekle"));
+        items.add(UItem.asButton(ID_PRESETS, R.drawable.msg_folders, "Hazır Türkçe Şablon Paketi Ekle", "3 Paket"));
+        items.add(UItem.asButton(ID_VARS_HELP, R.drawable.msg_info, "Dinamik Değişken Rehberi", "{isim} {saat} {tarih}"));
+
+        items.add(UItem.asHeader("Kayıtlı Şablonlar (" + templates.size() + ")"));
         for (int i = 0; i < templates.size(); i++) {
             String t = templates.get(i);
             String shortLabel = t.length() > 54 ? t.substring(0, 51) + "..." : t;
@@ -180,6 +203,14 @@ public class QuickRepliesFragment extends BasePreferencesActivityExtended {
             showEditDialog(-1, "");
             return;
         }
+        if (item.id == ID_PRESETS) {
+            showPresetsSheet();
+            return;
+        }
+        if (item.id == ID_VARS_HELP) {
+            showPlaceholdersSheet();
+            return;
+        }
         if (item.id == ID_RESET) {
             templates.clear();
             for (String d : DEFAULT_TEMPLATES) templates.add(d);
@@ -192,6 +223,58 @@ public class QuickRepliesFragment extends BasePreferencesActivityExtended {
         if (idx >= 0 && idx < templates.size()) {
             showEditDialog(idx, templates.get(idx));
         }
+    }
+
+    private void showPresetsSheet() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        CharSequence[] opts = {
+                "Müsait Değilim / Toplantı Paketi (3 şablon)",
+                "İş ve Hızlı Destek Paketi (3 şablon)",
+                "Kısa Günlük Yanıtlar Paketi (4 şablon)"
+        };
+        int[] icons = {R.drawable.msg_recent, R.drawable.msg_log, R.drawable.menu_quickreply};
+        org.telegram.ui.ActionBar.BottomSheet.Builder b = new org.telegram.ui.ActionBar.BottomSheet.Builder(ctx, false, getResourceProvider());
+        b.setTitle("Hazır Şablon Paketi Ekle", true);
+        b.setItems(opts, icons, (d, which) -> {
+            String[] pack = which == 0 ? PACK_BUSY : (which == 1 ? PACK_WORK : PACK_SHORT);
+            int added = 0;
+            for (String s : pack) {
+                if (!templates.contains(s)) {
+                    templates.add(s);
+                    added++;
+                }
+            }
+            saveTemplates(templates);
+            reload();
+            showInfo(added > 0 ? (added + " yeni şablon eklendi.") : "Bu paketteki şablonlar zaten mevcut.");
+        });
+        showDialog(b.create());
+    }
+
+    private void showPlaceholdersSheet() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        java.util.Date now = new java.util.Date();
+        java.util.Locale tr = new java.util.Locale("tr", "TR");
+        String saat = new java.text.SimpleDateFormat("HH:mm", tr).format(now);
+        String tarih = new java.text.SimpleDateFormat("dd.MM.yyyy", tr).format(now);
+        String gun = new java.text.SimpleDateFormat("EEEE", tr).format(now);
+        final String[] tokens = {"{isim}", "{saat}", "{tarih}", "{gun}"};
+        CharSequence[] opts = {
+                "{isim}  →  Karşı tarafın adı / sohbet adı",
+                "{saat}  →  Şu anki saat (" + saat + ")",
+                "{tarih}  →  Bugünün tarihi (" + tarih + ")",
+                "{gun}  →  Haftanın günü (" + gun + ")"
+        };
+        int[] icons = {R.drawable.msg_openprofile, R.drawable.msg_recent, R.drawable.msg_calendar2, R.drawable.msg_info};
+        org.telegram.ui.ActionBar.BottomSheet.Builder b = new org.telegram.ui.ActionBar.BottomSheet.Builder(ctx, false, getResourceProvider());
+        b.setTitle("Dinamik Değişkenler (Kopyalamak İçin Dokun)", true);
+        b.setItems(opts, icons, (d, which) -> {
+            AndroidUtilities.addToClipboard(tokens[which]);
+            try { BulletinFactory.of(this).createCopyBulletin("Kopyalandı: " + tokens[which]).show(); } catch (Throwable ignored) {}
+        });
+        showDialog(b.create());
     }
 
     private void showEditDialog(final int index, String initial) {

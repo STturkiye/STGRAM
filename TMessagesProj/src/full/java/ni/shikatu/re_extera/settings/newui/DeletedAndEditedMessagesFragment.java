@@ -59,8 +59,8 @@ public class DeletedAndEditedMessagesFragment extends BasePreferencesActivityExt
                     Localization.SPY,
                     "Silinen mesajları, düzenleme geçmişini ve tek seferlik medyaları cihazda koru",
                     active ? "KORUMA AKTİF" : "PASİF",
-                    0xFF6A1B9A,
-                    0xFF8E24AA
+                    0,
+                    0
             )), true));
         }
         items.add(UItemUtils.setLinkAlias(UItemUtils.asCheck(DeletedAndEditedIds.SAVE_DELETED_MESSAGES_ID.getId(), Localization.SAVE_DELETED_MESSAGES, Localization.HOLD_FOR_ADDITIONAL_SETTINGS, true).setChecked(Settings.getSaveDeletedMessages()), "reExteraSaveDeletedMessages", this));

@@ -177,8 +177,8 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
                     Localization.CHAT_VISIT_HISTORY,
                     allEntries.size() + " ziyaret kaydı · Kişi, grup, kanal ve bot kategorileri",
                     "SOHBET GEÇMİŞİ",
-                    0xFF1A237E,
-                    0xFF283593
+                    0,
+                    0
             )).setTransparent(true));
             items.add(UItem.asCustom(ID_SEARCH_BAR, buildSearchBar(ctx)).setTransparent(true));
             items.add(UItem.asCustom(ID_FILTER_BAR, buildFilterBar(ctx, mc)).setTransparent(true));

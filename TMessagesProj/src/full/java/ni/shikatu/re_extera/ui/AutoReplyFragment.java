@@ -82,8 +82,8 @@ public class AutoReplyFragment extends BasePreferencesActivityExtended {
                     "Meşgul Modu & Oto-Yanıt",
                     on ? ("Soğuma süresi: " + Settings.getAutoReplyCooldownMin() + " dk · Anti-döngü korumalı") : "Müsait olmadığınızda özel mesajlara otomatik yanıt hazırlar",
                     on ? "AKTİF" : "KAPALI",
-                    on ? 0xFF145A32 : 0xFF2C3E50,
-                    on ? 0xFF239B56 : 0xFF4A607A
+                    0,
+                    0
             )).setTransparent(true));
         }
 

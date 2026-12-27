@@ -55,6 +55,7 @@ public class RegexFiltersFragment extends BasePreferencesActivity {
     private static final int ID_SHOW_FILTERED_POSTS_IN_CHAT = 6;
     private static final int ID_SHOW_FILTER_SETTINGS_IN_CHAT = 7;
     private static final int ID_EXCLUSIONS = 8;
+    private static final int ID_PRESETS = 9;
     private boolean isFiltersExpanded = false;
     private ArrayList<String> filters = new ArrayList<>();
 
@@ -181,6 +182,7 @@ public class RegexFiltersFragment extends BasePreferencesActivity {
                     .pad());
         }
         items.add(UItem.asButton(ID_TEST_FILTERS, Localization.TEST_FILTERS));
+        items.add(UItem.asButton(ID_PRESETS, "Hazır Reklam / Spam Filtre Paketleri"));
         items.add(UItem.asButton(ID_FILTERED_LOG, Localization.FILTERED_LOG));
         items.add(UItem.asButton(ID_EXCLUSIONS, Localization.EXCLUSIONS));
         items.add(UItem.asShadow(LocaleUtils.fullyFormatText(Localization.FILTERS_ABOUT)));
@@ -237,6 +239,10 @@ public class RegexFiltersFragment extends BasePreferencesActivity {
             showTestFilterDialog();
             return;
         }
+        if (item.id == ID_PRESETS) {
+            showPresetFiltersDialog();
+            return;
+        }
         if (item.id == ID_FILTERED_LOG) {
             presentFragment(new FilteredLogFragment());
             return;
@@ -257,6 +263,46 @@ public class RegexFiltersFragment extends BasePreferencesActivity {
             return true;
         }
         return false;
+    }
+
+    private void showPresetFiltersDialog() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        final String[] titles = {
+                "Bahis / Kumar / Bonus Reklamları",
+                "Kripto / VIP Sinyal / Yatırım Spamı",
+                "Kısaltılmış Link ve Referans Spamı",
+                "Sponsorlu / İşbirliği / Reklam Etiketleri"
+        };
+        final String[] patterns = {
+                "(?i)(deneme\\s*bonusu|freespin|slot\\s*kazanc|bahis\\s*sitesi|yatirimsiz\\s*bonus|casino\\s*bonus)",
+                "(?i)(vip\\s*sinyal|garanti\\s*kazanc|gunluk\\s*%\\d+|pump\\s*grubu|airdrop\\s*claim|kripto\\s*sinyal)",
+                "(?i)(bit\\.ly/|tinyurl\\.com/|t\\.me/\\+[A-Za-z0-9_-]{12,}.*katil|ref=[A-Za-z0-9]{6,})",
+                "(?i)(#reklam|#isbirligi|#sponsor|reklam\\s*ve\\s*isbirligi|tanitim\\s*mesajidir)"
+        };
+        AlertDialog.Builder b = new AlertDialog.Builder(ctx);
+        b.setTitle("Hazır Reklam / Spam Paketleri");
+        b.setItems(titles, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                try {
+                    String regex = patterns[which];
+                    Pattern.compile(regex);
+                    ReExteraDb.get().addRegexFilter(regex);
+                    Settings.setFiltersEnabled(true);
+                    MessageUtils.updatePatterns();
+                    loadFilters();
+                    if (getAdapter() != null) {
+                        getAdapter().update(true);
+                    }
+                    BulletinFactory.of(RegexFiltersFragment.this).createSuccessBulletin("Filtre eklendi ve aktifleştirildi: " + titles[which]).show();
+                } catch (Throwable t) {
+                    BulletinFactory.of(RegexFiltersFragment.this).createErrorBulletin("Filtre eklenemedi: " + t.getMessage()).show();
+                }
+            }
+        });
+        b.setNegativeButton(Localization.CANCEL, null);
+        b.show();
     }
 
     private void showOptionsMenu(final String filter, final int position) {

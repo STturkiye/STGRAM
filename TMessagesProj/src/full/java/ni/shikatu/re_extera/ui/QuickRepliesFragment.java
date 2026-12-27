@@ -31,11 +31,40 @@ public class QuickRepliesFragment extends BasePreferencesActivityExtended {
     private static final int ID_ROW_BASE = 1000;
 
     private static final String[] DEFAULT_TEMPLATES = {
-            "Şu an müsait değilim, birazdan dönüş yapacağım.",
-            "Tamam, kontrol edip haber veriyorum.",
+            "Merhaba {isim}, şu an müsait değilim; saat {saat} sonrası dönüş yapacağım.",
+            "Tamam {isim}, kontrol edip haber veriyorum.",
             "Teşekkürler, eline sağlık!",
-            "Görüşmek üzere, iyi günler."
+            "Görüşmek üzere, iyi {gun} günleri."
     };
+
+    public static String expandPlaceholders(ChatActivity chatActivity, String template) {
+        if (TextUtils.isEmpty(template)) return "";
+        String res = template;
+        try {
+            java.util.Date now = new java.util.Date();
+            java.util.Locale tr = new java.util.Locale("tr", "TR");
+            String tarih = new java.text.SimpleDateFormat("dd.MM.yyyy", tr).format(now);
+            String saat = new java.text.SimpleDateFormat("HH:mm", tr).format(now);
+            String gun = new java.text.SimpleDateFormat("EEEE", tr).format(now);
+            String isim = "";
+            if (chatActivity != null) {
+                long did = chatActivity.getDialogId();
+                org.telegram.messenger.MessagesController mc = org.telegram.messenger.MessagesController.getInstance(chatActivity.getCurrentAccount());
+                if (did > 0) {
+                    org.telegram.tgnet.TLRPC.User u = mc.getUser(did);
+                    if (u != null && !TextUtils.isEmpty(u.first_name)) isim = u.first_name;
+                } else if (did < 0) {
+                    org.telegram.tgnet.TLRPC.Chat c = mc.getChat(-did);
+                    if (c != null && !TextUtils.isEmpty(c.title)) isim = c.title;
+                }
+            }
+            res = res.replace("{tarih}", tarih)
+                    .replace("{saat}", saat)
+                    .replace("{gun}", gun)
+                    .replace("{isim}", isim.isEmpty() ? "dostum" : isim);
+        } catch (Throwable ignored) {}
+        return res;
+    }
 
     private final ArrayList<String> templates = new ArrayList<>();
 
@@ -86,7 +115,7 @@ public class QuickRepliesFragment extends BasePreferencesActivityExtended {
                         chatActivity.presentFragment(new QuickRepliesFragment());
                         return;
                     }
-                    String text = list.get(which);
+                    String text = expandPlaceholders(chatActivity, list.get(which));
                     boolean inserted = false;
                     try {
                         if (chatActivity.getChatActivityEnterView() != null && chatActivity.getChatActivityEnterView().getEditField() != null) {
@@ -138,7 +167,7 @@ public class QuickRepliesFragment extends BasePreferencesActivityExtended {
             String shortLabel = t.length() > 54 ? t.substring(0, 51) + "..." : t;
             items.add(UItem.asButton(ID_ROW_BASE + i, R.drawable.menu_quickreply, shortLabel));
         }
-        items.add(UItem.asShadow("Sohbet içindeki 3-nokta → STGRAM → Hızlı Cevaplar menüsünden tek dokunuşla yazma alanına aktarabilirsiniz. Düzenlemek veya silmek için şablona dokunun."));
+        items.add(UItem.asShadow("Desteklenen dinamik değişkenler: {isim}, {tarih}, {saat}, {gun}. Sohbet içindeki 3-nokta → STGRAM → Hızlı Cevaplar menüsünden tek dokunuşla aktarabilirsiniz."));
         items.add(UItem.asButton(ID_RESET, R.drawable.msg_reset, "Varsayılan Şablonları Geri Yükle"));
         items.add(UItem.asShadow());
     }
@@ -171,7 +200,7 @@ public class QuickRepliesFragment extends BasePreferencesActivityExtended {
         input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
         input.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
         input.setTextSize(16f);
-        input.setHint("Hazır cevap metni...");
+        input.setHint("Hazır cevap ({isim}, {tarih}, {saat}, {gun})...");
         input.setSingleLine(false);
         input.setMaxLines(6);
         input.setText(initial);

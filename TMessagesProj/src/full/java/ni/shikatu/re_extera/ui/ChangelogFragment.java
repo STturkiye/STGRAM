@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.6",
+                    "Hızlı Özellik Geçişi, Hazır Spam Paketleri ve Akıllı Şablonlar",
+                    "TEStgram Özellikleri üst çubuğunda Hızlı Özellik Geçişi arama butonu (18 modüle anında ulaşım), Regex Filtreleri'nde tek dokunuşla Hazır Türkçe Reklam/Spam Paketleri ve Hızlı Cevaplarda dinamik {isim}, {tarih}, {saat}, {gun} değişken desteği."
+            },
+            {
                     "13.2.2.5",
                     "Canlı Kontrol Paneli, Depolama Analizi ve Biçimlendirme Stüdyosu",
                     "TEStgram Ayarları üstünde etkileşimli 3'lü Canlı Durum Kartı (Hayalet / Koruma Skoru / Kasa & Yer İmi), Canvas çok segmentli Veri ve Depolama Analizi ekranı, Sohbet 3-nokta STGRAM → İlk Mesaja Git + Sohbet/DC Kartı ve Metin Araçları içinde Markdown Biçimlendirme Stüdyosu."

@@ -94,7 +94,76 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         this.statsIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_stats", R.drawable.msg_stats)), sizeDp, sizeDp);
         this.customizationIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_theme", R.drawable.msg_theme)), sizeDp, sizeDp);
         this.additionalIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_archive", R.drawable.msg_archive)), sizeDp, sizeDp);
-        return super.createView(context);
+        View v = super.createView(context);
+        if (this.actionBar != null) {
+            org.telegram.ui.ActionBar.ActionBarMenu menu = this.actionBar.createMenu();
+            menu.addItem(901, Res.drawable("msg_search", R.drawable.msg_search));
+            this.actionBar.setActionBarMenuOnItemClick(new org.telegram.ui.ActionBar.ActionBar.ActionBarMenuOnItemClick() {
+                @Override
+                public void onItemClick(int id) {
+                    if (id == -1) {
+                        finishFragment();
+                    } else if (id == 901) {
+                        showQuickFeatureSearch();
+                    }
+                }
+            });
+        }
+        return v;
+    }
+
+    private void showQuickFeatureSearch() {
+        final Context ctx = getParentActivity();
+        if (ctx == null) return;
+        final String[] names = {
+                "Hayalet Modu (Çevrimiçi / Okundu / Yazıyor / Hikaye)",
+                "Casus (Silinen & Düzenlenen Mesajlar, Tek Seferlik Medya)",
+                "Gizlilik & Güvenlik Merkezi (Puan Halkası, Yayıncı Modu, Oto-Sessize Al)",
+                "Onay Kalkanı (Sticker / GIF / Arama Öncesi Onay)",
+                "Sohbet Kilidi / Kasa (SHA-256 Yerel PIN)",
+                "Otomatik Yanıtlayıcı (Meşgul Modu)",
+                "Mesaj Yer İmleri (Kaydedilen Önemli Mesajlar)",
+                "Sohbetler (Çift Dokunma Aksiyonu, Hızlı Cevaplar, Notlar, Klasörler)",
+                "Yerel Düzeltme (Profil, Yıldız Bakiyesi, Test Hediyesi)",
+                "Kar, Vektör Parçacıklar, Tema Paleti & HD Fotoğraf",
+                "Regex Reklam & Spam Filtreleri (Hazır Paketler)",
+                "Shadowban (Sessiz Gizleme)",
+                "Sohbet Ziyaret Geçmişi",
+                "Etiketleyenler (Mention) Geçmişi",
+                "Sohbet İstatistikleri ve Spam Analizi",
+                "Veri ve Depolama Analizi (Önbellek & DB)",
+                "Yedekleme (JSON Ayar & Veritabanı) ve Sistem",
+                "TEStgram Sürüm Merkezi (Zaman Çizelgesi)"
+        };
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(ctx)
+                .setTitle("TEStgram Özelliklerinde Hızlı Geçiş")
+                .setItems(names, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        switch (which) {
+                            case 0: presentFragment(new GhostFragment()); break;
+                            case 1: presentFragment(new DeletedAndEditedMessagesFragment()); break;
+                            case 2: presentFragment(new PrivacyCenterFragment()); break;
+                            case 3: presentFragment(new ConfirmShieldFragment()); break;
+                            case 4: presentFragment(new ChatVaultFragment()); break;
+                            case 5: presentFragment(new AutoReplyFragment()); break;
+                            case 6: presentFragment(new BookmarksFragment()); break;
+                            case 7: presentFragment(new ChatsToolsFragment()); break;
+                            case 8: presentFragment(new ni.shikatu.re_extera.ui.LocalCorrectionFragment()); break;
+                            case 9: presentFragment(new CustomizationFragment()); break;
+                            case 10: presentFragment(new RegexFiltersFragment()); break;
+                            case 11: presentFragment(new ShadowbanFragment()); break;
+                            case 12: presentFragment(new ChatVisitHistoryFragment()); break;
+                            case 13: presentFragment(new MentionHistoryFragment()); break;
+                            case 14: presentFragment(new ChatStatsFragment()); break;
+                            case 15: presentFragment(new StorageDashboardFragment()); break;
+                            case 16: presentFragment(new AdditionalFragment()); break;
+                            case 17: presentFragment(new ChangelogFragment()); break;
+                        }
+                    }
+                })
+                .setNegativeButton("Kapat", null)
+                .show();
     }
 
     @Override

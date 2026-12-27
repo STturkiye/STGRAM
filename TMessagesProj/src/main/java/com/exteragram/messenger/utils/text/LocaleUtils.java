@@ -116,8 +116,23 @@ public class LocaleUtils {
                 title = actionBarTitle == 1 && !TextUtils.isEmpty(UserObject.getPublicUsername(user)) ? UserObject.getPublicUsername(user) : UserObject.getFirstName(user);
             }
         }
+        return title;
+    }
+
+    public static CharSequence getActionBarTitleWithGhost(int account) {
+        String title = getActionBarTitle(account);
         if (com.exteragram.messenger.plugins.PluginsController.shouldShowGhostBadgeInTitle()) {
-            title = title + " \uD83D\uDC7B";
+            android.graphics.drawable.Drawable ghost = com.exteragram.messenger.plugins.PluginsController.createTitleGhostDrawable();
+            if (ghost != null) {
+                SpannableStringBuilder ssb = new SpannableStringBuilder(title);
+                ssb.append("  ");
+                int start = ssb.length();
+                ssb.append("G");
+                org.telegram.ui.Components.ColoredImageSpan span = new org.telegram.ui.Components.ColoredImageSpan(ghost, org.telegram.ui.Components.ColoredImageSpan.ALIGN_CENTER);
+                span.recolorDrawable = false;
+                ssb.setSpan(span, start, start + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                return ssb;
+            }
         }
         return title;
     }

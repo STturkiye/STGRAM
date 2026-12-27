@@ -397,7 +397,7 @@ public class Localization {
             CLEAR_HISTORY = "Geçmişi temizle";
             DELETED_MARK_COLOR = "Silinen işaret rengi";
             STGRAM_CUSTOMIZATION = "STGRAM Özelleştirme";
-            SHOW_GHOST_IN_TITLE = "Başlıkta hayalet modu rozeti (👻)";
+            SHOW_GHOST_IN_TITLE = "Başlıkta çizimli hayalet rozeti";
             BLOCK_SCREENSHOT_NOTICE = "Ekran görüntüsü algılama uyarısını kapat";
             SHOW_MESSAGE_DETAILS_MENU = "Menüde Mesaj Detayları düğmesi";
             TRACK_CHAT_VISITS = "Sohbet ziyaret geçmişini kaydet";
@@ -597,7 +597,7 @@ public class Localization {
             CLEAR_HISTORY = "Очистить историю";
             DELETED_MARK_COLOR = "Цвет метки удалённых";
             STGRAM_CUSTOMIZATION = "Настройки STGRAM";
-            SHOW_GHOST_IN_TITLE = "Значок призрака в заголовке (👻)";
+            SHOW_GHOST_IN_TITLE = "Векторный значок призрака в заголовке";
             BLOCK_SCREENSHOT_NOTICE = "Скрыть уведомление о скриншоте";
             SHOW_MESSAGE_DETAILS_MENU = "Кнопка «Детали сообщения»";
             TRACK_CHAT_VISITS = "Записывать историю посещений";
@@ -797,7 +797,7 @@ public class Localization {
             CLEAR_HISTORY = "Очистити історію";
             DELETED_MARK_COLOR = "Колір позначки видалених";
             STGRAM_CUSTOMIZATION = "Налаштування STGRAM";
-            SHOW_GHOST_IN_TITLE = "Значок привида в заголовку (👻)";
+            SHOW_GHOST_IN_TITLE = "Векторний значок привида в заголовку";
             BLOCK_SCREENSHOT_NOTICE = "Приховати сповіщення про скриншот";
             SHOW_MESSAGE_DETAILS_MENU = "Кнопка «Деталі повідомлення»";
             TRACK_CHAT_VISITS = "Записувати історію відвідувань";
@@ -997,7 +997,7 @@ public class Localization {
         CLEAR_HISTORY = "Clear history";
         DELETED_MARK_COLOR = "Deleted Mark Color";
         STGRAM_CUSTOMIZATION = "STGRAM Customization";
-        SHOW_GHOST_IN_TITLE = "Show ghost badge in title (👻)";
+        SHOW_GHOST_IN_TITLE = "Show drawn ghost badge in title";
         BLOCK_SCREENSHOT_NOTICE = "Hide screenshot detection notice";
         SHOW_MESSAGE_DETAILS_MENU = "\"Message Details\" in menu";
         TRACK_CHAT_VISITS = "Record chat visit history";

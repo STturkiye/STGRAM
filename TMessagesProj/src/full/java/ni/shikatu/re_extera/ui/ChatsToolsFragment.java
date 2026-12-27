@@ -55,20 +55,20 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
             )).setTransparent(true));
         }
         items.add(UItem.asHeader("Yerel Düzenleme ve Kısayollar"));
-        items.add(UItem.asCheck(ID_LOCAL_MSG_EDIT, "Yerel mesaj düzenleme / rol yapma (Test)").setChecked(Settings.getLocalMessageEditEnabled()));
-        items.add(UItem.asCheck(ID_CONTACTS_LP_HISTORY, "Kişilere basılı tutunca sohbet geçmişi").setChecked(Settings.getContactsLongPressHistory()));
-        items.add(UItem.asCheck(ID_TOP_MENTIONS_PANEL, "Ana ekranda üstte etiketleyenler paneli").setChecked(Settings.getShowTopMentionsPanel()));
-        items.add(UItem.asButton(ID_DOUBLE_TAP, R.drawable.msg_reactions, "Çift Dokunma Özel Aksiyonu", getDoubleTapLabel(Settings.getDoubleTapAction())));
-        items.add(UItem.asButton(ID_CORRECTION, R.drawable.msg_edit, "Düzeltme", "Profil, yıldız, hediye ve yerel medya"));
+        items.add(UItem.asCheck(ID_LOCAL_MSG_EDIT, "Yerel mesaj düzenleme / rol yapma").setChecked(Settings.getLocalMessageEditEnabled()));
+        items.add(UItem.asCheck(ID_CONTACTS_LP_HISTORY, "Kişilere basılı tutunca geçmiş").setChecked(Settings.getContactsLongPressHistory()));
+        items.add(UItem.asCheck(ID_TOP_MENTIONS_PANEL, "Üstte etiketleyenler paneli").setChecked(Settings.getShowTopMentionsPanel()));
+        items.add(UItem.asButton(ID_DOUBLE_TAP, R.drawable.msg_reactions, "Çift Dokunma", getDoubleTapShortLabel(Settings.getDoubleTapAction())));
+        items.add(UItem.asButton(ID_CORRECTION, R.drawable.msg_edit, "Düzeltme", "Profil & Hediye"));
         items.add(UItem.asButton(ID_VAULT, R.drawable.msg_secret, "Sohbet Kilidi (Kasa)", Settings.getVaultEnabled() ? "Aktif" : "Kapalı"));
-        items.add(UItem.asButton(ID_AUTO_REPLY, R.drawable.msg_recent, "Otomatik Yanıtlayıcı (Meşgul Modu)", Settings.getAutoReplyEnabled() ? "Aktif" : "Kapalı"));
-        items.add(UItem.asButton(ID_BOOKMARKS, R.drawable.msg_fave, "Mesaj Yer İmleri", "Kaydedilen önemli mesajlar"));
-        items.add(UItem.asButton(ID_QUICK_REPLIES, R.drawable.menu_quickreply, "Hızlı Cevap Şablonları", "Tek tıkla hazır mesajlar"));
-        items.add(UItem.asButton(ID_CHAT_NOTES, R.drawable.msg_log, "Kişi & Sohbet Özel Notları", "Yalnızca cihazda saklanan notlar"));
+        items.add(UItem.asButton(ID_AUTO_REPLY, R.drawable.msg_recent, "Otomatik Yanıtlayıcı", Settings.getAutoReplyEnabled() ? "Aktif" : "Kapalı"));
+        items.add(UItem.asButton(ID_BOOKMARKS, R.drawable.msg_fave, "Mesaj Yer İmleri", "Kayıtlı"));
+        items.add(UItem.asButton(ID_QUICK_REPLIES, R.drawable.menu_quickreply, "Hızlı Cevaplar", "Şablonlar"));
+        items.add(UItem.asButton(ID_CHAT_NOTES, R.drawable.msg_log, "Özel Sohbet Notları", "Yerel"));
         items.add(UItem.asShadow("Yerel düzenleme ve Düzeltme ekranındaki tüm işlemler yalnızca cihazınızda test amaçlı görünür; sunucuya gönderilmez."));
 
         items.add(UItem.asHeader("Kategoriler, Geçmiş ve Filtreler"));
-        items.add(UItem.asButton(ID_FOLDERS, R.drawable.msg_folders, "Sohbet Klasörlerini Düzenle", "Kişiler, Gruplar, Kanallar, Botlar"));
+        items.add(UItem.asButton(ID_FOLDERS, R.drawable.msg_folders, "Sohbet Klasörleri", "Düzenle"));
         items.add(UItem.asButton(ID_VISITS, R.drawable.msg_recent, Localization.CHAT_VISIT_HISTORY));
         items.add(UItem.asButton(ID_MENTIONS, R.drawable.msg_mention, Localization.MENTION_HISTORY));
         items.add(UItem.asButton(ID_STATS, R.drawable.msg_stats, Localization.CHAT_STATS));
@@ -143,9 +143,20 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
             "Çift Dokunmayı Devre Dışı Bırak"
     };
 
-    private static String getDoubleTapLabel(int idx) {
-        if (idx < 0 || idx >= DOUBLE_TAP_LABELS.length) return DOUBLE_TAP_LABELS[0];
-        return DOUBLE_TAP_LABELS[idx];
+    private static final String[] DOUBLE_TAP_SHORT = {
+            "Varsayılan",
+            "Yer İmi",
+            "Mesaj Bilgisi",
+            "Metin Araçları",
+            "Kopyala",
+            "Yerel Düzenle",
+            "Hesap/DC",
+            "Kapalı"
+    };
+
+    private static String getDoubleTapShortLabel(int idx) {
+        if (idx < 0 || idx >= DOUBLE_TAP_SHORT.length) return DOUBLE_TAP_SHORT[0];
+        return DOUBLE_TAP_SHORT[idx];
     }
 
     private void showDoubleTapPicker() {

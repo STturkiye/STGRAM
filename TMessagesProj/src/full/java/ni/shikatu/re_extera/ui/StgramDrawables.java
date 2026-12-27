@@ -25,6 +25,7 @@ import java.util.Locale;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.ScaleStateListAnimator;
 
 /**
  * Pure Canvas/Path Vector Graphics & Rich Card UI Toolkit for TEStgram.
@@ -51,6 +52,69 @@ public final class StgramDrawables {
 
     public static Drawable createIcon(int type, int color) {
         return createIcon(type, color, 24);
+    }
+
+    /**
+     * Crisp multi-layer Canvas-drawn Vector Ghost for TEStgram ActionBar title (zero emoji).
+     */
+    public static Drawable createTitleGhostDrawable() {
+        final int sizePx = AndroidUtilities.dp(21);
+        return new Drawable() {
+            private final Paint auraPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint bodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint eyePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            {
+                auraPaint.setStyle(Paint.Style.FILL);
+                bodyPaint.setStyle(Paint.Style.FILL);
+                eyePaint.setStyle(Paint.Style.FILL);
+                sheenPaint.setStyle(Paint.Style.FILL);
+            }
+
+            @Override
+            public void draw(Canvas c) {
+                Rect b = getBounds();
+                float w = b.width() > 0 ? b.width() : sizePx;
+                float h = b.height() > 0 ? b.height() : sizePx;
+                float cx = b.left + w * 0.5f;
+                float cy = b.top + h * 0.5f;
+                float r = Math.min(w, h) * 0.44f;
+
+                int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+                if (accent == 0) accent = 0xFF2AABEE;
+                auraPaint.setColor(Theme.multAlpha(accent, 0.22f));
+                c.drawCircle(cx, cy, r * 1.08f, auraPaint);
+
+                bodyPaint.setColor(accent);
+                Path ghost = new Path();
+                ghost.moveTo(cx - r * 0.72f, cy + r * 0.78f);
+                ghost.lineTo(cx - r * 0.72f, cy - r * 0.10f);
+                ghost.cubicTo(cx - r * 0.72f, cy - r * 0.96f, cx + r * 0.72f, cy - r * 0.96f, cx + r * 0.72f, cy - r * 0.10f);
+                ghost.lineTo(cx + r * 0.72f, cy + r * 0.78f);
+                ghost.quadTo(cx + r * 0.50f, cy + r * 0.50f, cx + r * 0.26f, cy + r * 0.78f);
+                ghost.quadTo(cx, cy + r * 0.48f, cx - r * 0.26f, cy + r * 0.78f);
+                ghost.quadTo(cx - r * 0.50f, cy + r * 0.50f, cx - r * 0.72f, cy + r * 0.78f);
+                ghost.close();
+                c.drawPath(ghost, bodyPaint);
+
+                sheenPaint.setColor(0x40FFFFFF);
+                c.drawCircle(cx - r * 0.22f, cy - r * 0.44f, r * 0.18f, sheenPaint);
+
+                eyePaint.setColor(Color.WHITE);
+                c.drawCircle(cx - r * 0.25f, cy - r * 0.12f, r * 0.15f, eyePaint);
+                c.drawCircle(cx + r * 0.25f, cy - r * 0.12f, r * 0.15f, eyePaint);
+                eyePaint.setColor(0xFF0E2A47);
+                c.drawCircle(cx - r * 0.23f, cy - r * 0.11f, r * 0.08f, eyePaint);
+                c.drawCircle(cx + r * 0.27f, cy - r * 0.11f, r * 0.08f, eyePaint);
+            }
+
+            @Override public void setAlpha(int alpha) { bodyPaint.setAlpha(alpha); }
+            @Override public void setColorFilter(ColorFilter colorFilter) {}
+            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+            @Override public int getIntrinsicWidth() { return sizePx; }
+            @Override public int getIntrinsicHeight() { return sizePx; }
+        };
     }
 
     public static void drawShape(Canvas c, int type, float cx, float cy, float r, Paint strokePaint, Paint fillPaint) {
@@ -254,8 +318,8 @@ public final class StgramDrawables {
     }
 
     /**
-     * Rich gradient Hero Banner card with Canvas-drawn decorative geometric arcs and vector emblem.
-     * Respects global TEStgram Card Theme Preset (Settings.getCardThemePreset()) when non-zero!
+     * Rich Hero Banner card harmonized with native Telegram Light/Dark theme (preset 0)
+     * or vibrant color presets (1..5), with Canvas-drawn vector emblem & spring press animation.
      */
     public static View createHeroBanner(
             Context ctx,
@@ -270,6 +334,13 @@ public final class StgramDrawables {
         try {
             preset = ni.shikatu.re_extera.settings.Settings.getCardThemePreset();
         } catch (Throwable ignored) {}
+        final boolean nativeTelegramStyle = (preset == 0);
+        final int tgAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        final int surfaceBg = Theme.getColor(Theme.key_windowBackgroundWhite);
+        final int titleCol = nativeTelegramStyle ? Theme.getColor(Theme.key_windowBackgroundWhiteBlackText) : Color.WHITE;
+        final int subCol = nativeTelegramStyle ? Theme.getColor(Theme.key_windowBackgroundWhiteGrayText) : 0xE0FFFFFF;
+        final int emblemIconCol = nativeTelegramStyle ? tgAccent : Color.WHITE;
+
         if (preset == 1) { colorStart = 0xFF0B3D91; colorEnd = 0xFF1E88E5; }
         else if (preset == 2) { colorStart = 0xFF311B92; colorEnd = 0xFF7B1FA2; }
         else if (preset == 3) { colorStart = 0xFF004D40; colorEnd = 0xFF00897B; }
@@ -279,10 +350,12 @@ public final class StgramDrawables {
         final int finalEnd = colorEnd;
 
         FrameLayout outer = new FrameLayout(ctx);
-        outer.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(10), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
+        outer.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(8), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
 
         FrameLayout card = new FrameLayout(ctx) {
             private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint tintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint decoStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint decoFill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -290,54 +363,73 @@ public final class StgramDrawables {
 
             {
                 setWillNotDraw(false);
+                borderPaint.setStyle(Paint.Style.STROKE);
+                borderPaint.setStrokeWidth(Math.max(1.5f, AndroidUtilities.dp(0.8f)));
+                borderPaint.setColor(nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.20f) : 0x22FFFFFF);
                 ringPaint.setStyle(Paint.Style.STROKE);
-                ringPaint.setStrokeWidth(AndroidUtilities.dp(1.2f));
-                ringPaint.setColor(0x28FFFFFF);
+                ringPaint.setStrokeWidth(AndroidUtilities.dp(1.1f));
+                ringPaint.setColor(nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.12f) : 0x26FFFFFF);
                 decoStroke.setStyle(Paint.Style.STROKE);
                 decoStroke.setStrokeCap(Paint.Cap.ROUND);
                 decoStroke.setStrokeWidth(AndroidUtilities.dp(2f));
-                decoStroke.setColor(0x22FFFFFF);
+                decoStroke.setColor(nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.10f) : 0x20FFFFFF);
                 decoFill.setStyle(Paint.Style.FILL);
-                decoFill.setColor(0x1EFFFFFF);
+                decoFill.setColor(nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.08f) : 0x1CFFFFFF);
             }
 
             @Override
             protected void onDraw(Canvas canvas) {
                 float w = getWidth();
                 float h = getHeight();
-                float rad = AndroidUtilities.dp(18);
+                float rad = AndroidUtilities.dp(16);
                 rect.set(0, 0, w, h);
-                bgPaint.setShader(new LinearGradient(0, 0, w, h, finalStart, finalEnd, Shader.TileMode.CLAMP));
-                canvas.drawRoundRect(rect, rad, rad, bgPaint);
+                if (nativeTelegramStyle) {
+                    bgPaint.setShader(null);
+                    bgPaint.setColor(surfaceBg);
+                    canvas.drawRoundRect(rect, rad, rad, bgPaint);
+                    tintPaint.setShader(new LinearGradient(
+                            0, 0, w, h,
+                            Theme.multAlpha(tgAccent, 0.04f),
+                            Theme.multAlpha(tgAccent, 0.12f),
+                            Shader.TileMode.CLAMP
+                    ));
+                    canvas.drawRoundRect(rect, rad, rad, tintPaint);
+                } else {
+                    bgPaint.setShader(new LinearGradient(0, 0, w, h, finalStart, finalEnd, Shader.TileMode.CLAMP));
+                    canvas.drawRoundRect(rect, rad, rad, bgPaint);
+                }
 
                 canvas.save();
                 Path clip = new Path();
                 clip.addRoundRect(rect, rad, rad, Path.Direction.CW);
                 canvas.clipPath(clip);
-                // Geometric subtle arcs & watermark vector on right
-                canvas.drawCircle(w - AndroidUtilities.dp(16), AndroidUtilities.dp(8), AndroidUtilities.dp(66), ringPaint);
-                canvas.drawCircle(w - AndroidUtilities.dp(16), AndroidUtilities.dp(8), AndroidUtilities.dp(92), ringPaint);
-                drawShape(canvas, iconType, w - AndroidUtilities.dp(34), h * 0.54f, AndroidUtilities.dp(34), decoStroke, decoFill);
+                canvas.drawCircle(w - AndroidUtilities.dp(16), AndroidUtilities.dp(8), AndroidUtilities.dp(62), ringPaint);
+                canvas.drawCircle(w - AndroidUtilities.dp(16), AndroidUtilities.dp(8), AndroidUtilities.dp(86), ringPaint);
+                drawShape(canvas, iconType, w - AndroidUtilities.dp(32), h * 0.54f, AndroidUtilities.dp(30), decoStroke, decoFill);
                 canvas.restore();
+                canvas.drawRoundRect(rect, rad, rad, borderPaint);
             }
         };
+        card.setClickable(true);
+        card.setForeground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 16, 16));
+        ScaleStateListAnimator.apply(card, 0.03f, 1.4f);
 
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
+        row.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(14), AndroidUtilities.dp(16), AndroidUtilities.dp(14));
 
         FrameLayout emblemWrap = new FrameLayout(ctx);
         GradientDrawable emblemBg = new GradientDrawable();
         emblemBg.setShape(GradientDrawable.OVAL);
-        emblemBg.setColor(0x2EFFFFFF);
-        emblemBg.setStroke(AndroidUtilities.dp(1), 0x44FFFFFF);
+        emblemBg.setColor(nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.14f) : 0x2EFFFFFF);
+        emblemBg.setStroke(AndroidUtilities.dp(1), nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.24f) : 0x44FFFFFF);
         emblemWrap.setBackground(emblemBg);
 
         ImageView iv = new ImageView(ctx);
-        iv.setImageDrawable(createIcon(iconType, Color.WHITE, 26));
-        emblemWrap.addView(iv, LayoutHelper.createFrame(26, 26, Gravity.CENTER));
-        row.addView(emblemWrap, LayoutHelper.createLinear(48, 48, Gravity.CENTER_VERTICAL, 0, 0, 14, 0));
+        iv.setImageDrawable(createIcon(iconType, emblemIconCol, 24));
+        emblemWrap.addView(iv, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+        row.addView(emblemWrap, LayoutHelper.createLinear(46, 46, Gravity.CENTER_VERTICAL, 0, 0, 14, 0));
 
         LinearLayout col = new LinearLayout(ctx);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -347,27 +439,27 @@ public final class StgramDrawables {
             pill.setText(badgeText);
             pill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
             pill.setTypeface(AndroidUtilities.bold());
-            pill.setTextColor(Color.WHITE);
+            pill.setTextColor(nativeTelegramStyle ? tgAccent : Color.WHITE);
             pill.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(2), AndroidUtilities.dp(8), AndroidUtilities.dp(2));
             GradientDrawable pillBg = new GradientDrawable();
             pillBg.setCornerRadius(AndroidUtilities.dp(10));
-            pillBg.setColor(0x33FFFFFF);
+            pillBg.setColor(nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.14f) : 0x33FFFFFF);
             pill.setBackground(pillBg);
-            col.addView(pill, LayoutHelper.createLinear(-2, -2, 0, 0, 0, 0, 5));
+            col.addView(pill, LayoutHelper.createLinear(-2, -2, 0, 0, 0, 0, 4));
         }
 
         TextView titleTv = new TextView(ctx);
         titleTv.setText(title);
-        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17.5f);
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f);
         titleTv.setTypeface(AndroidUtilities.bold());
-        titleTv.setTextColor(Color.WHITE);
+        titleTv.setTextColor(titleCol);
         col.addView(titleTv);
 
         TextView subTv = new TextView(ctx);
         subTv.setText(subtitle);
         subTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
-        subTv.setTextColor(0xE0FFFFFF);
-        col.addView(subTv, LayoutHelper.createLinear(-1, -2, 0, 0, 3, 0, 0));
+        subTv.setTextColor(subCol);
+        col.addView(subTv, LayoutHelper.createLinear(-1, -2, 0, 0, 2, 0, 0));
 
         row.addView(col, LayoutHelper.createLinear(0, -2, 1f));
         card.addView(row, LayoutHelper.createFrame(-1, -2));
@@ -376,26 +468,31 @@ public final class StgramDrawables {
     }
 
     /**
-     * Drawn Circular Progress Score Ring Card for PrivacyCenterFragment.
+     * Drawn Circular Progress Score Ring Card harmonized with Telegram Light/Dark theme.
      */
     public static View createPrivacyScoreCard(Context ctx, final int score, final int maxScore) {
         FrameLayout outer = new FrameLayout(ctx);
-        outer.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(10), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
+        outer.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(8), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
 
-        final int ringColor = score >= 5 ? 0xFF2ECC71 : (score >= 3 ? 0xFFF39C12 : 0xFF3498DB);
+        final int tgAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        final int ringColor = score >= 5 ? 0xFF2ECC71 : (score >= 3 ? 0xFFF39C12 : tgAccent);
+        final int titleCol = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
+        final int subCol = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
         final String statusTitle = score >= 5 ? "Maksimum Koruma" : (score >= 3 ? "Orta Koruma" : "Temel Koruma");
         final String statusSub = score + " / " + maxScore + " gizlilik katmanı aktif durumda";
 
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
-        GradientDrawable bg = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF14243A, 0xFF1E3A5F}
-        );
-        bg.setCornerRadius(AndroidUtilities.dp(18));
+        card.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(14), AndroidUtilities.dp(16), AndroidUtilities.dp(14));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(AndroidUtilities.dp(16));
+        bg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        bg.setStroke(Math.max(1, AndroidUtilities.dp(0.8f)), Theme.multAlpha(ringColor, 0.28f));
         card.setBackground(bg);
+        card.setClickable(true);
+        card.setForeground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 16, 16));
+        ScaleStateListAnimator.apply(card, 0.03f, 1.4f);
 
         View ring = new View(ctx) {
             private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -406,15 +503,15 @@ public final class StgramDrawables {
             {
                 track.setStyle(Paint.Style.STROKE);
                 track.setStrokeWidth(AndroidUtilities.dp(6));
-                track.setColor(0x33FFFFFF);
+                track.setColor(Theme.multAlpha(ringColor, 0.16f));
                 arc.setStyle(Paint.Style.STROKE);
                 arc.setStrokeCap(Paint.Cap.ROUND);
                 arc.setStrokeWidth(AndroidUtilities.dp(6));
                 arc.setColor(ringColor);
-                txt.setColor(Color.WHITE);
+                txt.setColor(titleCol);
                 txt.setTextAlign(Paint.Align.CENTER);
                 txt.setTypeface(AndroidUtilities.bold());
-                txt.setTextSize(AndroidUtilities.dp(16));
+                txt.setTextSize(AndroidUtilities.dp(15.5f));
             }
 
             @Override
@@ -429,7 +526,7 @@ public final class StgramDrawables {
                 canvas.drawText(score + "/" + maxScore, getWidth() * 0.5f, cy, txt);
             }
         };
-        card.addView(ring, LayoutHelper.createLinear(68, 68, Gravity.CENTER_VERTICAL, 0, 0, 16, 0));
+        card.addView(ring, LayoutHelper.createLinear(64, 64, Gravity.CENTER_VERTICAL, 0, 0, 16, 0));
 
         LinearLayout col = new LinearLayout(ctx);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -438,13 +535,13 @@ public final class StgramDrawables {
         t.setText(statusTitle);
         t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
         t.setTypeface(AndroidUtilities.bold());
-        t.setTextColor(Color.WHITE);
+        t.setTextColor(titleCol);
         col.addView(t);
 
         TextView s = new TextView(ctx);
         s.setText(statusSub);
         s.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-        s.setTextColor(0xCCFFFFFF);
+        s.setTextColor(subCol);
         col.addView(s, LayoutHelper.createLinear(-1, -2, 0, 0, 3, 0, 0));
 
         card.addView(col, LayoutHelper.createLinear(0, -2, 1f));
@@ -584,9 +681,10 @@ public final class StgramDrawables {
      * Interactive Canvas-drawn Card Theme Palette selector (zero emojis).
      */
     public static View createPaletteSelectorCard(Context ctx, final int selectedPreset, final Runnable onSelected) {
-        final String[] names = {"Varsayılan", "Okyanus", "Gece Moru", "Zümrüt", "Kızıl Alev", "Kehribar"};
+        final String[] names = {"Telegram Uyumlu", "Okyanus", "Gece Moru", "Zümrüt", "Kızıl Alev", "Kehribar"};
+        final int tgAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
         final int[][] grads = {
-                {0xFF102A43, 0xFF334E68},
+                {tgAccent, Theme.multAlpha(tgAccent, 0.72f)},
                 {0xFF0B3D91, 0xFF1E88E5},
                 {0xFF311B92, 0xFF7B1FA2},
                 {0xFF004D40, 0xFF00897B},
@@ -664,6 +762,7 @@ public final class StgramDrawables {
                     if (onSelected != null) onSelected.run();
                 }
             });
+            ScaleStateListAnimator.apply(orb, 0.12f, 1.5f);
             row.addView(orb, LayoutHelper.createLinear(0, 44, 1f));
         }
 
@@ -731,6 +830,8 @@ public final class StgramDrawables {
             tile.addView(valTv, LayoutHelper.createLinear(-1, -2, 0, 0, 4, 0, 0));
 
             if (onClicks != null && idx < onClicks.length && onClicks[idx] != null) {
+                tile.setForeground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 14, 14));
+                ScaleStateListAnimator.apply(tile, 0.05f, 1.5f);
                 tile.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {

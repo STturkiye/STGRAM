@@ -3312,7 +3312,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return actionBar;
     }
 
-    private String actionBarDefaultTitle;
+    private CharSequence actionBarDefaultTitle;
 
     @Override
     public void setTitleOverlayText(String title, int titleId, Runnable action) {
@@ -3718,7 +3718,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
                 SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
                 ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                actionBar.setTitle(actionBarDefaultTitle = LocaleUtils.getActionBarTitle(currentAccount), statusDrawable);
+                actionBar.setTitle(actionBarDefaultTitle = LocaleUtils.getActionBarTitleWithGhost(currentAccount), statusDrawable);
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
             if (folderId == 0) {
@@ -4052,7 +4052,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                     if (ExteraConfig.getTabIcons() != TabIconsMode.ICONS_ONLY) {
                         if (lastTitleType == TabIconsMode.ICONS_ONLY) {
-                            actionBar.setTitle(LocaleUtils.getActionBarTitle(currentAccount), statusDrawable);
+                            actionBar.setTitle(LocaleUtils.getActionBarTitleWithGhost(currentAccount), statusDrawable);
                             if (dialogStoriesCell != null) {
                                 dialogStoriesCell.setDialogsEmojiStatusVisible(tab.isDefault);
                                 dialogStoriesCell.setDialogsTitleOverride(null, false);
@@ -7251,7 +7251,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     viewPages[a].listView.requestLayout();
                     viewPages[a].requestLayout();
                 }
-                if (!actionBarDefaultTitle.equals(actionBar.getTitle())) {
+                if (!TextUtils.equals(actionBarDefaultTitle, actionBar.getTitle())) {
                     if (animated) {
                         actionBar.setTitleAnimatedX(actionBarDefaultTitle, statusDrawable, false, 350);
                     } else {
@@ -11226,6 +11226,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             checkUi_itemPasscodeVisibility();
         } else if (id == NotificationCenter.mainUserInfoChanged) {
             updateDrawerButton();
+            if (actionBar != null && !onlySelect && folderId == 0) {
+                actionBar.setTitle(actionBarDefaultTitle = LocaleUtils.getActionBarTitleWithGhost(currentAccount), statusDrawable);
+            }
         } else if (id == NotificationCenter.needReloadRecentDialogsSearch) {
             if (searchViewPager != null && searchViewPager.dialogsSearchAdapter != null) {
                 searchViewPager.dialogsSearchAdapter.loadRecentSearch();
@@ -11377,7 +11380,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else if (id == NotificationCenter.userEmojiStatusUpdated) {
             updateStatus((TLRPC.User) args[0], true);
         } else if (id == NotificationCenter.currentUserPremiumStatusChanged) {
-            if (actionBar != null) actionBar.setTitle(actionBarDefaultTitle = LocaleUtils.getActionBarTitle(currentAccount), statusDrawable);
+            if (actionBar != null) actionBar.setTitle(actionBarDefaultTitle = LocaleUtils.getActionBarTitleWithGhost(currentAccount), statusDrawable);
             updateStatus(UserConfig.getInstance(account).getCurrentUser(), true);
             updateStoriesPosting();
         } else if (id == NotificationCenter.onDatabaseReset) {

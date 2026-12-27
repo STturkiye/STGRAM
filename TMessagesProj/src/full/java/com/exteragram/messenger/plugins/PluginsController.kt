@@ -1668,6 +1668,51 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun isLocalPremiumActive(account: Int): Boolean {
+            return try {
+                ni.shikatu.re_extera.hooks.userconfig.isPremium.isEnabledForAccount(account)
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
+        fun saveLocalEmojiStatus(account: Int, status: org.telegram.tgnet.TLRPC.EmojiStatus?) {
+            try {
+                ni.shikatu.re_extera.hooks.userconfig.isPremium.cacheEmojiStatus(account, status)
+                ni.shikatu.re_extera.hooks.userconfig.isPremium.refresh(account)
+            } catch (_: Throwable) {
+            }
+        }
+
+        @JvmStatic
+        fun getLocalEmojiStatusObject(account: Int): org.telegram.tgnet.TLRPC.EmojiStatus? {
+            return try {
+                ni.shikatu.re_extera.hooks.userconfig.isPremium.getLocalEmojiStatusObject(account)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        @JvmStatic
+        fun getLocalEmojiStatusDocumentId(userId: Long): Long? {
+            return try {
+                ni.shikatu.re_extera.hooks.userconfig.isPremium.getLocalEmojiStatusDocumentId(userId)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        @JvmStatic
+        fun createTitleGhostDrawable(): android.graphics.drawable.Drawable? {
+            return try {
+                ni.shikatu.re_extera.ui.StgramDrawables.createTitleGhostDrawable()
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return try {
                 initNativeFeatures()

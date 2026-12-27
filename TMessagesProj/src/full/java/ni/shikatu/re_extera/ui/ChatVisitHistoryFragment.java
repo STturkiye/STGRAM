@@ -61,6 +61,9 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
     private int selectedCat = CAT_ALL;
     private String searchQuery = "";
     private android.widget.EditText searchBox;
+    private FrameLayout searchWrap;
+    private HorizontalScrollView filterBarScroll;
+    private LinearLayout filterBarRow;
     private final List<ReExteraDb.ChatVisitEntry> allEntries = new ArrayList<>();
     private final List<ReExteraDb.ChatVisitEntry> filteredEntries = new ArrayList<>();
     private final SimpleDateFormat fmt = new SimpleDateFormat("dd.MM HH:mm", Locale.getDefault());
@@ -129,9 +132,9 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
     }
 
     private View buildSearchBar(Context ctx) {
-        if (searchBox == null) {
+        if (searchWrap == null) {
             searchBox = new android.widget.EditText(ctx);
-            searchBox.setHint("Sohbet, grup, kanal veya @kullanıcı adı ara...");
+            searchBox.setHint("Sohbet, grup, kanal veya @kullanıcı ara...");
             searchBox.setSingleLine(true);
             searchBox.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
             searchBox.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
@@ -150,18 +153,15 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
                     searchQuery = s != null ? s.toString() : "";
                     applyFilter();
                     if (listView != null && listView.adapter != null) {
-                        listView.adapter.update(true);
+                        listView.adapter.update(false);
                     }
                 }
             });
+            searchWrap = new FrameLayout(ctx);
+            searchWrap.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(4));
+            searchWrap.addView(searchBox, LayoutHelper.createFrame(-1, -2));
         }
-        if (searchBox.getParent() instanceof android.view.ViewGroup) {
-            ((android.view.ViewGroup) searchBox.getParent()).removeView(searchBox);
-        }
-        FrameLayout wrap = new FrameLayout(ctx);
-        wrap.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(2));
-        wrap.addView(searchBox, LayoutHelper.createFrame(-1, -2));
-        return wrap;
+        return searchWrap;
     }
 
     @Override
@@ -183,7 +183,7 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
             items.add(UItem.asCustom(ID_SEARCH_BAR, buildSearchBar(ctx)).setTransparent(true));
             items.add(UItem.asCustom(ID_FILTER_BAR, buildFilterBar(ctx, mc)).setTransparent(true));
         }
-        items.add(UItem.asButton(ID_MANAGE_FOLDERS, R.drawable.msg_folders, "Sohbet Klasörlerini Düzenle", "Gruplar, Kişiler, Kanallar"));
+        items.add(UItem.asButton(ID_MANAGE_FOLDERS, R.drawable.msg_folders, "Sohbet Klasörleri", "Düzenle"));
         items.add(UItem.asShadow());
 
         if (filteredEntries.isEmpty()) {
@@ -225,13 +225,16 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
                 "Kanallar (" + counts[CAT_CHANNELS] + ")",
                 "Botlar (" + counts[CAT_BOTS] + ")"
         };
-        HorizontalScrollView scroll = new HorizontalScrollView(ctx);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setClipToPadding(false);
-        scroll.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(6));
-
-        LinearLayout row = new LinearLayout(ctx);
-        row.setOrientation(LinearLayout.HORIZONTAL);
+        if (filterBarScroll == null) {
+            filterBarScroll = new HorizontalScrollView(ctx);
+            filterBarScroll.setHorizontalScrollBarEnabled(false);
+            filterBarScroll.setClipToPadding(false);
+            filterBarScroll.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(6), AndroidUtilities.dp(12), AndroidUtilities.dp(8));
+            filterBarRow = new LinearLayout(ctx);
+            filterBarRow.setOrientation(LinearLayout.HORIZONTAL);
+            filterBarScroll.addView(filterBarRow);
+        }
+        filterBarRow.removeAllViews();
         for (int i = 0; i < labels.length; i++) {
             final int catId = i;
             boolean sel = selectedCat == catId;
@@ -244,22 +247,26 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(AndroidUtilities.dp(16));
             bg.setColor(sel ? Theme.getColor(Theme.key_featuredStickers_addButton) : Theme.getColor(Theme.key_windowBackgroundWhite));
+            if (!sel) {
+                bg.setStroke(Math.max(1, AndroidUtilities.dp(0.6f)), Theme.getColor(Theme.key_divider));
+            }
             chip.setBackground(bg);
+            chip.setForeground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 16, 16));
+            org.telegram.ui.Components.ScaleStateListAnimator.apply(chip, 0.06f, 1.5f);
             chip.setOnClickListener(v -> {
                 if (selectedCat != catId) {
                     selectedCat = catId;
                     applyFilter();
                     if (listView != null && listView.adapter != null) {
-                        listView.adapter.update(true);
+                        listView.adapter.update(false);
                     }
                 }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = AndroidUtilities.dp(8);
-            row.addView(chip, lp);
+            filterBarRow.addView(chip, lp);
         }
-        scroll.addView(row);
-        return scroll;
+        return filterBarScroll;
     }
 
     private View buildHistoryRow(Context ctx, MessagesController mc, final ReExteraDb.ChatVisitEntry e, int cat, final int idx) {

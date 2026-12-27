@@ -61,24 +61,24 @@ public class PrivacyCenterFragment extends BasePreferencesActivityExtended {
             items.add(UItem.asCustom(ID_SCORE_CARD, StgramDrawables.createPrivacyScoreCard(ctx, score, 6)).setTransparent(true));
         }
         items.add(UItem.asHeader("Hazır Koruma Profilleri"));
-        items.add(UItem.asButton(ID_MAX_STEALTH, R.drawable.msg_secret, "Maksimum Gizlilik (Tam Hayalet)", "Tüm gizlilik korumalarını aç"));
-        items.add(UItem.asButton(ID_NORMAL_MODE, R.drawable.msg_openprofile, "Normal Görünür Mod", "Hayalet modunu kapat"));
+        items.add(UItem.asButton(ID_MAX_STEALTH, R.drawable.msg_secret, "Maksimum Gizlilik", "Tam Hayalet"));
+        items.add(UItem.asButton(ID_NORMAL_MODE, R.drawable.msg_openprofile, "Normal Görünür Mod", "Standart"));
         items.add(UItem.asShadow("Tek dokunuşla hayalet modu, ekran görüntüsü koruması, reklam engelleme ve tek seferlik medya kaydını toplu ayarlayabilirsiniz."));
 
         items.add(UItem.asHeader("Hızlı Güvenlik Anahtarları"));
-        items.add(UItem.asCheck(ID_BLOCK_SS, "Ekran görüntüsü bildirimini engelle").setChecked(Settings.getBlockScreenshotNotice()));
-        items.add(UItem.asCheck(ID_FLAG_SECURE, "Ekran görüntüsü kilidini kaldır (FLAG_SECURE)").setChecked(Settings.getRemoveFlagSecure()));
-        items.add(UItem.asCheck(ID_NO_FORWARD, "İletim/kopyalama kısıtlarını kaldır").setChecked(Settings.noForward()));
+        items.add(UItem.asCheck(ID_BLOCK_SS, "Ekran görüntüsü uyarısını engelle").setChecked(Settings.getBlockScreenshotNotice()));
+        items.add(UItem.asCheck(ID_FLAG_SECURE, "Ekran görüntüsü kilidini kaldır").setChecked(Settings.getRemoveFlagSecure()));
+        items.add(UItem.asCheck(ID_NO_FORWARD, "İletim ve kopyalama kısıtını kaldır").setChecked(Settings.noForward()));
         items.add(UItem.asCheck(ID_DISABLE_ADS, "Sponsorlu reklamları gizle").setChecked(Settings.getDisableAds()));
-        items.add(UItem.asCheck(ID_STREAMER_MODE, "Yayıncı modu (Telefon numarasını maskele)").setChecked(Settings.getStreamerMode()));
-        items.add(UItem.asCheck(ID_AUTO_MUTE_UNKNOWN, "Bilinmeyen yeni özel sohbetleri otomatik sessize al").setChecked(Settings.getAutoMuteUnknown()));
-        items.add(UItem.asButton(ID_CONFIRM_SHIELD, R.drawable.msg_secret, "Onay Kalkanı (Sticker / GIF / Arama)", "Yanlışlıkla gönderimi engelle"));
+        items.add(UItem.asCheck(ID_STREAMER_MODE, "Yayıncı modu (Numarayı gizle)").setChecked(Settings.getStreamerMode()));
+        items.add(UItem.asCheck(ID_AUTO_MUTE_UNKNOWN, "Bilinmeyen sohbetleri sessize al").setChecked(Settings.getAutoMuteUnknown()));
+        items.add(UItem.asButton(ID_CONFIRM_SHIELD, R.drawable.msg_secret, "Onay Kalkanı", "Sticker / GIF / Arama"));
         items.add(UItem.asShadow());
 
         items.add(UItem.asHeader("Seçici Yerel Temizlik"));
-        items.add(UItem.asButton(ID_CLEAR_VISITS, R.drawable.msg_recent, "Sadece Sohbet Ziyaret Geçmişini Temizle"));
-        items.add(UItem.asButton(ID_CLEAR_MENTIONS, R.drawable.msg_mention, "Sadece Etiket Geçmişini Temizle"));
-        items.add(UItem.asButton(ID_CLEAR_LOCAL_TESTS, R.drawable.msg_delete, "Sadece Yerel Test Verilerini Sıfırla").red());
+        items.add(UItem.asButton(ID_CLEAR_VISITS, R.drawable.msg_recent, "Ziyaret geçmişini temizle"));
+        items.add(UItem.asButton(ID_CLEAR_MENTIONS, R.drawable.msg_mention, "Etiket geçmişini temizle"));
+        items.add(UItem.asButton(ID_CLEAR_LOCAL_TESTS, R.drawable.msg_delete, "Yerel test verilerini sıfırla").red());
         items.add(UItem.asShadow("TEStgram v" + BuildVars.BUILD_VERSION_STRING + " · Kalıcı imzalı sürüm (üzerine güncellenebilir) · Telegram sohbetlerinize dokunulmaz."));
     }
 

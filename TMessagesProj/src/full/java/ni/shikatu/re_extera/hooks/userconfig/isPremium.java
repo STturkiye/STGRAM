@@ -145,6 +145,83 @@ public class isPremium extends XC_MethodHook {
         return Settings.getLocalPremium() && !isRealPremium(account);
     }
 
+    public static TLRPC.EmojiStatus getLocalEmojiStatusObject(int account) {
+        if (!isEnabledForAccount(account)) {
+            return null;
+        }
+        long docId = Settings.getLocalPremiumEmojiStatusId(account);
+        if (docId <= 0L || docId == Long.MIN_VALUE) {
+            return null;
+        }
+        int until = Settings.getLocalPremiumEmojiStatusUntil(account);
+        if (until > 0 && until <= (int) (System.currentTimeMillis() / 1000L)) {
+            return null;
+        }
+        TLRPC.TL_emojiStatus st = new TLRPC.TL_emojiStatus();
+        st.document_id = docId;
+        if (until > 0) {
+            st.flags |= 1;
+            st.until = until;
+        }
+        return st;
+    }
+
+    public static Long getLocalEmojiStatusDocumentId(long userId) {
+        if (userId <= 0 || !Settings.getLocalPremium()) {
+            return null;
+        }
+        try {
+            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                UserConfig cfg = UserConfig.getInstance(a);
+                if (cfg != null && cfg.isClientActivated() && cfg.getClientUserId() == userId) {
+                    if (!isEnabledForAccount(a)) return null;
+                    long docId = Settings.getLocalPremiumEmojiStatusId(a);
+                    if (docId <= 0L || docId == Long.MIN_VALUE) return null;
+                    int until = Settings.getLocalPremiumEmojiStatusUntil(a);
+                    if (until > 0 && until <= (int) (System.currentTimeMillis() / 1000L)) return null;
+                    return docId;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    public static void cacheLocalColor(int account, boolean forProfile, TLRPC.PeerColor peerColor) {
+        if (!isEnabledForAccount(account)) {
+            return;
+        }
+        try {
+            String key = forProfile ? "profile_color" : "color";
+            if (peerColor instanceof TLRPC.TL_peerColor) {
+                String enc = encodeField((TLRPC.TL_peerColor) peerColor);
+                if (enc != null) {
+                    Settings.setCachedPremiumField(account, key, enc);
+                }
+            } else {
+                Settings.setCachedPremiumField(account, key, null);
+            }
+            TLRPC.User cur = UserConfig.getInstance(account).getCurrentUser();
+            TLRPC.User cached = MessagesController.getInstance(account).getUser(UserConfig.getInstance(account).getClientUserId());
+            if (cur != null) {
+                if (forProfile) cur.profile_color = peerColor;
+                else cur.color = peerColor;
+            }
+            if (cached != null && cached != cur) {
+                if (forProfile) cached.profile_color = peerColor;
+                else cached.color = peerColor;
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                NotificationCenter.getInstance(account).postNotificationName(
+                        NotificationCenter.updateInterfaces,
+                        MessagesController.UPDATE_MASK_NAME | MessagesController.UPDATE_MASK_EMOJI_STATUS
+                );
+                NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.mainUserInfoChanged);
+            });
+        } catch (Throwable e) {
+            Main.log("cacheLocalColor failed: %s", e.getMessage());
+        }
+    }
+
     public static void cacheEmojiStatus(int account, TLRPC.EmojiStatus requestedStatus) {
         if (!isEnabledForAccount(account) || requestedStatus == null) {
             return;
@@ -240,10 +317,14 @@ public class isPremium extends XC_MethodHook {
     public static void refresh(int account) {
         try {
             TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+            TLRPC.User cachedUser = MessagesController.getInstance(account).getUser(UserConfig.getInstance(account).getClientUserId());
             boolean wasPremium = user != null && user.premium;
             long oldEmojiStatusId = getEmojiStatusDocumentId(user != null ? user.emoji_status : null);
             int oldEmojiStatusUntil = user != null && user.emoji_status != null ? user.emoji_status.until : 0;
             patchUser(account, user);
+            if (cachedUser != null && cachedUser != user) {
+                patchUser(account, cachedUser);
+            }
             if (user != null && user.premium && fakePremiumUsers.contains(user.id) &&
                     (!wasPremium || oldEmojiStatusId != getEmojiStatusDocumentId(user.emoji_status) || oldEmojiStatusUntil != (user.emoji_status != null ? user.emoji_status.until : 0))) {
                 notifyPremiumState(account, user);

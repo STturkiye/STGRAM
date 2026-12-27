@@ -129,7 +129,7 @@ public class UserConfig extends BaseController {
     }
 
     public static int getMaxAccountCount() {
-        return hasPremiumOnAccounts() ? 5 : 3;
+        return hasPremiumOnAccounts() ? MAX_ACCOUNT_COUNT : MAX_ACCOUNT_DEFAULT_COUNT;
     }
 
     public int getNewMessageId() {
@@ -605,7 +605,10 @@ public class UserConfig extends BaseController {
         if (user == null) {
             return false;
         }
-        return user.premium;
+        if (user.premium) {
+            return true;
+        }
+        return com.exteragram.messenger.plugins.PluginsController.isLocalPremiumActive(currentAccount);
     }
 
     public Long getEmojiStatus() {

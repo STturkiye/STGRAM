@@ -2627,6 +2627,17 @@ public class MessagesController extends BaseController implements NotificationCe
                 user.emoji_status = new_emoji_status;
                 getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, user);
             }
+            TLRPC.User cachedSelf = getUser(getUserConfig().getClientUserId());
+            if (cachedSelf != null && cachedSelf != user) {
+                cachedSelf.emoji_status = new_emoji_status;
+            }
+            if (com.exteragram.messenger.plugins.PluginsController.isLocalPremiumActive(currentAccount)) {
+                com.exteragram.messenger.plugins.PluginsController.saveLocalEmojiStatus(currentAccount, new_emoji_status);
+                getMessagesController().updateEmojiStatusUntilUpdate(dialogId, new_emoji_status);
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_EMOJI_STATUS | MessagesController.UPDATE_MASK_NAME);
+                getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged);
+                return;
+            }
         } else {
             TLRPC.TL_channels_updateEmojiStatus req = new TLRPC.TL_channels_updateEmojiStatus();
             req.channel = getInputChannel(-dialogId);

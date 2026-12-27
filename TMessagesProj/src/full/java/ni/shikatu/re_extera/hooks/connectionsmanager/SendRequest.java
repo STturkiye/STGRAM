@@ -55,6 +55,20 @@ public class SendRequest extends XC_MethodHook {
                 handleLocalEmojiStatus(param, currentAccount, (TL_account.updateEmojiStatus) request);
                 return;
             }
+            if (request instanceof TL_account.updateColor && isPremium.isEnabledForAccount(currentAccount)) {
+                TL_account.updateColor colReq = (TL_account.updateColor) request;
+                isPremium.cacheLocalColor(currentAccount, colReq.for_profile, colReq.color);
+                RequestDelegate delegate = param.args.length > 1 && param.args[1] instanceof RequestDelegate ? (RequestDelegate) param.args[1] : null;
+                if (delegate != null) {
+                    try {
+                        CompatQueues.postStage(() -> {
+                            try { delegate.run(new TLRPC.TL_boolTrue(), null); } catch (Throwable ignored) {}
+                        });
+                    } catch (Throwable ignored) {}
+                }
+                param.setResult((Object) null);
+                return;
+            }
             if (Settings.getReadOnInteract() && isInteractionRequest(request)) {
                 dispatchReadOnInteract(currentAccount, request);
                 return;

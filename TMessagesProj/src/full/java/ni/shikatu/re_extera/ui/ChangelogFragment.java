@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.7",
+                    "Telegram Uyumlu Arayüz, Çizimli Başlık Hayaleti, 8/16 Hesap & Premium Düzeltmesi",
+                    "TEStgram yanındaki ham hayalet emojisi kaldırılıp gerçek Canvas vektör hayalet çizildi, tüm kartlar native Telegram açık/koyu temasıyla bütünleştirildi, tüm buton ve satırlara yaylı dokunma animasyonu eklendi, maksimum hesap limiti normal 8 / Plus (Premium) 16 olarak düzeltildi, yerel Premium emoji statüsü ve renk kaybolma sorunu tamamen giderildi, kırpılan metinler ve ziyaret geçmişi çakışması düzeltildi."
+            },
+            {
                     "13.2.2.6",
                     "Hızlı Özellik Geçişi, Hazır Spam Paketleri ve Akıllı Şablonlar",
                     "TEStgram Özellikleri üst çubuğunda Hızlı Özellik Geçişi arama butonu (18 modüle anında ulaşım), Regex Filtreleri'nde tek dokunuşla Hazır Türkçe Reklam/Spam Paketleri ve Hızlı Cevaplarda dinamik {isim}, {tarih}, {saat}, {gun} değişken desteği."
@@ -161,6 +166,9 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
         descTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
         descTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         card.addView(descTv);
+        card.setClickable(true);
+        card.setForeground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 14, 14));
+        org.telegram.ui.Components.ScaleStateListAnimator.apply(card, 0.025f, 1.4f);
 
         row.addView(card, LayoutHelper.createLinear(0, -2, 1f));
         return row;

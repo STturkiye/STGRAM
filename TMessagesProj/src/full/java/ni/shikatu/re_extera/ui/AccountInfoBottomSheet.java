@@ -207,6 +207,7 @@ public class AccountInfoBottomSheet extends BottomSheet {
         btnBg.setCornerRadius(AndroidUtilities.dp(12));
         btnBg.setColor(accent);
         copyBtn.setBackground(btnBg);
+        org.telegram.ui.Components.ScaleStateListAnimator.apply(copyBtn, 0.04f, 1.5f);
         copyBtn.setOnClickListener(v -> {
             AndroidUtilities.addToClipboard(allText.toString().trim());
             Toast.makeText(ctx, "Hesap bilgileri kopyalandı", Toast.LENGTH_SHORT).show();

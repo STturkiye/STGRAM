@@ -88,14 +88,14 @@ public class AutoReplyFragment extends BasePreferencesActivityExtended {
         }
 
         items.add(UItem.asHeader("Yanıt Kuralları"));
-        items.add(UItem.asCheck(ID_ENABLED, "Otomatik yanıtlayıcıyı aç").setChecked(on));
-        items.add(UItem.asCheck(ID_ONLY_PRIVATE, "Sadece özel sohbetlerde çalış (Grup/Bot hariç)").setChecked(Settings.getAutoReplyPrivateOnly()));
+        items.add(UItem.asCheck(ID_ENABLED, "Otomatik yanıtlayıcı").setChecked(on));
+        items.add(UItem.asCheck(ID_ONLY_PRIVATE, "Sadece özel sohbetler").setChecked(Settings.getAutoReplyPrivateOnly()));
         String msg = Settings.getAutoReplyText();
-        String preview = msg.length() > 36 ? msg.substring(0, 33) + "..." : msg;
-        items.add(UItem.asButton(ID_MESSAGE, R.drawable.msg_edit, "Otomatik Yanıt Metni", preview));
+        String preview = msg.length() > 22 ? msg.substring(0, 19) + "..." : msg;
+        items.add(UItem.asButton(ID_MESSAGE, R.drawable.msg_edit, "Yanıt metni", preview));
         String kw = Settings.getAutoReplyKeyword();
-        items.add(UItem.asButton(ID_KEYWORD, R.drawable.msg_search, "Tetikleyici Kelime (İsteğe bağlı)", kw.isEmpty() ? "Tüm mesajlar" : kw));
-        items.add(UItem.asButton(ID_COOLDOWN, R.drawable.msg_recent, "Aynı Kişiye Bekleme Süresi", Settings.getAutoReplyCooldownMin() + " dakika"));
+        items.add(UItem.asButton(ID_KEYWORD, R.drawable.msg_search, "Tetikleyici kelime", kw.isEmpty() ? "Tümü" : kw));
+        items.add(UItem.asButton(ID_COOLDOWN, R.drawable.msg_recent, "Bekleme süresi", Settings.getAutoReplyCooldownMin() + " dk"));
         items.add(UItem.asShadow("Varsayılan olarak kapalıdır. Açıldığında aynı kişiye bekleme süresi dolmadan ikinci kez yanıt vermez ve bot/kanal mesajlarını asla yanıtlamaz."));
     }
 

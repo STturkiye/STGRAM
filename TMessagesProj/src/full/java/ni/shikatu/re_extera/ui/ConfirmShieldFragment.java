@@ -89,9 +89,9 @@ public class ConfirmShieldFragment extends BasePreferencesActivityExtended {
         }
 
         items.add(UItem.asHeader("Gönderim Öncesi Onay"));
-        items.add(UItem.asCheck(ID_STICKER, "Çıkartma (Sticker) göndermeden önce sor").setChecked(Settings.getConfirmSendSticker()));
-        items.add(UItem.asCheck(ID_GIF, "GIF göndermeden önce sor").setChecked(Settings.getConfirmSendGif()));
-        items.add(UItem.asCheck(ID_CALL, "Sesli / görüntülü arama başlatmadan önce sor").setChecked(Settings.getConfirmStartCall()));
+        items.add(UItem.asCheck(ID_STICKER, "Çıkartma (Sticker) onayı").setChecked(Settings.getConfirmSendSticker()));
+        items.add(UItem.asCheck(ID_GIF, "GIF gönderme onayı").setChecked(Settings.getConfirmSendGif()));
+        items.add(UItem.asCheck(ID_CALL, "Arama başlatma onayı").setChecked(Settings.getConfirmStartCall()));
         items.add(UItem.asShadow("NekoGram ve Cherrygram tarzı kaza önleme kalkanı: yanlışlıkla dokunduğunuzda anında gönderilmesini engeller."));
     }
 

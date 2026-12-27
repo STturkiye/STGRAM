@@ -12072,6 +12072,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             animated = false;
         }
         emojiStatusGiftId = null;
+        if ((emojiStatus == null || emojiStatus instanceof TLRPC.TL_emojiStatusEmpty)
+                && (myProfile || userId == getUserConfig().getClientUserId())) {
+            TLRPC.EmojiStatus localSt = com.exteragram.messenger.plugins.PluginsController.getLocalEmojiStatusObject(currentAccount);
+            if (localSt != null) {
+                emojiStatus = localSt;
+            }
+        }
         if (emojiStatus instanceof TLRPC.TL_emojiStatus) {
             final TLRPC.TL_emojiStatus status = (TLRPC.TL_emojiStatus) emojiStatus;
             if ((status.flags & 1) == 0 || status.until > (int) (System.currentTimeMillis() / 1000)) {

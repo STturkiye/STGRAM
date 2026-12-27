@@ -125,6 +125,7 @@ public class MessageDetailsBottomSheet extends BottomSheet {
         btnBg.setCornerRadius(AndroidUtilities.dp(12));
         btnBg.setColor(accent);
         copyAllBtn.setBackground(btnBg);
+        org.telegram.ui.Components.ScaleStateListAnimator.apply(copyAllBtn, 0.04f, 1.5f);
         copyAllBtn.setOnClickListener(v -> {
             AndroidUtilities.addToClipboard(allText.toString().trim());
             Toast.makeText(ctx, "Tüm mesaj bilgileri kopyalandı", Toast.LENGTH_SHORT).show();
@@ -141,6 +142,7 @@ public class MessageDetailsBottomSheet extends BottomSheet {
         jsonBg.setCornerRadius(AndroidUtilities.dp(12));
         jsonBg.setColor(Theme.multAlpha(accent, 0.14f));
         jsonBtn.setBackground(jsonBg);
+        org.telegram.ui.Components.ScaleStateListAnimator.apply(jsonBtn, 0.04f, 1.5f);
         jsonBtn.setOnClickListener(v -> {
             try {
                 AndroidUtilities.addToClipboard(jsonDump.toString(2));

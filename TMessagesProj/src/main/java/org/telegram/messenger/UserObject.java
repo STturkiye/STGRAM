@@ -194,7 +194,11 @@ public class UserObject {
         if (user == null) {
             return null;
         }
-        return getEmojiStatusDocumentId(user.emoji_status);
+        Long docId = getEmojiStatusDocumentId(user.emoji_status);
+        if (docId != null) {
+            return docId;
+        }
+        return com.exteragram.messenger.plugins.PluginsController.getLocalEmojiStatusDocumentId(user.id);
     }
 
     public static Long getEmojiStatusDocumentId(TLRPC.EmojiStatus emojiStatus) {

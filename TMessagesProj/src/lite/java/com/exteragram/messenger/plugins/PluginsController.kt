@@ -342,6 +342,21 @@ class PluginsController private constructor() : PluginsHooks {
         fun handleStgramDoubleTap(chatActivityObj: Any?, msgObj: Any?, action: Int): Boolean = false
 
         @JvmStatic
+        fun isLocalPremiumActive(account: Int): Boolean = false
+
+        @JvmStatic
+        fun saveLocalEmojiStatus(account: Int, status: org.telegram.tgnet.TLRPC.EmojiStatus?) {}
+
+        @JvmStatic
+        fun getLocalEmojiStatusObject(account: Int): org.telegram.tgnet.TLRPC.EmojiStatus? = null
+
+        @JvmStatic
+        fun getLocalEmojiStatusDocumentId(userId: Long): Long? = null
+
+        @JvmStatic
+        fun createTitleGhostDrawable(): android.graphics.drawable.Drawable? = null
+
+        @JvmStatic
         fun openReExteraSettings(): Boolean {
             return false
         }

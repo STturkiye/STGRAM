@@ -82,13 +82,10 @@ public final class StgramDrawables {
                 float r = Math.min(w, h) * 0.44f;
 
                 int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+                if (accent == 0) accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader);
                 if (accent == 0) accent = 0xFF2AABEE;
-                long now = android.os.SystemClock.uptimeMillis();
-                float pulse = 0.5f + 0.5f * (float) Math.sin(now * 0.0022);
-                float dyFloat = (pulse - 0.5f) * AndroidUtilities.dp(1.2f);
-                cy += dyFloat;
-                auraPaint.setColor(Theme.multAlpha(accent, 0.16f + 0.16f * pulse));
-                c.drawCircle(cx, cy, r * (1.02f + 0.12f * pulse), auraPaint);
+                auraPaint.setColor(Theme.multAlpha(accent, Theme.isCurrentThemeDark() ? 0.24f : 0.16f));
+                c.drawCircle(cx, cy, r * 1.06f, auraPaint);
 
                 bodyPaint.setColor(accent);
                 Path ghost = new Path();
@@ -102,13 +99,13 @@ public final class StgramDrawables {
                 ghost.close();
                 c.drawPath(ghost, bodyPaint);
 
-                sheenPaint.setColor(0x40FFFFFF);
-                c.drawCircle(cx - r * 0.22f, cy - r * 0.44f, r * 0.18f, sheenPaint);
+                sheenPaint.setColor(0x38FFFFFF);
+                c.drawCircle(cx - r * 0.22f, cy - r * 0.44f, r * 0.17f, sheenPaint);
 
-                eyePaint.setColor(Color.WHITE);
+                eyePaint.setColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
                 c.drawCircle(cx - r * 0.25f, cy - r * 0.12f, r * 0.15f, eyePaint);
                 c.drawCircle(cx + r * 0.25f, cy - r * 0.12f, r * 0.15f, eyePaint);
-                eyePaint.setColor(0xFF0E2A47);
+                eyePaint.setColor(Theme.isCurrentThemeDark() ? 0xFF0A192F : 0xFF0E2A47);
                 c.drawCircle(cx - r * 0.23f, cy - r * 0.11f, r * 0.08f, eyePaint);
                 c.drawCircle(cx + r * 0.27f, cy - r * 0.11f, r * 0.08f, eyePaint);
             }
@@ -340,20 +337,20 @@ public final class StgramDrawables {
         } catch (Throwable ignored) {}
         final int tgAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
         int presetAccent = tgAccent;
-        if (preset == 1) presetAccent = 0xFF1E88E5;
-        else if (preset == 2) presetAccent = 0xFF8E24AA;
-        else if (preset == 3) presetAccent = 0xFF00897B;
-        else if (preset == 4) presetAccent = 0xFFE53935;
-        else if (preset == 5) presetAccent = 0xFFFB8C00;
-        final boolean nativeTelegramStyle = true;
-        final int activeAccent = presetAccent;
+        if (preset == 1) presetAccent = Theme.getColor(Theme.key_avatar_backgroundBlue);
+        else if (preset == 2) presetAccent = Theme.getColor(Theme.key_avatar_backgroundViolet);
+        else if (preset == 3) presetAccent = Theme.getColor(Theme.key_avatar_backgroundGreen);
+        else if (preset == 4) presetAccent = Theme.getColor(Theme.key_avatar_backgroundRed);
+        else if (preset == 5) presetAccent = Theme.getColor(Theme.key_avatar_backgroundOrange);
+        final boolean isDark = Theme.isCurrentThemeDark();
+        final int activeAccent = presetAccent != 0 ? presetAccent : tgAccent;
         final int surfaceBg = Theme.getColor(Theme.key_windowBackgroundWhite);
         final int titleCol = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
         final int subCol = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
         final int emblemIconCol = activeAccent;
 
-        final int finalStart = Theme.multAlpha(activeAccent, preset == 0 ? 0.04f : 0.10f);
-        final int finalEnd = Theme.multAlpha(activeAccent, preset == 0 ? 0.13f : 0.24f);
+        final int finalStart = Theme.multAlpha(activeAccent, preset == 0 ? (isDark ? 0.07f : 0.03f) : (isDark ? 0.12f : 0.06f));
+        final int finalEnd = Theme.multAlpha(activeAccent, preset == 0 ? (isDark ? 0.16f : 0.10f) : (isDark ? 0.24f : 0.16f));
 
         FrameLayout outer = new FrameLayout(ctx);
         outer.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(8), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
@@ -370,17 +367,17 @@ public final class StgramDrawables {
             {
                 setWillNotDraw(false);
                 borderPaint.setStyle(Paint.Style.STROKE);
-                borderPaint.setStrokeWidth(Math.max(1.5f, AndroidUtilities.dp(0.8f)));
-                borderPaint.setColor(Theme.multAlpha(activeAccent, 0.24f));
+                borderPaint.setStrokeWidth(Math.max(1f, AndroidUtilities.dp(0.7f)));
+                borderPaint.setColor(Theme.multAlpha(activeAccent, isDark ? 0.22f : 0.16f));
                 ringPaint.setStyle(Paint.Style.STROKE);
-                ringPaint.setStrokeWidth(AndroidUtilities.dp(1.1f));
-                ringPaint.setColor(Theme.multAlpha(activeAccent, 0.14f));
+                ringPaint.setStrokeWidth(AndroidUtilities.dp(1f));
+                ringPaint.setColor(Theme.multAlpha(activeAccent, isDark ? 0.12f : 0.10f));
                 decoStroke.setStyle(Paint.Style.STROKE);
                 decoStroke.setStrokeCap(Paint.Cap.ROUND);
-                decoStroke.setStrokeWidth(AndroidUtilities.dp(2f));
-                decoStroke.setColor(Theme.multAlpha(activeAccent, 0.12f));
+                decoStroke.setStrokeWidth(AndroidUtilities.dp(1.8f));
+                decoStroke.setColor(Theme.multAlpha(activeAccent, isDark ? 0.11f : 0.09f));
                 decoFill.setStyle(Paint.Style.FILL);
-                decoFill.setColor(Theme.multAlpha(activeAccent, 0.09f));
+                decoFill.setColor(Theme.multAlpha(activeAccent, isDark ? 0.08f : 0.07f));
             }
 
             @Override
@@ -436,18 +433,18 @@ public final class StgramDrawables {
             pill.setText(badgeText);
             pill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
             pill.setTypeface(AndroidUtilities.bold());
-            pill.setTextColor(nativeTelegramStyle ? tgAccent : Color.WHITE);
+            pill.setTextColor(isDark ? Color.WHITE : activeAccent);
             pill.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(2), AndroidUtilities.dp(8), AndroidUtilities.dp(2));
             GradientDrawable pillBg = new GradientDrawable();
             pillBg.setCornerRadius(AndroidUtilities.dp(10));
-            pillBg.setColor(nativeTelegramStyle ? Theme.multAlpha(tgAccent, 0.14f) : 0x33FFFFFF);
+            pillBg.setColor(Theme.multAlpha(activeAccent, isDark ? 0.30f : 0.13f));
             pill.setBackground(pillBg);
-            col.addView(pill, LayoutHelper.createLinear(-2, -2, 0, 0, 0, 0, 4));
+            col.addView(pill, LayoutHelper.createLinear(-2, -2, 0, 0, 0, 0, 5));
         }
 
         TextView titleTv = new TextView(ctx);
         titleTv.setText(title);
-        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f);
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16.5f);
         titleTv.setTypeface(AndroidUtilities.bold());
         titleTv.setTextColor(titleCol);
         col.addView(titleTv);
@@ -455,8 +452,9 @@ public final class StgramDrawables {
         TextView subTv = new TextView(ctx);
         subTv.setText(subtitle);
         subTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        subTv.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
         subTv.setTextColor(subCol);
-        col.addView(subTv, LayoutHelper.createLinear(-1, -2, 0, 0, 2, 0, 0));
+        col.addView(subTv, LayoutHelper.createLinear(-1, -2, 0, 0, 3, 0, 0));
 
         row.addView(col, LayoutHelper.createLinear(0, -2, 1f));
         card.addView(row, LayoutHelper.createFrame(-1, -2));
@@ -472,7 +470,9 @@ public final class StgramDrawables {
         outer.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(8), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
 
         final int tgAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
-        final int ringColor = score >= 5 ? 0xFF2ECC71 : (score >= 3 ? 0xFFF39C12 : tgAccent);
+        final int ringColor = score >= 5
+                ? Theme.getColor(Theme.key_avatar_backgroundGreen)
+                : (score >= 3 ? Theme.getColor(Theme.key_avatar_backgroundOrange) : tgAccent);
         final int titleCol = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
         final int subCol = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
         final String statusTitle = score >= 5 ? "Maksimum Koruma" : (score >= 3 ? "Orta Koruma" : "Temel Koruma");
@@ -485,11 +485,8 @@ public final class StgramDrawables {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(AndroidUtilities.dp(16));
         bg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-        bg.setStroke(Math.max(1, AndroidUtilities.dp(0.8f)), Theme.multAlpha(ringColor, 0.28f));
+        bg.setStroke(Math.max(1, AndroidUtilities.dp(0.75f)), Theme.getColor(Theme.key_divider));
         card.setBackground(bg);
-        card.setClickable(true);
-        card.setForeground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 16, 16));
-        ScaleStateListAnimator.apply(card, 0.03f, 1.4f);
 
         View ring = new View(ctx) {
             private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -569,51 +566,67 @@ public final class StgramDrawables {
         FrameLayout outer = new FrameLayout(ctx);
         outer.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(6), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
 
+        final boolean darkTheme = Theme.isCurrentThemeDark();
+        final int surfaceCol = Theme.getColor(Theme.key_windowBackgroundWhite);
+        final int accentCol = Theme.getColor(Theme.key_featuredStickers_addButton);
+        final int bgStart = Theme.blendOver(surfaceCol, Theme.multAlpha(accentCol, darkTheme ? 0.14f : 0.06f));
+        final int bgEnd = Theme.blendOver(surfaceCol, Theme.multAlpha(accentCol, darkTheme ? 0.28f : 0.16f));
+        final int particleBaseCol = darkTheme ? 0xFFFFFFFF : accentCol;
+        final int borderCol = Theme.multAlpha(accentCol, darkTheme ? 0.25f : 0.18f);
+        final int labelTextCol = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
+
         View canvasCard = new View(ctx) {
             private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint textP = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final RectF rect = new RectF();
 
             {
+                border.setStyle(Paint.Style.STROKE);
+                border.setStrokeWidth(Math.max(1f, AndroidUtilities.dp(0.75f)));
+                border.setColor(borderCol);
                 stroke.setStyle(Paint.Style.STROKE);
                 stroke.setStrokeCap(Paint.Cap.ROUND);
                 stroke.setStrokeJoin(Paint.Join.ROUND);
                 fill.setStyle(Paint.Style.FILL);
-                textP.setColor(0xEEFFFFFF);
+                textP.setColor(labelTextCol);
                 textP.setTypeface(AndroidUtilities.bold());
                 textP.setTextSize(AndroidUtilities.dp(12.5f));
             }
 
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(84), MeasureSpec.EXACTLY));
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(88), MeasureSpec.EXACTLY));
             }
 
             @Override
             protected void onDraw(Canvas canvas) {
                 float w = getWidth();
                 float h = getHeight();
+                float rad = AndroidUtilities.dp(16);
                 rect.set(0, 0, w, h);
-                bg.setShader(new LinearGradient(0, 0, w, h, 0xFF0E1B30, 0xFF1F3B66, Shader.TileMode.CLAMP));
-                canvas.drawRoundRect(rect, AndroidUtilities.dp(16), AndroidUtilities.dp(16), bg);
+                bg.setShader(new LinearGradient(0, 0, w, h, bgStart, bgEnd, Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(rect, rad, rad, bg);
+                canvas.drawRoundRect(rect, rad, rad, border);
 
                 float[] xs = {0.10f, 0.24f, 0.40f, 0.56f, 0.72f, 0.87f};
-                float[] ys = {0.36f, 0.66f, 0.30f, 0.62f, 0.34f, 0.58f};
+                float[] ys = {0.34f, 0.62f, 0.28f, 0.58f, 0.32f, 0.54f};
                 float[] rs = {11f, 8f, 14f, 9f, 13f, 10f};
-                int[] alphas = {210, 145, 245, 160, 225, 185};
+                float[] alphas = {0.82f, 0.52f, 0.94f, 0.60f, 0.88f, 0.72f};
                 for (int i = 0; i < xs.length; i++) {
                     float r = AndroidUtilities.dp(rs[i]);
-                    stroke.setColor(Color.argb(alphas[i], 210, 235, 255));
+                    int pCol = Theme.multAlpha(particleBaseCol, alphas[i]);
+                    stroke.setColor(pCol);
                     stroke.setStrokeWidth(Math.max(2f, r * 0.16f));
-                    fill.setColor(Color.argb(alphas[i], 210, 235, 255));
+                    fill.setColor(pCol);
                     drawShape(canvas, shapeType, w * xs[i], h * ys[i], r, stroke, fill);
                 }
-                canvas.drawText("Aktif Çizim: " + label, AndroidUtilities.dp(14), h - AndroidUtilities.dp(10), textP);
+                canvas.drawText("Aktif Çizim: " + label, AndroidUtilities.dp(14), h - AndroidUtilities.dp(11), textP);
             }
         };
-        outer.addView(canvasCard, LayoutHelper.createFrame(-1, 84));
+        outer.addView(canvasCard, LayoutHelper.createFrame(-1, 88));
         return outer;
     }
 
@@ -647,7 +660,7 @@ public final class StgramDrawables {
         box.addView(top);
 
         final float frac = maxCount > 0 ? Math.max(0.04f, Math.min(1f, (float) count / (float) maxCount)) : 0.04f;
-        final int barAccent = spamCount > 0 ? 0xFFE74C3C : Theme.getColor(Theme.key_featuredStickers_addButton);
+        final int barAccent = spamCount > 0 ? Theme.getColor(Theme.key_text_RedRegular) : Theme.getColor(Theme.key_featuredStickers_addButton);
         final int trackCol = Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 0.16f);
 
         View bar = new View(ctx) {
@@ -678,15 +691,15 @@ public final class StgramDrawables {
      * Interactive Canvas-drawn Card Theme Palette selector (zero emojis).
      */
     public static View createPaletteSelectorCard(Context ctx, final int selectedPreset, final Runnable onSelected) {
-        final String[] names = {"Telegram Uyumlu", "Okyanus", "Gece Moru", "Zümrüt", "Kızıl Alev", "Kehribar"};
+        final String[] names = {"Telegram Teması (Otomatik)", "Okyanus", "Gece Moru", "Zümrüt", "Kızıl Alev", "Kehribar"};
         final int tgAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
         final int[][] grads = {
-                {tgAccent, Theme.multAlpha(tgAccent, 0.72f)},
-                {0xFF0B3D91, 0xFF1E88E5},
-                {0xFF311B92, 0xFF7B1FA2},
-                {0xFF004D40, 0xFF00897B},
-                {0xFF8E0000, 0xFFE53935},
-                {0xFFB26A00, 0xFFFFA000}
+                {Theme.getColor(Theme.key_actionBarDefault), tgAccent},
+                {Theme.getColor(Theme.key_avatar_backgroundBlue), Theme.getColor(Theme.key_avatar_background2Blue)},
+                {Theme.getColor(Theme.key_avatar_backgroundViolet), Theme.getColor(Theme.key_avatar_background2Violet)},
+                {Theme.getColor(Theme.key_avatar_backgroundGreen), Theme.getColor(Theme.key_avatar_background2Green)},
+                {Theme.getColor(Theme.key_avatar_backgroundRed), Theme.getColor(Theme.key_avatar_background2Red)},
+                {Theme.getColor(Theme.key_avatar_backgroundOrange), Theme.getColor(Theme.key_avatar_background2Orange)}
         };
 
         LinearLayout wrap = new LinearLayout(ctx);
@@ -801,14 +814,22 @@ public final class StgramDrawables {
             top.setGravity(Gravity.CENTER_VERTICAL);
 
             View dot = new View(ctx) {
+                private final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
                 private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-                { p.setColor(accent); }
+                {
+                    halo.setColor(Theme.multAlpha(accent, 0.22f));
+                    p.setColor(accent);
+                }
                 @Override
                 protected void onDraw(Canvas c) {
-                    c.drawCircle(getWidth() * 0.5f, getHeight() * 0.5f, Math.min(getWidth(), getHeight()) * 0.45f, p);
+                    float cx = getWidth() * 0.5f;
+                    float cy = getHeight() * 0.5f;
+                    float r = Math.min(cx, cy);
+                    c.drawCircle(cx, cy, r, halo);
+                    c.drawCircle(cx, cy, r * 0.58f, p);
                 }
             };
-            top.addView(dot, LayoutHelper.createLinear(9, 9, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
+            top.addView(dot, LayoutHelper.createLinear(12, 12, Gravity.CENTER_VERTICAL, 0, 0, 5, 0));
 
             TextView titleTv = new TextView(ctx);
             titleTv.setText(titles[i]);
@@ -1193,7 +1214,14 @@ public final class StgramDrawables {
         head.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         card.addView(head, LayoutHelper.createLinear(-2, -2, 0, 0, 0, 10));
 
-        final int[] cols = {0xFF1E88E5, 0xFF00ACC1, 0xFF8E24AA, 0xFF43A047, 0xFFFB8C00, 0xFFE53935};
+        final int[] cols = {
+                Theme.getColor(Theme.key_avatar_backgroundBlue),
+                Theme.getColor(Theme.key_avatar_backgroundCyan),
+                Theme.getColor(Theme.key_avatar_backgroundViolet),
+                Theme.getColor(Theme.key_avatar_backgroundGreen),
+                Theme.getColor(Theme.key_avatar_backgroundOrange),
+                Theme.getColor(Theme.key_avatar_backgroundRed)
+        };
         final int n = Math.min(labels.length, Math.min(counts.length, 6));
         final int safeMax = Math.max(1, maxCount);
 

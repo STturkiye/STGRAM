@@ -150,7 +150,11 @@ public class StorageDashboardFragment extends BasePreferencesActivityExtended {
                     Math.max(1024L, cacheBytes),
                     Math.max(512L, prefsBytes)
             };
-            int[] cols = {0xFF1E88E5, 0xFF00ACC1, 0xFFF39C12};
+            int[] cols = {
+                    org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_featuredStickers_addButton),
+                    org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_avatar_backgroundCyan),
+                    org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_avatar_backgroundOrange)
+            };
             items.add(UItem.asCustom(ID_BAR, StgramDrawables.createSegmentedStorageBar(ctx, labels, vals, cols)).setTransparent(true));
         }
 

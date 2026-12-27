@@ -56,7 +56,9 @@ public class PopupSwipeBackLayout extends FrameLayout {
     private float overrideForegroundHeight;
     private ValueAnimator foregroundAnimator;
 
+    private int currentBackgroundIndex = 0;
     private int currentForegroundIndex = -1;
+    private final ArrayList<Integer> backStack = new ArrayList<>();
     private AnimationNotificationsLocker notificationsLocker = new AnimationNotificationsLocker();
     Theme.ResourcesProvider resourcesProvider;
 
@@ -79,7 +81,7 @@ public class PopupSwipeBackLayout extends FrameLayout {
             @Override
             public boolean onScroll(MotionEvent e1, MotionEvent e2, float distanceX, float distanceY) {
                 if (!isProcessingSwipe && !isSwipeDisallowed) {
-                    if (!isSwipeBackDisallowed && transitionProgress == 1 && distanceX <= -touchSlop && Math.abs(distanceX) >= Math.abs(distanceY * 1.5f) && !isDisallowedView(e2, getChildAt(transitionProgress > 0.5f ? 1 : 0))) {
+                    if (!isSwipeBackDisallowed && transitionProgress == 1 && distanceX <= -touchSlop && Math.abs(distanceX) >= Math.abs(distanceY * 1.5f) && !isDisallowedView(e2, getChildAt(transitionProgress > 0.5f && currentForegroundIndex >= 0 && currentForegroundIndex < getChildCount() ? currentForegroundIndex : currentBackgroundIndex))) {
                         isProcessingSwipe = true;
 
                         MotionEvent c = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0);
@@ -148,7 +150,7 @@ public class PopupSwipeBackLayout extends FrameLayout {
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
         int i = indexOfChild(child);
         if (foregroundOnGlass) {
-            final View foreground = i == 0 && transitionProgress > 0 && currentForegroundIndex > 0 && currentForegroundIndex < getChildCount() ? getChildAt(currentForegroundIndex) : null;
+            final View foreground = i == currentBackgroundIndex && transitionProgress > 0 && currentForegroundIndex >= 0 && currentForegroundIndex != currentBackgroundIndex && currentForegroundIndex < getChildCount() ? getChildAt(currentForegroundIndex) : null;
             if (foreground == null) {
                 return super.drawChild(canvas, child, drawingTime);
             }
@@ -168,7 +170,7 @@ public class PopupSwipeBackLayout extends FrameLayout {
             return b;
         }
         int s = canvas.save();
-        if (i != 0) {
+        if (i != currentBackgroundIndex) {
             if (foregroundDrawable != null) {
                 foregroundDrawable.setBounds((int) child.getX(), 0, (int) (child.getX() + child.getMeasuredWidth()), getMeasuredHeight());
                 foregroundDrawable.draw(canvas);
@@ -182,7 +184,7 @@ public class PopupSwipeBackLayout extends FrameLayout {
             }
         }
         boolean b = super.drawChild(canvas, child, drawingTime);
-        if (i == 0) {
+        if (i == currentBackgroundIndex) {
             overlayPaint.setAlpha((int) (transitionProgress * 0x40));
             canvas.drawRect(0, 0, getWidth(), getHeight(), overlayPaint);
         }
@@ -209,7 +211,11 @@ public class PopupSwipeBackLayout extends FrameLayout {
             lastTransitionProgress = transitionProgress;
         }
 
-        View backgroundView = getChildAt(0);
+        if (getChildCount() == 0) {
+            return;
+        }
+        int bgIdx = (currentBackgroundIndex >= 0 && currentBackgroundIndex < getChildCount()) ? currentBackgroundIndex : 0;
+        View backgroundView = getChildAt(bgIdx);
         View foregroundView = null;
         if (currentForegroundIndex >= 0 && currentForegroundIndex < getChildCount()) {
             foregroundView = getChildAt(currentForegroundIndex);
@@ -220,6 +226,8 @@ public class PopupSwipeBackLayout extends FrameLayout {
         backgroundView.setScaleY(bSc);
         if (foregroundView != null) {
             foregroundView.setTranslationX((1f - transitionProgress) * getWidth());
+            foregroundView.setScaleX(1f);
+            foregroundView.setScaleY(1f);
         }
         invalidateVisibility();
 
@@ -280,7 +288,8 @@ public class PopupSwipeBackLayout extends FrameLayout {
             return super.dispatchTouchEvent(ev);
         }
 
-        View bv = getChildAt(0);
+        int bgIdx = (currentBackgroundIndex >= 0 && currentBackgroundIndex < getChildCount()) ? currentBackgroundIndex : 0;
+        View bv = getChildAt(bgIdx);
         View fv = getChildAt(currentForegroundIndex);
 
         View target = transitionProgress > 0.5f ? fv : bv;
@@ -355,7 +364,19 @@ public class PopupSwipeBackLayout extends FrameLayout {
                 notificationsLocker.unlock();
                 transitionProgress = f;
                 if (f <= 0) {
-                    currentForegroundIndex = -1;
+                    if (!backStack.isEmpty()) {
+                        int prevBg = backStack.remove(backStack.size() - 1);
+                        currentForegroundIndex = currentBackgroundIndex;
+                        currentBackgroundIndex = prevBg;
+                        overrideForegroundHeight = overrideHeightIndex.get(currentForegroundIndex);
+                        transitionProgress = 1f;
+                        toProgress = 1f;
+                        lastTransitionProgress = 1f;
+                        lastToProgress = 1f;
+                    } else {
+                        currentBackgroundIndex = 0;
+                        currentForegroundIndex = -1;
+                    }
                 }
                 invalidateTransforms();
                 isAnimationInProgress = false;
@@ -388,9 +409,34 @@ public class PopupSwipeBackLayout extends FrameLayout {
         if (isAnimationInProgress) {
             return;
         }
+        backStack.clear();
+        currentBackgroundIndex = 0;
         currentForegroundIndex = viewIndex;
         overrideForegroundHeight = overrideHeightIndex.get(viewIndex);
         animateToState(1, 0);
+    }
+
+    /**
+     * Smoothly pushes a nested sub-page using Telegram's exact native swipe-back morph & parallax animation.
+     */
+    public void pushForeground(int viewIndex) {
+        if (isAnimationInProgress || viewIndex < 0 || viewIndex >= getChildCount()) {
+            return;
+        }
+        if (currentForegroundIndex >= 0 && currentForegroundIndex < getChildCount() && transitionProgress >= 0.99f) {
+            backStack.add(currentBackgroundIndex);
+            currentBackgroundIndex = currentForegroundIndex;
+            currentForegroundIndex = viewIndex;
+            overrideForegroundHeight = overrideHeightIndex.get(viewIndex);
+            transitionProgress = 0f;
+            toProgress = 0f;
+            lastTransitionProgress = 0f;
+            lastToProgress = 0f;
+            invalidateTransforms();
+            animateToState(1, 0);
+        } else {
+            openForeground(viewIndex);
+        }
     }
 
     public void closeForeground() {
@@ -402,8 +448,17 @@ public class PopupSwipeBackLayout extends FrameLayout {
             return;
         }
         if (!animated) {
+            backStack.clear();
+            currentBackgroundIndex = 0;
             currentForegroundIndex = -1;
             transitionProgress = 0;
+            overrideForegroundHeight = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View ch = getChildAt(i);
+                ch.setTranslationX(0f);
+                ch.setScaleX(1f);
+                ch.setScaleY(1f);
+            }
             invalidateTransforms();
             return;
         } else {
@@ -460,7 +515,8 @@ public class PopupSwipeBackLayout extends FrameLayout {
         if (getChildCount() == 0) {
             return;
         }
-        View backgroundView = getChildAt(0);
+        int bgIdx = (currentBackgroundIndex >= 0 && currentBackgroundIndex < getChildCount()) ? currentBackgroundIndex : 0;
+        View backgroundView = getChildAt(bgIdx);
         float fY = backgroundView.getTop(), fW = backgroundView.getMeasuredWidth(), fH = backgroundView.getMeasuredHeight();
         float y, w, h;
         if (currentForegroundIndex == -1 || currentForegroundIndex >= getChildCount()) {
@@ -535,10 +591,11 @@ public class PopupSwipeBackLayout extends FrameLayout {
      * Invalidates view transforms
      */
     private void invalidateVisibility() {
+        int bgIdx = (currentBackgroundIndex >= 0 && currentBackgroundIndex < getChildCount()) ? currentBackgroundIndex : 0;
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
 
-            if (i == 0) {
+            if (i == bgIdx) {
                 if (transitionProgress == 1 && child.getVisibility() != INVISIBLE)
                     child.setVisibility(INVISIBLE);
                 if (transitionProgress != 1 && child.getVisibility() != VISIBLE)

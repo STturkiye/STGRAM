@@ -333,7 +333,7 @@ public class Localization {
             FILTERS_ABOUT = "Filtreler regex desenine uyan mesajları gizler. Desen yazmak için regex101.com kullanabilirsiniz.";
             COPY_FILTER = "Filtreyi kopyala";
             COPIED = "Kopyalandı";
-            READ_MESSAGE = "Okundu yap";
+            READ_MESSAGE = "Mesajı oku";
             FINALLY_REMOVE_ALL_DELETED_MESSAGES = "Tüm silinen mesajlar kalıcı olarak silinsin mi?";
             DELETE = "Sil";
             VIEW_DELETED = "Silinenleri görüntüle";

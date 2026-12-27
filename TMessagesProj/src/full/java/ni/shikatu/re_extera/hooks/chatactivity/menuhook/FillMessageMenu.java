@@ -81,10 +81,29 @@ public class FillMessageMenu extends XC_MethodHook {
         }
         boolean hideReading = Settings.getHideReadingWithGhost() || SendRequest.getCurrentReadingStatus() == -1;
         boolean alwaysRead = SendRequest.getCurrentReadingStatus() == 1;
+        int serverReadMax = ni.shikatu.re_extera.utils.ServerReadTracker.get(msgObj.currentAccount, msgObj.getDialogId());
+        if (serverReadMax <= 0) {
+            try {
+                org.telegram.messenger.MessagesController mc = org.telegram.messenger.MessagesController.getInstance(msgObj.currentAccount);
+                if (mc != null) {
+                    TLRPC.Dialog d = mc.getDialog(msgObj.getDialogId());
+                    if (d != null && d.read_inbox_max_id > 0) {
+                        serverReadMax = d.read_inbox_max_id;
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
         int markedReadMaxId = Settings.getMarkedReadMsgId(msgObj.getDialogId());
+        int effectiveReadMax = Math.max(serverReadMax, markedReadMaxId);
+        boolean unreadOnServer = effectiveReadMax > 0
+                ? (msgObj.getId() > effectiveReadMax)
+                : msgObj.isUnread();
         boolean alreadyMarkedRead = markedReadMaxId > 0 && msgObj.getId() <= markedReadMaxId;
-        boolean needsReadButton = !alreadyMarkedRead && (((hideReading && !alwaysRead) && msgObj.isUnread()) || (oneTime && msgObj.isUnread()));
-        if (needsReadButton && !msgObj.isOut()) {
+        boolean needsReadButton = !alreadyMarkedRead && !msgObj.isOut() && msgObj.getId() > 0 && (
+                ((hideReading && !alwaysRead) && (msgObj.isUnread() || unreadOnServer))
+                || (oneTime && (msgObj.isUnread() || unreadOnServer))
+        );
+        if (needsReadButton) {
             icons.add(0, Integer.valueOf(Res.drawable("msg_markread", R.drawable.msg_markread)));
             items.add(0, Localization.READ_MESSAGE);
             options.add(0, Integer.valueOf(ProcessSelectedOption.OPT_READ_MESSAGE));

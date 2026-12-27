@@ -146,11 +146,17 @@ public class SnowflakesEffect {
         }
     }
 
-    private void updateParticles(long dt) {
+    private void updateParticles(long dt, int maxHeight) {
         int count = particles.size();
+        final int speedPreset = com.exteragram.messenger.plugins.PluginsController.getSnowSpeed();
+        final float speedMul = speedPreset == 0 ? 0.65f : (speedPreset == 2 ? 1.45f : 1.0f);
+        final float dpiNorm = Math.max(0.75f, Math.min(1.55f, AndroidUtilities.density * 0.42f));
+        final float stepScale = dt * speedMul * dpiNorm / 500.0f;
+        final float dtSec = (dt / 1000.0f) * speedMul;
+        final float maxY = maxHeight > 0 ? (maxHeight + dp(16)) : Float.MAX_VALUE;
         for (int a = 0; a < count; a++) {
             Particle particle = particles.get(a);
-            if (particle.currentTime >= particle.lifeTime) {
+            if (particle.currentTime >= particle.lifeTime || particle.y > maxY) {
                 if (freeParticles.size() < 40) {
                     freeParticles.add(particle);
                 }
@@ -168,19 +174,16 @@ public class SnowflakesEffect {
             } else {
                 if (particle.currentTime < 450.0f) {
                     particle.alpha = CubicBezierInterpolator.EASE_OUT.getInterpolation(particle.currentTime / 450.0f);
-                } else if (particle.lifeTime - particle.currentTime < 1800) {
-                    particle.alpha = CubicBezierInterpolator.EASE_OUT.getInterpolation((particle.lifeTime - particle.currentTime) / 1800.0f);
+                } else if (particle.lifeTime - particle.currentTime < 1600) {
+                    particle.alpha = CubicBezierInterpolator.EASE_BOTH.getInterpolation((particle.lifeTime - particle.currentTime) / 1600.0f);
                 } else {
                     particle.alpha = 1.0f;
                 }
             }
-            int speedPreset = com.exteragram.messenger.plugins.PluginsController.getSnowSpeed();
-            float speedMul = speedPreset == 0 ? 0.65f : (speedPreset == 2 ? 1.45f : 1.0f);
-            float dtSec = (dt / 1000.0f) * speedMul;
             particle.swayPhase += particle.swaySpeed * dtSec;
             float swayDx = (float) Math.sin(particle.swayPhase) * particle.swayAmp;
-            particle.x += (particle.vx * particle.velocity + swayDx) * dt * speedMul / 500.0f;
-            particle.y += particle.vy * particle.velocity * dt * speedMul / 500.0f;
+            particle.x += (particle.vx * particle.velocity + swayDx) * stepScale;
+            particle.y += particle.vy * particle.velocity * stepScale;
             particle.currentTime += dt;
         }
     }
@@ -302,7 +305,7 @@ public class SnowflakesEffect {
 
         long newTime = SystemClock.elapsedRealtime();
         long dt = Utilities.clamp(newTime - lastAnimationTime, 33, 0);
-        updateParticles(dt);
+        updateParticles(dt, parent.getMeasuredHeight());
         lastAnimationTime = newTime;
         parent.invalidate();
     }

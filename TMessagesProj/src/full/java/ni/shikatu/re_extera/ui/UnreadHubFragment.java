@@ -136,10 +136,11 @@ public class UnreadHubFragment extends BasePreferencesActivityExtended {
 
             String[] mTitles = {"Kişisel", "Gruplar", "Kanallar"};
             String[] mVals = {String.valueOf(countPrivate), String.valueOf(countGroups), String.valueOf(countChannels)};
+            int activeCol = org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_avatar_backgroundGreen);
             int[] mCols = {
-                    activeFilter == 1 ? 0xFF2ECC71 : 0xFF1E88E5,
-                    activeFilter == 2 ? 0xFF2ECC71 : 0xFF8E24AA,
-                    activeFilter == 3 ? 0xFF2ECC71 : 0xFF00897B
+                    activeFilter == 1 ? activeCol : org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_featuredStickers_addButton),
+                    activeFilter == 2 ? activeCol : org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_avatar_backgroundViolet),
+                    activeFilter == 3 ? activeCol : org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_avatar_backgroundCyan)
             };
             Runnable[] mClicks = {
                     new Runnable() { @Override public void run() { activeFilter = (activeFilter == 1 ? 0 : 1); reload(); } },

@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.17",
+                    "Orijinal Telegram 3-Nokta Animasyonu, Mesajı Oku Düzeltmesi ve Tam Tema Uyumu",
+                    "Sohbet 3-nokta STGRAM alt kategorileri orijinal Telegram PopupSwipeBackLayout çok katmanlı kayma + Liquid Glass cam genişleme ve parmakla geri kaydırma animasyonuna geçirildi; Mesajı Oku butonu hem sunucu okunma takibi (ServerReadTracker) ile mesaj menüsünde hem de 3-nokta STGRAM menüsünün en üstünde kesin görünecek şekilde eklendi; tüm kartlar, önizlemeler, grafikler ve ayar ikonları aktif Telegram temasına (Açık/Koyu/Monet) tam uyumlu hâle getirildi; kar/parçacık ve liste kaydırma animasyonları pürüzsüzleştirildi."
+            },
+            {
                     "13.2.2.16",
                     "Parçacık Hız & Yoğunluk Stüdyosu, Canvas Dağılım Grafiği ve Mesaj Link/ID Kopyalama",
                     "120Hz kar/parçacık motoru için canlı hız (0.65x / 1.0x / 1.45x) ve yoğunluk (%42 / %72 / %100) BottomSheet ayarları, Sohbet İstatistikleri içinde en aktif 6 yazarın dikey Canvas çubuk dağılım grafiği ve mesaj menüsünde tek tıkla Mesaj Bağlantısı / ID Kopyala."
@@ -213,7 +218,6 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
         card.addView(descTv);
         card.setClickable(true);
         card.setForeground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 14, 14));
-        org.telegram.ui.Components.ScaleStateListAnimator.apply(card, 0.025f, 1.4f);
 
         row.addView(card, LayoutHelper.createLinear(0, -2, 1f));
         return row;

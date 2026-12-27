@@ -140,10 +140,10 @@ public class FragmentCreate extends XC_MethodHook {
         Context context = thisObject.getContext();
         final ExceptionsPopupWrapper exceptionsPopupWrapper = new ExceptionsPopupWrapper(context, headerItem.getPopupLayout().getSwipeBack(), new AnonymousClass1(headerItem, context, currentAccount, dialog_id, thisObject), thisObject.getResourceProvider());
         final ActionBarMenuSubItem exceptionsItem = headerItem.addSwipeBackItem(Res.drawable("filled_giveaway_premium", R.drawable.filled_giveaway_premium), (Drawable) null, MENU_ITEM_TEXT, exceptionsPopupWrapper.windowLayout);
+        exceptionsPopupWrapper.attachSubPages(headerItem.getPopupLayout());
         exceptionsItem.setOnClickListener(new View.OnClickListener() { 
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
-                exceptionsPopupWrapper.showCategory(0, false);
                 exceptionsItem.openSwipeBack();
             }
         });
@@ -168,6 +168,36 @@ public class FragmentCreate extends XC_MethodHook {
         @Override // ni.shikatu.re_extera.utils.ExceptionsPopupWrapper.Callback
         public void dismiss() {
             this.val$headerItem.toggleSubMenu();
+        }
+
+        @Override // ni.shikatu.re_extera.utils.ExceptionsPopupWrapper.Callback
+        public void markChatRead() {
+            try {
+                org.telegram.messenger.MessagesController mc = org.telegram.messenger.MessagesController.getInstance(this.val$currentAccount);
+                if (mc == null) {
+                    return;
+                }
+                org.telegram.tgnet.TLRPC.Dialog dialog = mc.getDialog(this.val$dialog_id);
+                int topId = dialog != null ? dialog.top_message : 0;
+                if (topId <= 0) {
+                    Integer cached = mc.dialogs_read_inbox_max.get(this.val$dialog_id);
+                    if (cached != null && cached.intValue() > 0) {
+                        topId = cached.intValue();
+                    }
+                }
+                if (topId > 0) {
+                    org.telegram.tgnet.TLRPC.InputPeer peer = mc.getInputPeer(this.val$dialog_id);
+                    ni.shikatu.re_extera.settings.Settings.setMarkedReadMsgId(this.val$dialog_id, topId);
+                    InternalUtils.sendReadMessage(this.val$currentAccount, peer, topId, true);
+                    org.telegram.ui.Components.BulletinFactory.of(this.val$thisObject)
+                            .createSimpleBulletin(org.telegram.messenger.R.raw.info, "Sohbet sunucuda okundu olarak işaretlendi.")
+                            .show();
+                } else {
+                    org.telegram.ui.Components.BulletinFactory.of(this.val$thisObject)
+                            .createSimpleBulletin(org.telegram.messenger.R.raw.info, "Okunacak yeni mesaj bulunamadı.")
+                            .show();
+                }
+            } catch (Throwable ignored) {}
         }
 
         @Override // ni.shikatu.re_extera.utils.ExceptionsPopupWrapper.Callback

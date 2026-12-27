@@ -87,20 +87,31 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         }
     }
 
+    private static Drawable loadTintedIcon(Context context, String resName, int fallbackRes, int sizePx, int tintColor) {
+        Drawable raw = ContextCompat.getDrawable(context, Res.drawable(resName, fallbackRes));
+        Drawable d = DrawableUtils.resize(context.getResources(), raw, sizePx, sizePx);
+        if (d != null) {
+            d = d.mutate();
+            d.setColorFilter(new android.graphics.PorterDuffColorFilter(tintColor, android.graphics.PorterDuff.Mode.MULTIPLY));
+        }
+        return d;
+    }
+
     @Override
     public View createView(Context context) {
         Localization.updateStrings();
         int sizeDp = AndroidUtilities.dp(ICON_SIZE);
-        this.ghostIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("ghost", R.drawable.ghost)), sizeDp, sizeDp);
-        this.deletedIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("menu_hide_gift", R.drawable.menu_hide_gift)), sizeDp, sizeDp);
-        this.filtersIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_folders", R.drawable.msg_folders)), sizeDp, sizeDp);
-        this.shadowbanIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_block", R.drawable.msg_block)), sizeDp, sizeDp);
-        this.chatsIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_discussion", R.drawable.msg_discussion)), sizeDp, sizeDp);
-        this.visitsIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_recent", R.drawable.msg_recent)), sizeDp, sizeDp);
-        this.mentionsIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_mention", R.drawable.msg_mention)), sizeDp, sizeDp);
-        this.statsIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_stats", R.drawable.msg_stats)), sizeDp, sizeDp);
-        this.customizationIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_theme", R.drawable.msg_theme)), sizeDp, sizeDp);
-        this.additionalIcon = DrawableUtils.resize(context.getResources(), ContextCompat.getDrawable(context, Res.drawable("msg_archive", R.drawable.msg_archive)), sizeDp, sizeDp);
+        int iconTint = Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon);
+        this.ghostIcon = loadTintedIcon(context, "ghost", R.drawable.ghost, sizeDp, iconTint);
+        this.deletedIcon = loadTintedIcon(context, "menu_hide_gift", R.drawable.menu_hide_gift, sizeDp, iconTint);
+        this.filtersIcon = loadTintedIcon(context, "msg_folders", R.drawable.msg_folders, sizeDp, iconTint);
+        this.shadowbanIcon = loadTintedIcon(context, "msg_block", R.drawable.msg_block, sizeDp, iconTint);
+        this.chatsIcon = loadTintedIcon(context, "msg_discussion", R.drawable.msg_discussion, sizeDp, iconTint);
+        this.visitsIcon = loadTintedIcon(context, "msg_recent", R.drawable.msg_recent, sizeDp, iconTint);
+        this.mentionsIcon = loadTintedIcon(context, "msg_mention", R.drawable.msg_mention, sizeDp, iconTint);
+        this.statsIcon = loadTintedIcon(context, "msg_stats", R.drawable.msg_stats, sizeDp, iconTint);
+        this.customizationIcon = loadTintedIcon(context, "msg_theme", R.drawable.msg_theme, sizeDp, iconTint);
+        this.additionalIcon = loadTintedIcon(context, "msg_archive", R.drawable.msg_archive, sizeDp, iconTint);
         View v = super.createView(context);
         if (this.actionBar != null) {
             org.telegram.ui.ActionBar.ActionBarMenu menu = this.actionBar.createMenu();
@@ -246,9 +257,9 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
             String[] mTitles = {"Hayalet", "Koruma", "Kasa / Yer İmi"};
             String[] mVals = {ghostOn ? "AKTİF" : "PASİF", score + " / 6", lockCount + " / " + bmCount};
             int[] mCols = {
-                    ghostOn ? 0xFF2ECC71 : 0xFF7F8C8D,
-                    score >= 5 ? 0xFF2ECC71 : (score >= 3 ? 0xFFF39C12 : 0xFF3498DB),
-                    0xFF1E88E5
+                    ghostOn ? Theme.getColor(Theme.key_avatar_backgroundGreen) : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText),
+                    score >= 5 ? Theme.getColor(Theme.key_avatar_backgroundGreen) : (score >= 3 ? Theme.getColor(Theme.key_avatar_backgroundOrange) : Theme.getColor(Theme.key_featuredStickers_addButton)),
+                    Theme.getColor(Theme.key_featuredStickers_addButton)
             };
             Runnable[] mClicks = {
                     new Runnable() { @Override public void run() { presentFragment(new GhostFragment()); } },
@@ -258,7 +269,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
             items.add(UItemUtils.setTransparent(UItem.asCustom(90002, StgramDrawables.createDashboardMetricsRow(mCtx, mTitles, mVals, mCols, mClicks)), true));
         }
 
-        int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4);
+        int accent = Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon);
 
         items.add(UItem.asShadow());
         items.add(UItem.asHeader("Gizlilik ve Koruma"));

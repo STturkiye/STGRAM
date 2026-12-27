@@ -30,11 +30,22 @@ public final class ChatUtilityBox {
     private ChatUtilityBox() {}
 
     public static void show(final ChatActivity chatActivity) {
-        if (chatActivity == null || chatActivity.getParentActivity() == null) return;
-        final Context ctx = chatActivity.getParentActivity();
+        showInternal(chatActivity, chatActivity);
+    }
+
+    /**
+     * Standalone launcher for Settings -> Geliştirici ve Mini Araçlar (copies results to clipboard).
+     */
+    public static void showStandalone(final org.telegram.ui.ActionBar.BaseFragment hostFragment) {
+        showInternal(hostFragment, hostFragment instanceof ChatActivity ? (ChatActivity) hostFragment : null);
+    }
+
+    private static void showInternal(final org.telegram.ui.ActionBar.BaseFragment hostFragment, final ChatActivity chatActivity) {
+        if (hostFragment == null || hostFragment.getParentActivity() == null) return;
+        final Context ctx = hostFragment.getParentActivity();
         CharSequence[] items = {
                 "Hızlı Hesap Makinesi (İfade Hesapla)",
-                "Şu Anki Tarih ve Saat Damgası Ekle",
+                "Şu Anki Tarih ve Saat Damgası",
                 "Unix Zaman Damgası (Epoch) Kopyala",
                 "Güçlü Parola Üret (16 Karakter)",
                 "6 Haneli Rastgele PIN / Kod Üret",
@@ -48,52 +59,52 @@ public final class ChatUtilityBox {
                 R.drawable.msg_info,
                 R.drawable.msg_copy
         };
-        BottomSheet.Builder sheet = new BottomSheet.Builder(ctx, false, chatActivity.getResourceProvider());
-        sheet.setTitle("Sohbet Araç Kutusu", true);
+        BottomSheet.Builder sheet = new BottomSheet.Builder(ctx, false, hostFragment.getResourceProvider());
+        sheet.setTitle("Mini Araç Kutusu", true);
         sheet.setItems(items, icons, new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 switch (which) {
                     case 0:
-                        showCalculator(chatActivity);
+                        showCalculator(hostFragment, chatActivity);
                         break;
                     case 1: {
                         String ts = new SimpleDateFormat("dd.MM.yyyy HH:mm:ss", new Locale("tr", "TR")).format(new Date());
-                        insertOrCopy(chatActivity, ts, "Tarih/saat damgası eklendi.");
+                        insertOrCopy(hostFragment, chatActivity, ts, "Tarih/saat damgası: " + ts);
                         break;
                     }
                     case 2: {
                         String epoch = String.valueOf(System.currentTimeMillis() / 1000L);
                         AndroidUtilities.addToClipboard(epoch);
-                        showCopy(chatActivity, "Unix epoch kopyalandı: " + epoch);
+                        showCopy(hostFragment, "Unix epoch kopyalandı: " + epoch);
                         break;
                     }
                     case 3: {
                         String pass = generatePassword(16);
                         AndroidUtilities.addToClipboard(pass);
-                        showCopy(chatActivity, "Güçlü parola kopyalandı: " + pass);
+                        showCopy(hostFragment, "Güçlü parola kopyalandı: " + pass);
                         break;
                     }
                     case 4: {
                         int pin = 100000 + SECURE_RANDOM.nextInt(900000);
                         String code = String.valueOf(pin);
-                        insertOrCopy(chatActivity, code, "6 haneli rastgele kod eklendi.");
+                        insertOrCopy(hostFragment, chatActivity, code, "6 haneli rastgele kod: " + code);
                         break;
                     }
                     case 5: {
                         String u = UUID.randomUUID().toString();
                         AndroidUtilities.addToClipboard(u);
-                        showCopy(chatActivity, "UUID kopyalandı.");
+                        showCopy(hostFragment, "UUID kopyalandı.");
                         break;
                     }
                 }
             }
         });
-        chatActivity.showDialog(sheet.create());
+        hostFragment.showDialog(sheet.create());
     }
 
-    private static void showCalculator(final ChatActivity chatActivity) {
-        final Context ctx = chatActivity.getParentActivity();
+    private static void showCalculator(final org.telegram.ui.ActionBar.BaseFragment hostFragment, final ChatActivity chatActivity) {
+        final Context ctx = hostFragment.getParentActivity();
         if (ctx == null) return;
         final EditTextBoldCursor input = new EditTextBoldCursor(ctx);
         input.setBackground(Theme.createEditTextDrawable(ctx, false));
@@ -108,7 +119,7 @@ public final class ChatUtilityBox {
         new AlertDialog.Builder(ctx)
                 .setTitle("Hızlı Hesap Makinesi")
                 .setView(wrap)
-                .setPositiveButton("Hesapla ve Ekle", (d, w) -> {
+                .setPositiveButton(chatActivity != null ? "Hesapla ve Ekle" : "Hesapla ve Kopyala", (d, w) -> {
                     String expr = input.getText().toString().trim().replace(",", ".");
                     if (expr.isEmpty()) return;
                     try {
@@ -116,10 +127,10 @@ public final class ChatUtilityBox {
                         String formatted = (val == Math.rint(val) && Math.abs(val) < 1e15)
                                 ? String.valueOf((long) val)
                                 : String.format(Locale.US, "%.4f", val).replaceAll("0+$", "").replaceAll("\\.$", "");
-                        insertOrCopy(chatActivity, expr + " = " + formatted, "Sonuç: " + formatted);
+                        insertOrCopy(hostFragment, chatActivity, expr + " = " + formatted, "Sonuç: " + formatted);
                     } catch (Throwable t) {
                         try {
-                            BulletinFactory.of(chatActivity).createErrorBulletin("Geçersiz matematik ifadesi.").show();
+                            BulletinFactory.of(hostFragment).createErrorBulletin("Geçersiz matematik ifadesi.").show();
                         } catch (Throwable ignored) {}
                     }
                 })
@@ -127,10 +138,10 @@ public final class ChatUtilityBox {
                 .show();
     }
 
-    private static void insertOrCopy(ChatActivity chatActivity, String text, String bulletinMsg) {
+    private static void insertOrCopy(org.telegram.ui.ActionBar.BaseFragment hostFragment, ChatActivity chatActivity, String text, String bulletinMsg) {
         boolean inserted = false;
         try {
-            if (chatActivity.getChatActivityEnterView() != null && chatActivity.getChatActivityEnterView().getEditField() != null) {
+            if (chatActivity != null && chatActivity.getChatActivityEnterView() != null && chatActivity.getChatActivityEnterView().getEditField() != null) {
                 CharSequence cur = chatActivity.getChatActivityEnterView().getFieldText();
                 String next = TextUtils.isEmpty(cur) ? text : (cur.toString() + " " + text);
                 chatActivity.getChatActivityEnterView().setFieldText(next);
@@ -142,12 +153,12 @@ public final class ChatUtilityBox {
             AndroidUtilities.addToClipboard(text);
         }
         try {
-            BulletinFactory.of(chatActivity).createSimpleBulletin(R.raw.info, bulletinMsg).show();
+            BulletinFactory.of(hostFragment).createSimpleBulletin(R.raw.info, inserted ? bulletinMsg : ("Panoya kopyalandı: " + text)).show();
         } catch (Throwable ignored) {}
     }
 
-    private static void showCopy(ChatActivity chatActivity, String msg) {
-        try { BulletinFactory.of(chatActivity).createCopyBulletin(msg).show(); } catch (Throwable ignored) {}
+    private static void showCopy(org.telegram.ui.ActionBar.BaseFragment hostFragment, String msg) {
+        try { BulletinFactory.of(hostFragment).createCopyBulletin(msg).show(); } catch (Throwable ignored) {}
     }
 
     private static String generatePassword(int len) {

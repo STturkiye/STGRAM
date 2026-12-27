@@ -39,14 +39,16 @@ public class ProfileMenuShadowban extends XC_MethodHook {
             final ActionBarMenuItem otherItem = (ActionBarMenuItem) ReflectionUtils.get(OTHER_ITEM_FIELD, activity);
             final long userId = ((Long) ReflectionUtils.get(USER_ID_FIELD, activity)).longValue();
             if (otherItem != null && userId > 0) {
-                ActionBarMenuSubItem localEditItem = otherItem.addSubItem(0, Res.drawable("msg_edit", R.drawable.msg_edit), "Yerel Profil & Hediye Editörü");
-                localEditItem.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View view) {
-                        otherItem.closeSubMenu();
-                        ni.shikatu.re_extera.ui.LocalProfileEditor.showProfileEditorDialog(activity, userId);
-                    }
-                });
+                if (ni.shikatu.re_extera.settings.Settings.getLabModeEnabled()) {
+                    ActionBarMenuSubItem localEditItem = otherItem.addSubItem(0, Res.drawable("msg_edit", R.drawable.msg_edit), "Yerel Profil & Hediye Editörü");
+                    localEditItem.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View view) {
+                            otherItem.closeSubMenu();
+                            ni.shikatu.re_extera.ui.LocalProfileEditor.showProfileEditorDialog(activity, userId);
+                        }
+                    });
+                }
                 ActionBarMenuSubItem noteItem = otherItem.addSubItem(0, Res.drawable("msg_log", R.drawable.msg_log), "Özel Not Ekle / Gör");
                 noteItem.setOnClickListener(new View.OnClickListener() {
                     @Override

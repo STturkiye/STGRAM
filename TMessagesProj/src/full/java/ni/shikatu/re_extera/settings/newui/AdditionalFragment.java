@@ -78,10 +78,10 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
         items.add(UItemUtils.setLinkAlias(UItem.asButton(AdditionalIds.SHADOWBAN_ID.getId(), Localization.SHADOWBAN), "reExteraShadowban", this));
         items.add(UItem.asShadow(Localization.SHADOWBAN_ABOUT));
 
-        items.add(UItem.asHeader("TEStgram Ayar Yedeği (JSON)"));
-        items.add(UItem.asButton(AdditionalIds.EXPORT_SETTINGS_JSON_ID.getId(), R.drawable.msg_download, "TEStgram ayarlarını yedekle"));
-        items.add(UItem.asButton(AdditionalIds.IMPORT_SETTINGS_JSON_ID.getId(), R.drawable.msg_retry, "TEStgram ayarlarını geri yükle"));
-        items.add(UItem.asShadow("Tüm Hayalet Modu, Casus, Özelleştirme ve Araç ayarlarını JSON dosyası olarak İndirilenler'e kaydeder."));
+        items.add(UItem.asHeader("Tam TEStgram Yedeği (.json / .stgram)"));
+        items.add(UItem.asButton(AdditionalIds.EXPORT_SETTINGS_JSON_ID.getId(), R.drawable.msg_download, "Tam TEStgram yedeği dışa aktar"));
+        items.add(UItem.asButton(AdditionalIds.IMPORT_SETTINGS_JSON_ID.getId(), R.drawable.msg_retry, "TEStgram yedeğini geri yükle (.json / .stgram)"));
+        items.add(UItem.asShadow("Tüm ayarları, yer imlerini, notları, kelime alarmlarını ve SQLite yapılandırma tablolarını (istisnalar, regex filtreleri, shadowban) tek dosyada yedekler."));
 
         items.add(UItem.asHeader("Veritabanı Yedeği"));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(AdditionalIds.CLEAR_DB_ID.getId(), Localization.CLEAR_DB), "reExteraClearDb", this));
@@ -273,6 +273,25 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
     }
 
     private void exportSettingsJson() {
+        android.content.Context ctx = getParentActivity();
+        if (ctx == null) {
+            writeBackupWithExtension(".stgram");
+            return;
+        }
+        CharSequence[] formats = {"TEStgram Paketi (.stgram)", "Standart JSON (.json)"};
+        int[] icons = {R.drawable.msg_download, R.drawable.msg_log};
+        org.telegram.ui.ActionBar.BottomSheet.Builder b = new org.telegram.ui.ActionBar.BottomSheet.Builder(ctx, false, getResourceProvider());
+        b.setTitle("Yedek Dosya Biçimi", true);
+        b.setItems(formats, icons, new android.content.DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(android.content.DialogInterface dialog, int which) {
+                writeBackupWithExtension(which == 0 ? ".stgram" : ".json");
+            }
+        });
+        showDialog(b.create());
+    }
+
+    private void writeBackupWithExtension(String ext) {
         try {
             String json = Settings.exportAllSettingsJson();
             if (json == null) {
@@ -280,12 +299,12 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
                 return;
             }
             java.io.File downloads = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
-            java.io.File dest = new java.io.File(downloads, "TEStgram_settings_" + System.currentTimeMillis() + ".json");
+            java.io.File dest = new java.io.File(downloads, "TEStgram_backup_" + System.currentTimeMillis() + ext);
             java.io.FileOutputStream fos = new java.io.FileOutputStream(dest);
             fos.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             fos.flush();
             fos.close();
-            BulletinFactory.of(this).createSuccessBulletin("Ayarlar kaydedildi: " + dest.getName()).show();
+            BulletinFactory.of(this).createSuccessBulletin("Tam yedek kaydedildi: " + dest.getName()).show();
         } catch (Exception e) {
             BulletinFactory.of(this).createErrorBulletin("Yedekleme hatası: " + e.getMessage()).show();
         }
@@ -356,10 +375,12 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
                 String json = new String(baos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
                 int count = Settings.importAllSettingsJson(json);
                 if (count >= 0) {
+                    ni.shikatu.re_extera.utils.ShadowbanCache.init();
+                    ni.shikatu.re_extera.utils.MessageUtils.updatePatterns();
                     Localization.updateStrings();
                     NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
                     NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starBalanceUpdated);
-                    BulletinFactory.of(this).createSuccessBulletin(count + " ayar geri yüklendi!").show();
+                    BulletinFactory.of(this).createSuccessBulletin(count + " ayar ve kural geri yüklendi!").show();
                     if (listView != null && listView.adapter != null) {
                         listView.adapter.update(true);
                     }

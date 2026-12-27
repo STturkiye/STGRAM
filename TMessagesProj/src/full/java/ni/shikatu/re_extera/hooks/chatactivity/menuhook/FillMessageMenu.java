@@ -159,11 +159,6 @@ public class FillMessageMenu extends XC_MethodHook {
             items.add("Alıntısız İlet (İsimsiz)");
             options.add(Integer.valueOf(ProcessSelectedOption.OPT_FORWARD_NO_QUOTE));
         }
-        if (hasTextForTools && !options.contains(ProcessSelectedOption.OPT_TEXT_TOOLS)) {
-            icons.add(Integer.valueOf(Res.drawable("msg_log", R.drawable.msg_log)));
-            items.add("Metin Araçları");
-            options.add(Integer.valueOf(ProcessSelectedOption.OPT_TEXT_TOOLS));
-        }
         if (msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_LOCAL_RESTORE)) {
             if (ni.shikatu.re_extera.ui.LocalMessageEditor.hasOriginalSnapshot(msgObj)) {
                 icons.add(Integer.valueOf(Res.drawable("msg_repeat", R.drawable.msg_repeat)));
@@ -175,7 +170,7 @@ public class FillMessageMenu extends XC_MethodHook {
                 options.add(Integer.valueOf(ProcessSelectedOption.OPT_LOCAL_RESTORE));
             }
         }
-        if (Settings.getLocalMessageEditEnabled() && msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_LOCAL_EDIT)) {
+        if (Settings.isLocalMessageEditActive() && msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_LOCAL_EDIT)) {
             icons.add(Integer.valueOf(Res.drawable("msg_edit", R.drawable.msg_edit)));
             items.add("Yerel Düzenle / Rol Yap (Test)");
             options.add(Integer.valueOf(ProcessSelectedOption.OPT_LOCAL_EDIT));

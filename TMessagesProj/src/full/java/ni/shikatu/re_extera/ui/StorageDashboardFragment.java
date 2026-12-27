@@ -22,8 +22,13 @@ import org.telegram.ui.Components.UniversalAdapter;
  * TEStgram Veri ve Depolama Analiz Ekranı (Canvas Multi-Segment Storage Bar, zero emojis).
  */
 public class StorageDashboardFragment extends BasePreferencesActivityExtended {
-    private static final int ID_HERO = 1;
-    private static final int ID_BAR = 2;
+    private static final int ID_HERO = 90020;
+    private static final int ID_BAR = 90021;
+    private static final int ID_DB_MB = 5;
+    private static final int ID_AUTO_PRUNE_DAYS = 6;
+    private static final int ID_PRUNE_NOW = 7;
+    private static final int ID_TRACK_VISITS = 8;
+    private static final int ID_TRACK_STATS = 9;
     private static final int ID_CLEAR_CACHE = 10;
     private static final int ID_CLEAR_HISTORY = 11;
     private static final int ID_CLEAR_STATS = 12;
@@ -72,6 +77,8 @@ public class StorageDashboardFragment extends BasePreferencesActivityExtended {
 
         ReExteraDb db = ReExteraDb.get();
         if (db != null) {
+            long realDb = db.getDatabaseSizeBytes();
+            if (realDb > dbBytes) dbBytes = realDb;
             try { deletedDialogsCount = db.getDialogIdWithSavedMessages().size(); } catch (Throwable ignored) {}
             try { visitCount = db.getChatVisitsSync(500).size(); } catch (Throwable ignored) {}
             try { mentionCount = db.getMentionsSync(500).size(); } catch (Throwable ignored) {}
@@ -158,6 +165,21 @@ public class StorageDashboardFragment extends BasePreferencesActivityExtended {
             items.add(UItem.asCustom(ID_BAR, StgramDrawables.createSegmentedStorageBar(ctx, labels, vals, cols)).setTransparent(true));
         }
 
+        String dbMbStr = String.format(java.util.Locale.US, "%.2f MB", dbBytes / (1024.0 * 1024.0));
+        int pruneDays = Settings.getAutoPruneDays();
+        String pruneLabel = pruneDays <= 0 ? "Asla" : (pruneDays + " Gün");
+
+        items.add(UItem.asHeader("SQLite Otomatik Temizlik (Auto-Prune)"));
+        items.add(UItem.asButton(ID_DB_MB, R.drawable.msg_archive, "ReExteraDb Boyutu", dbMbStr));
+        items.add(UItem.asButton(ID_AUTO_PRUNE_DAYS, R.drawable.msg_autodelete, "Otomatik Saklama Süresi", pruneLabel));
+        items.add(UItem.asButton(ID_PRUNE_NOW, R.drawable.msg_clear, "Eski Kayıtları Şimdi Temizle"));
+        items.add(UItem.asShadow("Süresi dolan tek seferlik medya BLOB'ları, mesaj düzenlemeleri, etiketler ve sohbet ziyaretleri arka planda temizlenir ve gerekirse VACUUM çalıştırılır."));
+
+        items.add(UItem.asHeader("Arka Plan I/O Kontrolü"));
+        items.add(UItem.asCheck(ID_TRACK_VISITS, "Sohbet ziyaretlerini kaydet (track_chat_visits)").setChecked(Settings.getTrackChatVisits()));
+        items.add(UItem.asCheck(ID_TRACK_STATS, "Mesaj istatistiklerini kaydet (track_chat_stats)").setChecked(Settings.getTrackChatStats()));
+        items.add(UItem.asShadow("Gereksiz SQLite yazma yükünü önlemek için bu iki kayıt seçeneği varsayılan olarak kapalıdır."));
+
         items.add(UItem.asHeader("Yerel Kayıt İstatistikleri"));
         items.add(UItem.asButton(100, R.drawable.msg_archive, "Silinen Mesajlı Sohbet", String.valueOf(deletedDialogsCount)));
         items.add(UItem.asButton(101, R.drawable.msg_recent, "Kayıtlı Sohbet Ziyareti", String.valueOf(visitCount)));
@@ -178,6 +200,20 @@ public class StorageDashboardFragment extends BasePreferencesActivityExtended {
     @Override
     public void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
+            case ID_AUTO_PRUNE_DAYS:
+                showPruneDaysSheet();
+                break;
+            case ID_PRUNE_NOW:
+                runPruneNow();
+                break;
+            case ID_TRACK_VISITS:
+                Settings.setTrackChatVisits(!Settings.getTrackChatVisits());
+                refreshCheckBox(item, position, Settings.getTrackChatVisits(), false);
+                break;
+            case ID_TRACK_STATS:
+                Settings.setTrackChatStats(!Settings.getTrackChatStats());
+                refreshCheckBox(item, position, Settings.getTrackChatStats(), false);
+                break;
             case ID_CLEAR_CACHE:
                 confirm("Önbelleği Temizle", "Geçici önbellek dosyaları (" + AndroidUtilities.formatFileSize(cacheBytes) + ") temizlensin mi?", () -> {
                     Context app = ApplicationLoader.applicationContext;
@@ -215,6 +251,37 @@ public class StorageDashboardFragment extends BasePreferencesActivityExtended {
                 presentFragment(new AdditionalFragment());
                 break;
         }
+    }
+
+    private void showPruneDaysSheet() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        final CharSequence[] labels = {"7 Gün", "30 Gün (Varsayılan)", "90 Gün", "Asla (Temizleme)"};
+        final int[] vals = {7, 30, 90, 0};
+        final int[] icons = {R.drawable.msg_autodelete, R.drawable.msg_autodelete, R.drawable.msg_autodelete, R.drawable.msg_block};
+        org.telegram.ui.ActionBar.BottomSheet.Builder b = new org.telegram.ui.ActionBar.BottomSheet.Builder(ctx, false, getResourceProvider());
+        b.setTitle("Otomatik Saklama Süresi", true);
+        b.setItems(labels, icons, (d, which) -> {
+            Settings.setAutoPruneDays(vals[which]);
+            reload();
+            showOk("Saklama süresi güncellendi: " + labels[which]);
+        });
+        showDialog(b.create());
+    }
+
+    private void runPruneNow() {
+        ReExteraDb db = ReExteraDb.get();
+        if (db == null) return;
+        int days = Settings.getAutoPruneDays();
+        int effectiveDays = days > 0 ? days : 30;
+        showOk("Eski kayıtlar arka planda taranıyor...");
+        db.pruneOldRecordsAsync(effectiveDays, true, result -> {
+            measureStorage();
+            reload();
+            long freed = Math.max(0L, result.bytesBefore - result.bytesAfter);
+            String freedStr = String.format(java.util.Locale.US, "%.2f MB", freed / (1024.0 * 1024.0));
+            showOk(result.totalDeleted() + " eski kayıt temizlendi" + (result.vacuumed ? " · VACUUM (" + freedStr + " kazanıldı)" : "."));
+        });
     }
 
     private void confirm(String title, String msg, Runnable onYes) {

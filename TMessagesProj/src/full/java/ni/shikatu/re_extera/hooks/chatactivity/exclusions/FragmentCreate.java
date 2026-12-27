@@ -75,7 +75,7 @@ public class FragmentCreate extends XC_MethodHook {
             ni.shikatu.re_extera.utils.GhostMenuHelper.notifyGhostStateChanged();
         }
         SendRequest.notifyDialogIdChanged(dialog_id);
-        if (dialog_id != 0 && ReExteraDb.get() != null) {
+        if (dialog_id != 0 && ReExteraDb.get() != null && ni.shikatu.re_extera.settings.Settings.getTrackChatVisits()) {
             try {
                 String title = "";
                 String username = "";
@@ -244,11 +244,6 @@ public class FragmentCreate extends XC_MethodHook {
         @Override
         public void openChatNote() {
             ni.shikatu.re_extera.ui.ChatNotesFragment.showNoteDialog(this.val$thisObject, this.val$dialog_id, "", null);
-        }
-
-        @Override
-        public void openUtilityBox() {
-            ni.shikatu.re_extera.ui.ChatUtilityBox.show(this.val$thisObject);
         }
 
         @Override

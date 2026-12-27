@@ -1346,9 +1346,18 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun isLabModeEnabled(): Boolean {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getLabModeEnabled()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
         fun isLocalStarsEnabled(): Boolean {
             return try {
-                ni.shikatu.re_extera.settings.Settings.getLocalStarsEnabled()
+                ni.shikatu.re_extera.settings.Settings.isLocalStarsActive()
             } catch (_: Throwable) {
                 false
             }
@@ -1357,7 +1366,8 @@ class PluginsController private constructor() : PluginsHooks {
         @JvmStatic
         fun getLocalStarsBalance(): Long {
             return try {
-                ni.shikatu.re_extera.settings.Settings.getLocalStarsBalance()
+                if (!ni.shikatu.re_extera.settings.Settings.isLocalStarsActive()) 0L
+                else ni.shikatu.re_extera.settings.Settings.getLocalStarsBalance()
             } catch (_: Throwable) {
                 0L
             }
@@ -1366,7 +1376,7 @@ class PluginsController private constructor() : PluginsHooks {
         @JvmStatic
         fun isLocalProfileNameEnabled(): Boolean {
             return try {
-                ni.shikatu.re_extera.settings.Settings.getLocalProfileNameEnabled()
+                ni.shikatu.re_extera.settings.Settings.isLocalProfileNameActive()
             } catch (_: Throwable) {
                 false
             }
@@ -1375,7 +1385,8 @@ class PluginsController private constructor() : PluginsHooks {
         @JvmStatic
         fun getLocalProfileName(): String {
             return try {
-                ni.shikatu.re_extera.settings.Settings.getLocalProfileName() ?: ""
+                if (!ni.shikatu.re_extera.settings.Settings.isLocalProfileNameActive()) ""
+                else (ni.shikatu.re_extera.settings.Settings.getLocalProfileName() ?: "")
             } catch (_: Throwable) {
                 ""
             }
@@ -1384,7 +1395,7 @@ class PluginsController private constructor() : PluginsHooks {
         @JvmStatic
         fun isLocalGiftsEnabled(): Boolean {
             return try {
-                ni.shikatu.re_extera.settings.Settings.getLocalGiftsEnabled()
+                ni.shikatu.re_extera.settings.Settings.isLocalGiftsActive()
             } catch (_: Throwable) {
                 false
             }
@@ -1393,7 +1404,8 @@ class PluginsController private constructor() : PluginsHooks {
         @JvmStatic
         fun getLocalGiftsJson(): String {
             return try {
-                ni.shikatu.re_extera.settings.Settings.getLocalGiftsJson() ?: "[]"
+                if (!ni.shikatu.re_extera.settings.Settings.isLocalGiftsActive()) "[]"
+                else (ni.shikatu.re_extera.settings.Settings.getLocalGiftsJson() ?: "[]")
             } catch (_: Throwable) {
                 "[]"
             }
@@ -1410,6 +1422,7 @@ class PluginsController private constructor() : PluginsHooks {
             onDone: Runnable?
         ): Boolean {
             return try {
+                if (!ni.shikatu.re_extera.settings.Settings.getLabModeEnabled()) return false
                 initNativeFeatures()
                 ni.shikatu.re_extera.ui.LocalProfileEditor.interceptSendStarGift(
                     account, dialogId, starGift, anonymous, upgrade, message, onDone
@@ -1427,6 +1440,7 @@ class PluginsController private constructor() : PluginsHooks {
             hideRealOut: BooleanArray?
         ) {
             try {
+                if (!ni.shikatu.re_extera.settings.Settings.getLabModeEnabled()) return
                 initNativeFeatures()
                 ni.shikatu.re_extera.ui.LocalProfileEditor.injectLocalProfileGifts(dialogId, gifts, hideRealOut)
             } catch (_: Throwable) {
@@ -1436,7 +1450,8 @@ class PluginsController private constructor() : PluginsHooks {
         @JvmStatic
         fun getLocalUserOverrideName(userId: Long): String? {
             return try {
-                ni.shikatu.re_extera.ui.LocalProfileEditor.getOverrideName(userId)
+                if (!ni.shikatu.re_extera.settings.Settings.getLabModeEnabled()) null
+                else ni.shikatu.re_extera.ui.LocalProfileEditor.getOverrideName(userId)
             } catch (_: Throwable) {
                 null
             }
@@ -1445,7 +1460,8 @@ class PluginsController private constructor() : PluginsHooks {
         @JvmStatic
         fun getLocalUserOverrideUsername(userId: Long): String? {
             return try {
-                ni.shikatu.re_extera.ui.LocalProfileEditor.getOverrideUsername(userId)
+                if (!ni.shikatu.re_extera.settings.Settings.getLabModeEnabled()) null
+                else ni.shikatu.re_extera.ui.LocalProfileEditor.getOverrideUsername(userId)
             } catch (_: Throwable) {
                 null
             }
@@ -1454,7 +1470,8 @@ class PluginsController private constructor() : PluginsHooks {
         @JvmStatic
         fun getLocalUserOverrideBio(userId: Long): String? {
             return try {
-                ni.shikatu.re_extera.ui.LocalProfileEditor.getOverrideBio(userId)
+                if (!ni.shikatu.re_extera.settings.Settings.getLabModeEnabled()) null
+                else ni.shikatu.re_extera.ui.LocalProfileEditor.getOverrideBio(userId)
             } catch (_: Throwable) {
                 null
             }
@@ -1666,7 +1683,15 @@ class PluginsController private constructor() : PluginsHooks {
                         true
                     }
                     5 -> {
-                        ni.shikatu.re_extera.ui.LocalMessageEditor.showLocalActionsSheet(chatActivityObj, msgObj)
+                        if (ni.shikatu.re_extera.settings.Settings.isLocalMessageEditActive()) {
+                            ni.shikatu.re_extera.ui.LocalMessageEditor.showLocalActionsSheet(chatActivityObj, msgObj)
+                        } else {
+                            try {
+                                org.telegram.ui.Components.BulletinFactory.of(chatActivityObj)
+                                    .createSimpleBulletin(org.telegram.messenger.R.raw.info, "Laboratuvar / Test Modu kapalı.")
+                                    .show()
+                            } catch (_: Throwable) {}
+                        }
                         true
                     }
                     6 -> {

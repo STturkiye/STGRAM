@@ -26,6 +26,7 @@ public final class InuHookBridge {
 
     private static boolean nativeResolved;
     private static boolean nativeAvailable;
+    private static volatile boolean safeModeDisabled;
     private static Object nativeInstance;
     private static Method nativeHook;
     private static Method nativeUnhook;
@@ -34,12 +35,20 @@ public final class InuHookBridge {
     private InuHookBridge() {
     }
 
+    public static void setSafeMode(boolean enabled) {
+        safeModeDisabled = enabled;
+    }
+
+    public static boolean isSafeMode() {
+        return safeModeDisabled;
+    }
+
     public static XC_MethodHook.Unhook hook(Member target, XC_MethodHook callback) {
         if (callback == null) {
             throw new IllegalArgumentException("callback is null");
         }
         XC_MethodHook.Unhook unhook = callback.new Unhook(target);
-        if (target == null || !resolveNative()) {
+        if (safeModeDisabled || target == null || !resolveNative()) {
             return unhook;
         }
         synchronized (LOCK) {
@@ -281,17 +290,50 @@ public final class InuHookBridge {
         }
 
         private static volatile java.lang.reflect.Field returnEarlyField;
+        private static volatile boolean returnEarlyLookupDone;
+        private static volatile boolean returnEarlyErrorLogged;
 
         private static boolean isReturnEarly(XC_MethodHook.MethodHookParam param) {
-            try {
-                java.lang.reflect.Field f = returnEarlyField;
-                if (f == null) {
-                    f = XC_MethodHook.MethodHookParam.class.getDeclaredField("returnEarly");
-                    f.setAccessible(true);
-                    returnEarlyField = f;
+            if (param == null) {
+                return false;
+            }
+            java.lang.reflect.Field f = returnEarlyField;
+            if (f == null && !returnEarlyLookupDone) {
+                synchronized (Hooker.class) {
+                    if (!returnEarlyLookupDone) {
+                        try {
+                            java.lang.reflect.Field found = XC_MethodHook.MethodHookParam.class.getDeclaredField("returnEarly");
+                            found.setAccessible(true);
+                            returnEarlyField = found;
+                            f = found;
+                        } catch (Throwable t) {
+                            if (!returnEarlyErrorLogged) {
+                                returnEarlyErrorLogged = true;
+                                Main.log("InuHookBridge: returnEarly field unavailable (%s); using safe fallback", t.getMessage());
+                            }
+                        } finally {
+                            returnEarlyLookupDone = true;
+                        }
+                    } else {
+                        f = returnEarlyField;
+                    }
                 }
+            }
+            if (f == null) {
+                // Safe fallback when reflection field is missing: only stop early on explicit result/throwable.
+                try {
+                    return param.hasThrowable() || param.getResult() != null;
+                } catch (Throwable ignored) {
+                    return false;
+                }
+            }
+            try {
                 return f.getBoolean(param);
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                if (!returnEarlyErrorLogged) {
+                    returnEarlyErrorLogged = true;
+                    Main.log("InuHookBridge: returnEarly read failed (%s); falling back", t.getMessage());
+                }
                 return false;
             }
         }

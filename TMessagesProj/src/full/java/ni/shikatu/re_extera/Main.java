@@ -84,7 +84,12 @@ public final class Main {
     public void start() {
         log("re:extera init", new Object[0]);
         Context context = getApplicationContext();
+        boolean safeMode = ni.shikatu.re_extera.utils.SafeModeGuard.onStartup(context);
+        ni.shikatu.re_extera.utils.InuHookBridge.setSafeMode(safeMode);
         ReExteraDb.init(context);
+        if (ReExteraDb.get() != null) {
+            ReExteraDb.get().scheduleStartupPrune();
+        }
         ShadowbanCache.init();
         MessageUtils.updatePatterns();
         
@@ -130,6 +135,12 @@ public final class Main {
             // Ignore
         }
         Localization.updateStrings();
+        if (safeMode) {
+            log("TEStgram SAFE MODE active: skipping HookInit", new Object[0]);
+            initFragments();
+            ni.shikatu.re_extera.utils.SafeModeGuard.notifySafeModeDialogIfNeeded();
+            return;
+        }
         hooks = new HookInit();
         hooks.init();
         if (Settings.getLocalPremium()) {
@@ -140,6 +151,25 @@ public final class Main {
             }
         }
         initFragments();
+        if (Settings.getHideOnlineWithGhost()) {
+            GhostMenuHelper.syncOnlineStatus();
+        }
+    }
+
+    public void enableHooksAfterSafeMode() {
+        if (hooks != null) {
+            return;
+        }
+        ni.shikatu.re_extera.utils.InuHookBridge.setSafeMode(false);
+        hooks = new HookInit();
+        hooks.init();
+        if (Settings.getLocalPremium()) {
+            for (int account = 0; account < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                if (org.telegram.messenger.UserConfig.getInstance(account).isClientActivated()) {
+                    isPremium.refresh(account);
+                }
+            }
+        }
         if (Settings.getHideOnlineWithGhost()) {
             GhostMenuHelper.syncOnlineStatus();
         }

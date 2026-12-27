@@ -248,6 +248,11 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun isLabModeEnabled(): Boolean {
+            return false
+        }
+
+        @JvmStatic
         fun isLocalProfileNameEnabled(): Boolean {
             return false
         }

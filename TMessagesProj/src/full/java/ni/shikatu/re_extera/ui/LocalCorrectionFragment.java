@@ -25,6 +25,7 @@ import org.telegram.ui.Components.UniversalAdapter;
 
 public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
     private static final int ID_WALLET_HERO = 100;
+    private static final int ID_LAB_MASTER = 99;
     private static final int ID_PREMIUM_STUDIO = 101;
     private static final int ID_LOCAL_MSG_EDIT = 1;
     private static final int ID_STARS_TOGGLE = 2;
@@ -93,14 +94,25 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.clear();
         Context ctx = getParentActivity();
+        boolean labOn = Settings.getLabModeEnabled();
         if (ctx != null) {
-            items.add(UItem.asCustom(ID_WALLET_HERO, StgramDrawables.createStarsWalletCard(ctx, Settings.getLocalStarsBalance(), Settings.getLocalStarsEnabled())).setTransparent(true));
+            items.add(UItem.asCustom(ID_WALLET_HERO, StgramDrawables.createStarsWalletCard(ctx, Settings.getLocalStarsBalance(), Settings.isLocalStarsActive())).setTransparent(true));
         }
+
+        items.add(UItem.asHeader("Laboratuvar / Test Modu"));
+        items.add(UItem.asCheck(ID_LAB_MASTER, "Laboratuvar / Test Modunu Etkinleştir").setChecked(labOn));
+        if (!labOn) {
+            items.add(UItem.asShadow("Laboratuvar Modu kapalıyken yerel mesaj düzenleme, profil editörü, yerel yıldız bakiyesi ve test hediyeleri sohbet/profil menülerinden tamamen gizlenir."));
+            items.add(UItem.asButton(ID_PREMIUM_STUDIO, R.drawable.filled_earn_stars, "Yerel Premium Stüdyosu", "Renk & 16 Hesap"));
+            items.add(UItem.asShadow());
+            return;
+        }
+        items.add(UItem.asShadow("Aşağıdaki test özellikleri yalnızca bu cihazda görünür; Telegram sunucusuna gerçek işlem göndermez."));
 
         items.add(UItem.asHeader("Mesaj Düzenleme"));
         items.add(UItem.asButton(ID_PREMIUM_STUDIO, R.drawable.filled_earn_stars, "Yerel Premium Stüdyosu", "Renk & 16 Hesap"));
         items.add(UItem.asCheck(ID_LOCAL_MSG_EDIT, "Sohbette yerel mesaj düzenleme").setChecked(Settings.getLocalMessageEditEnabled()));
-        items.add(UItem.asShadow("Yalnızca bu cihazdaki görünümü değiştirir; Telegram sunucusuna istek göndermez."));
+        items.add(UItem.asShadow());
 
         items.add(UItem.asHeader("Yerel Yıldız Bakiyesi (Test)"));
         items.add(UItem.asCheck(ID_STARS_TOGGLE, "Yerel test yıldızı kullan").setChecked(Settings.getLocalStarsEnabled()));
@@ -141,6 +153,11 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
     @Override
     public void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
+            case ID_LAB_MASTER:
+                Settings.setLabModeEnabled(!Settings.getLabModeEnabled());
+                notifyStarsChanged();
+                reloadList();
+                break;
             case ID_PREMIUM_STUDIO:
                 presentFragment(new LocalPremiumStudioFragment());
                 break;

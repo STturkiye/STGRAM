@@ -39,6 +39,10 @@ import org.telegram.ui.Components.UniversalAdapter;
  */
 public class DevToolsFragment extends BasePreferencesActivityExtended {
     private static final int ID_HERO = 90010;
+    private static final int ID_MINI_UTILITY = 20;
+    private static final int ID_MINI_TEXT_TOOLS = 21;
+    private static final int ID_SAFE_MODE_STATUS = 22;
+    private static final int ID_LAST_CRASH_TRACE = 23;
     private static final int ID_RUN_CMD = 1;
     private static final int ID_BOT_TEST = 2;
     private static final int ID_PING_TEST = 3;
@@ -52,7 +56,7 @@ public class DevToolsFragment extends BasePreferencesActivityExtended {
 
     @Override
     public String getTitle() {
-        return "Geliştirici ve Tanı Konsolu";
+        return "Geliştirici ve Mini Araçlar";
     }
 
     @Override
@@ -67,13 +71,28 @@ public class DevToolsFragment extends BasePreferencesActivityExtended {
             items.add(UItem.asCustom(ID_HERO, StgramDrawables.createHeroBanner(
                     ctx,
                     StgramDrawables.ICON_BOLT,
-                    "Geliştirici & Bot Konsolu",
+                    "Geliştirici ve Mini Araçlar",
                     lastOutput,
                     "v" + BuildVars.BUILD_VERSION_STRING + " · KONSOL",
-                    0xFF102A43,
-                    0xFF1E4E79
+                    0,
+                    0
             )).setTransparent(true));
         }
+
+        items.add(UItem.asHeader("Mini Araçlar (Tek Çatı)"));
+        items.add(UItem.asButton(ID_MINI_UTILITY, R.drawable.msg_calculator, "Sohbet Araç Kutusu", "Hesap / Zaman / Parola / UUID"));
+        items.add(UItem.asButton(ID_MINI_TEXT_TOOLS, R.drawable.msg_log, "Metin ve Geliştirici Araçları", "Analiz / Base64 / SHA-256"));
+        items.add(UItem.asShadow("Sohbet ve mesaj menülerini sade tutmak için yardımcı mini araçlar bu bölüm altında toplandı."));
+
+        boolean safeMode = ni.shikatu.re_extera.utils.SafeModeGuard.isSafeModeActive();
+        long crashTs = ni.shikatu.re_extera.utils.SafeModeGuard.getLastCrashTime();
+        String crashVal = crashTs > 0
+                ? new java.text.SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(new java.util.Date(crashTs))
+                : "Kayıt yok";
+        items.add(UItem.asHeader("Güvenli Mod ve Hata Kalkanı"));
+        items.add(UItem.asButton(ID_SAFE_MODE_STATUS, R.drawable.msg_secret, "Güvenli Mod (Safe Mode)", safeMode ? "AKTİF (Kancalar Kapalı)" : "Normal"));
+        items.add(UItem.asButton(ID_LAST_CRASH_TRACE, R.drawable.msg_info, "Son Çökme Kaydı (Stack Trace)", crashVal));
+        items.add(UItem.asShadow("Açılışın ilk 10 saniyesinde art arda 2 çökme olursa kancalar otomatik devre dışı bırakılır."));
 
         items.add(UItem.asHeader("Komut ve Bot Test Araçları"));
         items.add(UItem.asButton(ID_RUN_CMD, R.drawable.msg_log, "Hızlı Komut Çalıştır (Terminal)"));
@@ -93,6 +112,20 @@ public class DevToolsFragment extends BasePreferencesActivityExtended {
     @Override
     public void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
+            case ID_MINI_UTILITY:
+                ChatUtilityBox.showStandalone(this);
+                break;
+            case ID_MINI_TEXT_TOOLS:
+                if (getParentActivity() != null) {
+                    TextToolsHelper.showStandalone(getParentActivity());
+                }
+                break;
+            case ID_SAFE_MODE_STATUS:
+                showSafeModeSheet();
+                break;
+            case ID_LAST_CRASH_TRACE:
+                showLastCrashDialog();
+                break;
             case ID_RUN_CMD:
                 showCommandPrompt();
                 break;
@@ -114,6 +147,63 @@ public class DevToolsFragment extends BasePreferencesActivityExtended {
             default:
                 break;
         }
+    }
+
+    private void showSafeModeSheet() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        boolean safe = ni.shikatu.re_extera.utils.SafeModeGuard.isSafeModeActive();
+        CharSequence[] opts = safe
+                ? new CharSequence[]{"Normal Moda Dön (Kancaları Etkinleştir)", "Güvenli Modda Kal"}
+                : new CharSequence[]{"Sonraki Açılışta Güvenli Modu Etkinleştir", "Çökme Sayacını Sıfırla"};
+        int[] icons = {R.drawable.msg_secret, R.drawable.msg_repeat};
+        org.telegram.ui.ActionBar.BottomSheet.Builder b = new org.telegram.ui.ActionBar.BottomSheet.Builder(ctx, false, getResourceProvider());
+        b.setTitle("Güvenli Mod Kontrolü", true);
+        b.setItems(opts, icons, (d, which) -> {
+            if (safe) {
+                if (which == 0) {
+                    ni.shikatu.re_extera.utils.SafeModeGuard.exitSafeMode(ctx);
+                    ni.shikatu.re_extera.Main.getInstance().enableHooksAfterSafeMode();
+                    showOk("Normal moda dönüldü ve kancalar etkinleştirildi.");
+                    if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                }
+            } else {
+                if (which == 0) {
+                    ni.shikatu.re_extera.utils.SafeModeGuard.enterSafeMode(ctx);
+                    showInfo("Sonraki açılışta Güvenli Mod aktif olacak.");
+                } else {
+                    ni.shikatu.re_extera.utils.SafeModeGuard.exitSafeMode(ctx);
+                    showOk("Başlangıç çökme sayacı sıfırlandı.");
+                }
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            }
+        });
+        showDialog(b.create());
+    }
+
+    private void showLastCrashDialog() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        final String trace = ni.shikatu.re_extera.utils.SafeModeGuard.getLastCrashTrace();
+        if (TextUtils.isEmpty(trace)) {
+            showInfo("Henüz kaydedilmiş bir çökme kaydı yok.");
+            return;
+        }
+        String preview = trace.length() > 3500 ? (trace.substring(0, 3500) + "\n... (tamamı Kopyala ile alınabilir)") : trace;
+        new AlertDialog.Builder(ctx)
+                .setTitle("Son Çökme Kaydı (Stack Trace)")
+                .setMessage(preview)
+                .setPositiveButton("Tamamını Kopyala", (d, w) -> {
+                    AndroidUtilities.addToClipboard(trace);
+                    showOk("Stack trace panoya kopyalandı.");
+                })
+                .setNeutralButton("Kaydı Temizle", (d, w) -> {
+                    ni.shikatu.re_extera.utils.SafeModeGuard.clearLastCrashTrace();
+                    showOk("Çökme kaydı temizlendi.");
+                    if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                })
+                .setNegativeButton("Kapat", null)
+                .show();
     }
 
     private void showCommandPrompt() {

@@ -626,8 +626,8 @@
             android:name="testgram.com.Google26Icon"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_google26"
-            android:roundIcon="@mipmap/ic_launcher_google26"
+            android:icon="@mipmap/ic_launcher_google"
+            android:roundIcon="@mipmap/ic_launcher_google"
             android:targetActivity="org.telegram.ui.LaunchActivity">
 
             <intent-filter>

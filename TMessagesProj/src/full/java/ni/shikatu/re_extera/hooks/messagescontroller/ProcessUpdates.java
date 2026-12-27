@@ -152,6 +152,14 @@ public class ProcessUpdates extends XC_MethodHook {
         if (message == null || message.id <= 0) {
             return;
         }
+        boolean trackStats = ni.shikatu.re_extera.settings.Settings.getTrackChatStats();
+        boolean trackMentions = ni.shikatu.re_extera.settings.Settings.getTrackMentions();
+        boolean autoReply = ni.shikatu.re_extera.settings.Settings.getAutoReplyEnabled();
+        boolean kwAlerts = ni.shikatu.re_extera.settings.Settings.getKeywordAlertsEnabled();
+        boolean autoMute = ni.shikatu.re_extera.settings.Settings.getAutoMuteUnknown();
+        if (!trackStats && !trackMentions && !autoReply && !kwAlerts && !autoMute) {
+            return;
+        }
         try {
             ReExteraDb db = ReExteraDb.get();
             if (db == null) {

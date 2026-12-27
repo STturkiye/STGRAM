@@ -154,7 +154,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 "Sohbet İstatistikleri ve Spam",
                 "Veri ve Depolama Analizi",
                 "Yedekleme ve Sistem",
-                "Geliştirici ve Bot Test Konsolu",
+                "Geliştirici ve Mini Araçlar",
                 "TEStgram Sürüm Merkezi"
         };
         final int[] icons = {
@@ -302,7 +302,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.PREMIUM_STUDIO_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_STAR, accent, 24), "Yerel Premium Stüdyosu (8/16 Hesap)"), "stgramPremiumStudio", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.CUSTOMIZATION_BTN_ID.getId(), this.customizationIcon, Localization.CUSTOMIZATION), "stgramCustomization", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.ADDITIONAL_BTN_ID.getId(), this.additionalIcon, Localization.OTHER), "stgramBackup", this));
-        items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.DEV_TOOLS_BTN_ID.getId(), R.drawable.msg_bot, "Geliştirici ve Bot Test Konsolu"), "stgramDevTools", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.DEV_TOOLS_BTN_ID.getId(), R.drawable.msg_bot, "Geliştirici ve Mini Araçlar"), "stgramDevTools", this));
 
         items.add(UItem.asShadow());
         items.add(UItem.asHeader(LocaleController.getString(R.string.Links)));

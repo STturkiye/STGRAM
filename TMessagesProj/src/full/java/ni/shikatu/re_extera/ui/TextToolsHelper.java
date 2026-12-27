@@ -30,6 +30,54 @@ public final class TextToolsHelper {
             Toast.makeText(ctx, "Bu mesajda işlenecek metin yok.", Toast.LENGTH_SHORT).show();
             return;
         }
+        showForText(ctx, text);
+    }
+
+    /**
+     * Standalone launcher for Settings -> Geliştirici / Mini Araçlar.
+     * Pre-fills clipboard text if present, lets user edit/paste, then opens the BottomSheet tools.
+     */
+    public static void showStandalone(final Context ctx) {
+        if (ctx == null) return;
+        String initial = "";
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(ctx);
+                if (cs != null) initial = cs.toString();
+            }
+        } catch (Throwable ignored) {}
+
+        final org.telegram.ui.Components.EditTextBoldCursor input = new org.telegram.ui.Components.EditTextBoldCursor(ctx);
+        input.setBackground(org.telegram.ui.ActionBar.Theme.createEditTextDrawable(ctx, false));
+        input.setTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextBlack));
+        input.setHintTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextHint));
+        input.setHint("Analiz / Base64 / SHA-256 için metin girin veya yapıştırın");
+        input.setMaxLines(6);
+        if (!TextUtils.isEmpty(initial)) {
+            input.setText(initial);
+        }
+
+        android.widget.FrameLayout wrap = new android.widget.FrameLayout(ctx);
+        wrap.addView(input, org.telegram.ui.Components.LayoutHelper.createFrame(-1, -2, 0, 24, 12, 24, 0));
+
+        new AlertDialog.Builder(ctx)
+                .setTitle("Metin ve Geliştirici Araçları")
+                .setView(wrap)
+                .setPositiveButton("Araçları Aç", (d, w) -> {
+                    String val = input.getText().toString();
+                    if (TextUtils.isEmpty(val)) {
+                        Toast.makeText(ctx, "İşlenecek metin boş.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    showForText(ctx, val);
+                })
+                .setNegativeButton("İptal", null)
+                .show();
+    }
+
+    public static void showForText(final Context ctx, final String text) {
+        if (ctx == null || TextUtils.isEmpty(text)) return;
         CharSequence[] options = {
                 "Kelime / Karakter / Satır Analizi",
                 "Linkleri, @Kullanıcıları ve #Etiketleri Ayıkla",

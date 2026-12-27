@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.18",
+                    "Mimari Sadeleştirme, Laboratuvar Modu, SQLite Auto-Prune, Güvenli Mod ve CI/İkon Optimizasyonu",
+                    "Sohbet Araç Kutusu ve Metin Araçları sohbet/mesaj menülerinden alınıp Ayarlar > Geliştirici ve Mini Araçlar altında toplandı; Yerel Düzenleme/Profil/Yıldız/Hediye testleri kapalı varsayılanlı Laboratuvar Modu (lab_mode_enabled) arkasına alındı; chat_visits ve chat_stats arka plan SQLite kayıtları opsiyonel (varsayılan kapalı) yapıldı; one_time_media/message_edits/mention_logs/chat_visits için 7/30/90/Asla Auto-Prune + VACUUM ve ReExteraDb MB boyutu eklendi; .json/.stgram tam yedeği exception_users/regex_filters/shadowban_users tablolarını kapsayacak şekilde genişletildi; ilk 10 sn ardışık çökmede otomatik Güvenli Mod (SafeModeGuard) ve stack trace görüntüleyici eklendi; Gradle/Kotlin CI önbelleği, opsiyonel etiketli GitHub Release adımı ve 26 yinelenen ikon dosyasının temizliği tamamlandı."
+            },
+            {
                     "13.2.2.17",
                     "Orijinal Telegram 3-Nokta Animasyonu, Mesajı Oku Düzeltmesi ve Tam Tema Uyumu",
                     "Sohbet 3-nokta STGRAM alt kategorileri orijinal Telegram PopupSwipeBackLayout çok katmanlı kayma + Liquid Glass cam genişleme ve parmakla geri kaydırma animasyonuna geçirildi; Mesajı Oku butonu hem sunucu okunma takibi (ServerReadTracker) ile mesaj menüsünde hem de 3-nokta STGRAM menüsünün en üstünde kesin görünecek şekilde eklendi; tüm kartlar, önizlemeler, grafikler ve ayar ikonları aktif Telegram temasına (Açık/Koyu/Monet) tam uyumlu hâle getirildi; kar/parçacık ve liste kaydırma animasyonları pürüzsüzleştirildi."

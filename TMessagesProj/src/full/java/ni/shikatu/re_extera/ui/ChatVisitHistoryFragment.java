@@ -359,7 +359,7 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
         if (e.did > 0 || e.did < 0) {
             opts.add("Profili Aç");
         }
-        if (e.did > 0) {
+        if (e.did > 0 && ni.shikatu.re_extera.settings.Settings.getLabModeEnabled()) {
             opts.add("Yerel Profil & Hediye Editörü");
         }
         opts.add("Geçmişten Kaldır");

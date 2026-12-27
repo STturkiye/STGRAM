@@ -54,8 +54,6 @@ public class ExceptionsPopupWrapper {
 
         void openChatNote();
 
-        void openUtilityBox();
-
         void openLocalRoleplay();
 
         void resetLocalChanges();
@@ -357,16 +355,7 @@ public class ExceptionsPopupWrapper {
             }
         });
 
-        ActionBarMenuSubItem itemUtilityBox = addNativeItem(this.catToolsLayout, Res.drawable("msg_calculator", R.drawable.msg_calculator), "Sohbet Araç Kutusu (Hesap / Şifre)", resourcesProvider);
-        itemUtilityBox.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                callback.dismiss();
-                callback.openUtilityBox();
-            }
-        });
-
-        if (Settings.getLocalMessageEditEnabled()) {
+        if (Settings.isLocalMessageEditActive()) {
             ActionBarMenuSubItem itemRoleplay = addNativeItem(this.catToolsLayout, Res.drawable("msg_edit", R.drawable.msg_edit), "Yerel Mesaj / Medya (Test)", resourcesProvider);
             itemRoleplay.setOnClickListener(new View.OnClickListener() {
                 @Override

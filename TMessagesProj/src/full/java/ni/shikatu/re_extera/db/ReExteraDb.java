@@ -1892,17 +1892,296 @@ public final class ReExteraDb {
     }
 
     public void clearChatStatsAsync(final long did) {
-        this.dbHandler.post(() -> {
-            try {
-                SQLiteDatabase db = this.helper.getWritableDatabase();
-                if (did != 0) {
-                    db.delete("chat_stats", "did=?", new String[]{String.valueOf(did)});
-                } else {
-                    db.delete("chat_stats", null, null);
+        this.dbHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    SQLiteDatabase db = helper.getWritableDatabase();
+                    if (did != 0) {
+                        db.delete("chat_stats", "did=?", new String[]{String.valueOf(did)});
+                    } else {
+                        db.delete("chat_stats", null, null);
+                    }
+                } catch (Throwable t) {
+                    Main.log("clearChatStatsAsync error: %s", t.getMessage());
                 }
-            } catch (Throwable t) {
-                Main.log("clearChatStatsAsync error: %s", t.getMessage());
             }
         });
+    }
+
+    public static final class PruneResult {
+        public int oneTimeDeleted;
+        public int editsDeleted;
+        public int mentionsDeleted;
+        public int visitsDeleted;
+        public boolean vacuumed;
+        public long bytesBefore;
+        public long bytesAfter;
+
+        public int totalDeleted() {
+            return oneTimeDeleted + editsDeleted + mentionsDeleted + visitsDeleted;
+        }
+    }
+
+    public interface PruneCallback {
+        void onComplete(PruneResult result);
+    }
+
+    public long getDatabaseSizeBytes() {
+        long total = 0L;
+        try {
+            SQLiteDatabase db = this.helper.getReadableDatabase();
+            String path = db != null ? db.getPath() : null;
+            if (path != null && !path.isEmpty()) {
+                File f = new File(path);
+                if (f.exists() && f.isFile()) total += f.length();
+                File wal = new File(path + "-wal");
+                if (wal.exists() && wal.isFile()) total += wal.length();
+                File shm = new File(path + "-shm");
+                if (shm.exists() && shm.isFile()) total += shm.length();
+            }
+        } catch (Throwable ignored) {}
+        return total;
+    }
+
+    /**
+     * Deletes expired records (including large BLOBs) from one_time_media, message_edits,
+     * mention_logs, and chat_visits, then runs WAL checkpoint + VACUUM when needed.
+     * Safe to invoke from the background dbHandler thread.
+     */
+    public PruneResult pruneOldRecords(int retentionDays, boolean allowVacuum) {
+        PruneResult res = new PruneResult();
+        res.bytesBefore = getDatabaseSizeBytes();
+        if (retentionDays <= 0) {
+            res.bytesAfter = res.bytesBefore;
+            return res;
+        }
+        long nowMs = System.currentTimeMillis();
+        long cutoffMs = nowMs - TimeUnit.DAYS.toMillis(retentionDays);
+        long cutoffSec = cutoffMs / 1000L;
+        try {
+            SQLiteDatabase db = this.helper.getWritableDatabase();
+            db.beginTransaction();
+            try {
+                res.oneTimeDeleted = db.delete("one_time_media", "ts > 0 AND ts < ?", new String[]{String.valueOf(cutoffMs)});
+                res.editsDeleted = db.delete(
+                        "message_edits",
+                        "(date >= 10000000000 AND date < ?) OR (date > 0 AND date < 10000000000 AND date < ?)",
+                        new String[]{String.valueOf(cutoffMs), String.valueOf(cutoffSec)}
+                );
+                res.mentionsDeleted = db.delete("mention_logs", "date > 0 AND date < ?", new String[]{String.valueOf(cutoffSec)});
+                res.visitsDeleted = db.delete("chat_visits", "last_visit > 0 AND last_visit < ?", new String[]{String.valueOf(cutoffMs)});
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+
+            if (res.oneTimeDeleted > 0) {
+                oneTimeTtlCache.clear();
+                loadOneTimeTtlCache();
+            }
+
+            boolean shouldVacuum = allowVacuum && res.totalDeleted() > 0;
+            if (!shouldVacuum && allowVacuum) {
+                Cursor fc = null;
+                try {
+                    fc = db.rawQuery("PRAGMA freelist_count", null);
+                    if (fc.moveToFirst() && fc.getInt(0) >= 64) {
+                        shouldVacuum = true;
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (fc != null) {
+                        try { fc.close(); } catch (Throwable ignored) {}
+                    }
+                }
+            }
+            if (shouldVacuum) {
+                try {
+                    Cursor cp = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null);
+                    if (cp != null) cp.close();
+                } catch (Throwable ignored) {}
+                try {
+                    db.execSQL("VACUUM");
+                    res.vacuumed = true;
+                } catch (Throwable t) {
+                    Main.log("pruneOldRecords VACUUM error: %s", t.getMessage());
+                }
+            }
+            res.bytesAfter = getDatabaseSizeBytes();
+            Main.log("pruneOldRecords(%dd): ot=%d edits=%d mentions=%d visits=%d vacuum=%s (%d -> %d B)",
+                    retentionDays, res.oneTimeDeleted, res.editsDeleted, res.mentionsDeleted, res.visitsDeleted,
+                    res.vacuumed, res.bytesBefore, res.bytesAfter);
+        } catch (Throwable t) {
+            Main.log("pruneOldRecords error: %s", t.getMessage());
+            res.bytesAfter = getDatabaseSizeBytes();
+        }
+        return res;
+    }
+
+    public void pruneOldRecordsAsync(final int retentionDays, final boolean allowVacuum, final PruneCallback callback) {
+        this.dbHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                final PruneResult r = pruneOldRecords(retentionDays, allowVacuum);
+                if (callback != null) {
+                    org.telegram.messenger.AndroidUtilities.runOnUIThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            callback.onComplete(r);
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    public void scheduleStartupPrune() {
+        final int days = Settings.getAutoPruneDays();
+        if (days <= 0) {
+            return;
+        }
+        this.dbHandler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                pruneOldRecords(days, true);
+            }
+        }, 4000L);
+    }
+
+    /**
+     * Exports user configuration tables (exception_users, regex_filters, shadowban_users) into JSON
+     * for unified TEStgram backup files (.json / .stgram).
+     */
+    public org.json.JSONObject exportConfigTablesJson() {
+        org.json.JSONObject out = new org.json.JSONObject();
+        try {
+            SQLiteDatabase db = this.helper.getReadableDatabase();
+
+            org.json.JSONArray excArr = new org.json.JSONArray();
+            Cursor c1 = null;
+            try {
+                c1 = db.rawQuery("SELECT did, exception_reading, exception_typing, exception_filter, exception_deleted FROM exception_users", null);
+                while (c1.moveToNext()) {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("did", c1.getLong(0));
+                    o.put("reading", c1.getInt(1));
+                    o.put("typing", c1.getInt(2));
+                    o.put("filter", c1.getInt(3));
+                    o.put("deleted", c1.getInt(4));
+                    excArr.put(o);
+                }
+            } finally {
+                if (c1 != null) { try { c1.close(); } catch (Throwable ignored) {} }
+            }
+            out.put("exception_users", excArr);
+
+            org.json.JSONArray regArr = new org.json.JSONArray();
+            Cursor c2 = null;
+            try {
+                c2 = db.rawQuery("SELECT regex FROM regex_filters", null);
+                while (c2.moveToNext()) {
+                    String rx = c2.getString(0);
+                    if (rx != null && !rx.isEmpty()) {
+                        regArr.put(rx);
+                    }
+                }
+            } finally {
+                if (c2 != null) { try { c2.close(); } catch (Throwable ignored) {} }
+            }
+            out.put("regex_filters", regArr);
+
+            org.json.JSONArray sbArr = new org.json.JSONArray();
+            Cursor c3 = null;
+            try {
+                c3 = db.rawQuery("SELECT user_id, hide_dialog, hide_in_groups, added_ts FROM shadowban_users", null);
+                while (c3.moveToNext()) {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("user_id", c3.getLong(0));
+                    o.put("hide_dialog", c3.getInt(1));
+                    o.put("hide_in_groups", c3.getInt(2));
+                    o.put("added_ts", c3.getLong(3));
+                    sbArr.put(o);
+                }
+            } finally {
+                if (c3 != null) { try { c3.close(); } catch (Throwable ignored) {} }
+            }
+            out.put("shadowban_users", sbArr);
+        } catch (Throwable t) {
+            Main.log("exportConfigTablesJson error: %s", t.getMessage());
+        }
+        return out;
+    }
+
+    /**
+     * Imports exception_users, regex_filters, and shadowban_users from a unified TEStgram backup JSON.
+     */
+    public int importConfigTablesJson(org.json.JSONObject dbObj) {
+        if (dbObj == null) {
+            return 0;
+        }
+        int restored = 0;
+        try {
+            SQLiteDatabase db = this.helper.getWritableDatabase();
+            db.beginTransaction();
+            try {
+                org.json.JSONArray excArr = dbObj.optJSONArray("exception_users");
+                if (excArr != null) {
+                    for (int i = 0; i < excArr.length(); i++) {
+                        org.json.JSONObject o = excArr.optJSONObject(i);
+                        if (o == null) continue;
+                        long did = o.optLong("did", 0L);
+                        if (did == 0L) continue;
+                        ContentValues cv = new ContentValues();
+                        cv.put("did", did);
+                        cv.put("exception_reading", o.optInt("reading", 0));
+                        cv.put("exception_typing", o.optInt("typing", 0));
+                        cv.put("exception_filter", o.optInt("filter", 0));
+                        cv.put("exception_deleted", o.optInt("deleted", 0));
+                        db.insertWithOnConflict("exception_users", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+                        restored++;
+                    }
+                }
+                org.json.JSONArray regArr = dbObj.optJSONArray("regex_filters");
+                if (regArr != null) {
+                    for (int i = 0; i < regArr.length(); i++) {
+                        String rx = regArr.optString(i, "");
+                        if (rx == null || rx.isEmpty()) continue;
+                        ContentValues cv = new ContentValues();
+                        cv.put("regex", rx);
+                        db.insertWithOnConflict("regex_filters", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+                        restored++;
+                    }
+                }
+                org.json.JSONArray sbArr = dbObj.optJSONArray("shadowban_users");
+                if (sbArr != null) {
+                    for (int i = 0; i < sbArr.length(); i++) {
+                        org.json.JSONObject o = sbArr.optJSONObject(i);
+                        if (o == null) continue;
+                        long uid = o.optLong("user_id", 0L);
+                        if (uid <= 0L) continue;
+                        ContentValues cv = new ContentValues();
+                        cv.put("user_id", uid);
+                        cv.put("hide_dialog", o.optInt("hide_dialog", 1));
+                        cv.put("hide_in_groups", o.optInt("hide_in_groups", 1));
+                        cv.put("added_ts", o.optLong("added_ts", System.currentTimeMillis()));
+                        db.insertWithOnConflict("shadowban_users", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+                        restored++;
+                    }
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+            synchronized (exceptionCacheLock) {
+                exceptionCacheLoaded = false;
+                exceptionCache.clear();
+            }
+            filterExceptionsCache.clear();
+            deletedExceptionsCache.clear();
+        } catch (Throwable t) {
+            Main.log("importConfigTablesJson error: %s", t.getMessage());
+        }
+        return restored;
     }
 }

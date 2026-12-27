@@ -3,12 +3,26 @@ name: Android CI (TEStgram Full Test)
 on:
   push:
     branches: [ 'testgram' ]
+    tags: [ 'v*' ]
   workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Otomatik GitHub Release aç ve APK + ChangelogFragment özetini ekle'
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: 'Opsiyonel etiket (boş bırakılırsa v<APP_VERSION_NAME>)'
+        required: false
+        default: ''
+        type: string
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: write
 
     steps:
       - name: Free disk space and enable swap
@@ -40,6 +54,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
+      - name: Set up Gradle & Kotlin build cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       - name: Install Android SDK, NDK and CMake
         run: |
@@ -114,9 +133,66 @@ jobs:
         run: |
           find TMessagesProj/build/outputs/apk -name "*.apk" -ls
 
-      - name: Upload Test APK Artifact (no public release)
+      - name: Upload Test APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: TEStgram-testgram.com-full-arm64-test
           path: TMessagesProj/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release (Optional — v* Tag or Manual Dispatch)
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release == true)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+
+          props = open("gradle.properties", encoding="utf-8").read()
+          m_ver = re.search(r'^APP_VERSION_NAME=(.+)$', props, re.M)
+          m_code = re.search(r'^APP_VERSION_CODE=(.+)$', props, re.M)
+          ver = m_ver.group(1).strip() if m_ver else "unknown"
+          code = m_code.group(1).strip() if m_code else "0"
+
+          changelog = open("TMessagesProj/src/full/java/ni/shikatu/re_extera/ui/ChangelogFragment.java", encoding="utf-8").read()
+          blocks = re.findall(r'\{\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\s*\}', changelog)
+          matched = next((b for b in blocks if b[0] == ver), blocks[0] if blocks else None)
+
+          notes = [f"## TEStgram v{ver} (code {code})", ""]
+          if matched:
+              notes.append(f"### {matched[1]}")
+              notes.append("")
+              notes.append(matched[2])
+              notes.append("")
+          notes.append("- Paket: `testgram.com` (Full ARM64, kalıcı imza)")
+          notes.append("- Topluluk: https://t.me/SMETPLHB")
+          open("release_notes.md", "w", encoding="utf-8").write("\n".join(notes))
+
+          ref = os.environ.get("GITHUB_REF", "")
+          input_tag = os.environ.get("INPUT_TAG", "").strip()
+          if ref.startswith("refs/tags/"):
+              tag = ref[len("refs/tags/"):]
+          elif input_tag:
+              tag = input_tag
+          else:
+              tag = f"v{ver}"
+
+          apk = None
+          for dp, _, fns in os.walk("TMessagesProj/build/outputs/apk"):
+              for fn in fns:
+                  if fn.endswith(".apk"):
+                      apk = os.path.join(dp, fn)
+                      break
+              if apk:
+                  break
+          if not apk:
+              raise SystemExit("No APK found for release")
+
+          exists = subprocess.run(["gh", "release", "view", tag], capture_output=True).returncode == 0
+          if exists:
+              subprocess.check_call(["gh", "release", "upload", tag, apk, "--clobber"])
+              subprocess.check_call(["gh", "release", "edit", tag, "--title", f"TEStgram v{ver}", "--notes-file", "release_notes.md"])
+          else:
+              subprocess.check_call(["gh", "release", "create", tag, apk, "--title", f"TEStgram v{ver}", "--notes-file", "release_notes.md"])
+          PY

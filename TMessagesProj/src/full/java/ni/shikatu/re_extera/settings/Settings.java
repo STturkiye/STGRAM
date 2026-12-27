@@ -635,11 +635,11 @@ public final class Settings {
     }
 
     public static boolean getTrackChatVisits() {
-        return getBool("stgram_track_chat_visits", true);
+        return getBool("track_chat_visits", false);
     }
 
     public static void setTrackChatVisits(boolean v) {
-        putBool("stgram_track_chat_visits", v);
+        putBool("track_chat_visits", v);
     }
 
     public static boolean getTrackMentions() {
@@ -651,11 +651,44 @@ public final class Settings {
     }
 
     public static boolean getTrackChatStats() {
-        return getBool("stgram_track_chat_stats", true);
+        return getBool("track_chat_stats", false);
     }
 
     public static void setTrackChatStats(boolean v) {
-        putBool("stgram_track_chat_stats", v);
+        putBool("track_chat_stats", v);
+    }
+
+    public static boolean getLabModeEnabled() {
+        return getBool("lab_mode_enabled", false);
+    }
+
+    public static void setLabModeEnabled(boolean v) {
+        putBool("lab_mode_enabled", v);
+    }
+
+    public static boolean isLocalMessageEditActive() {
+        return getLabModeEnabled() && getLocalMessageEditEnabled();
+    }
+
+    public static boolean isLocalStarsActive() {
+        return getLabModeEnabled() && getLocalStarsEnabled();
+    }
+
+    public static boolean isLocalGiftsActive() {
+        return getLabModeEnabled() && getLocalGiftsEnabled();
+    }
+
+    public static boolean isLocalProfileNameActive() {
+        return getLabModeEnabled() && getLocalProfileNameEnabled();
+    }
+
+    // Auto-prune retention days: 7, 30 (default), 90, 0 (Never)
+    public static int getAutoPruneDays() {
+        return getInt("stgram_auto_prune_days", 30);
+    }
+
+    public static void setAutoPruneDays(int days) {
+        putInt("stgram_auto_prune_days", Math.max(0, days));
     }
 
     public static boolean getContactsLongPressHistory() {
@@ -1087,8 +1120,24 @@ public final class Settings {
                 items.put(e.getKey(), entry);
             }
             root.put("app", "TEStgram");
-            root.put("version", 1);
+            root.put("version", 2);
+            root.put("exported_at", System.currentTimeMillis());
             root.put("settings", items);
+
+            org.json.JSONObject collections = new org.json.JSONObject();
+            collections.put("bookmarks_json", getBookmarksJson());
+            collections.put("chat_notes_json", getChatNotesJson());
+            collections.put("keyword_alerts_json", getKeywordListJson());
+            collections.put("keyword_hits_json", getKeywordHitsJson());
+            root.put("collections", collections);
+
+            ni.shikatu.re_extera.db.ReExteraDb db = ni.shikatu.re_extera.db.ReExteraDb.get();
+            if (db != null) {
+                org.json.JSONObject dbCfg = db.exportConfigTablesJson();
+                if (dbCfg != null) {
+                    root.put("db_config", dbCfg);
+                }
+            }
             return root.toString(2);
         } catch (Throwable t) {
             Main.log("exportAllSettingsJson error: %s", t.getMessage());
@@ -1126,7 +1175,31 @@ public final class Settings {
                 }
                 count++;
             }
+            org.json.JSONObject collections = root.optJSONObject("collections");
+            if (collections != null) {
+                if (collections.has("bookmarks_json")) {
+                    editor.putString("stgram_bookmarks_json", collections.optString("bookmarks_json", "[]"));
+                }
+                if (collections.has("chat_notes_json")) {
+                    editor.putString("stgram_chat_notes_json", collections.optString("chat_notes_json", "{}"));
+                }
+                if (collections.has("keyword_alerts_json")) {
+                    editor.putString("stgram_kw_list_json", collections.optString("keyword_alerts_json", "[]"));
+                }
+                if (collections.has("keyword_hits_json")) {
+                    editor.putString("stgram_kw_hits_json", collections.optString("keyword_hits_json", "[]"));
+                }
+            }
             editor.apply();
+
+            org.json.JSONObject dbCfg = root.optJSONObject("db_config");
+            ni.shikatu.re_extera.db.ReExteraDb db = ni.shikatu.re_extera.db.ReExteraDb.get();
+            if (dbCfg != null && db != null) {
+                int dbCount = db.importConfigTablesJson(dbCfg);
+                if (dbCount > 0) {
+                    count += dbCount;
+                }
+            }
             return count;
         } catch (Throwable t) {
             Main.log("importAllSettingsJson error: %s", t.getMessage());

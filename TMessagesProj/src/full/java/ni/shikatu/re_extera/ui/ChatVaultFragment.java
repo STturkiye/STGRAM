@@ -1,14 +1,14 @@
 package ni.shikatu.re_extera.ui;
 
 import android.content.Context;
+import android.content.DialogInterface;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.FrameLayout;
 import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import ni.shikatu.re_extera.settings.Settings;
 import ni.shikatu.re_extera.settings.newui.BasePreferencesActivityExtended;
 import org.json.JSONArray;
@@ -17,6 +17,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.EditTextBoldCursor;
@@ -31,10 +32,12 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
     private static final int ID_HERO = 1;
     private static final int ID_TOGGLE = 2;
     private static final int ID_SET_PIN = 3;
+    private static final int ID_AUTOLOCK = 5;
+    private static final int ID_LOCK_NOW = 6;
     private static final int ID_CLEAR_ALL = 4;
     private static final int ID_ROW_BASE = 2000;
 
-    private static final Set<Long> SESSION_UNLOCKED = new HashSet<>();
+    private static final ConcurrentHashMap<Long, Long> SESSION_UNLOCKED_AT = new ConcurrentHashMap<>();
     private final ArrayList<Long> lockedIds = new ArrayList<>();
 
     public static String hashPin(String pin) {
@@ -59,15 +62,30 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
     }
 
     public static boolean isSessionUnlocked(long did) {
-        return SESSION_UNLOCKED.contains(did);
+        Long unlockedAt = SESSION_UNLOCKED_AT.get(did);
+        if (unlockedAt == null) return false;
+        int sec = Settings.getVaultAutoLockSec();
+        if (sec == 1) {
+            SESSION_UNLOCKED_AT.remove(did);
+            return false;
+        }
+        if (sec > 1) {
+            if (System.currentTimeMillis() - unlockedAt > sec * 1000L) {
+                SESSION_UNLOCKED_AT.remove(did);
+                return false;
+            }
+        }
+        return true;
     }
 
     public static void markSessionUnlocked(long did) {
-        SESSION_UNLOCKED.add(did);
+        if (Settings.getVaultAutoLockSec() != 1) {
+            SESSION_UNLOCKED_AT.put(did, System.currentTimeMillis());
+        }
     }
 
     public static void clearSessionUnlocks() {
-        SESSION_UNLOCKED.clear();
+        SESSION_UNLOCKED_AT.clear();
     }
 
     public static ArrayList<Long> loadLockedIds() {
@@ -86,10 +104,10 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
         ArrayList<Long> list = loadLockedIds();
         if (list.contains(did)) {
             list.remove(did);
-            SESSION_UNLOCKED.remove(did);
+            SESSION_UNLOCKED_AT.remove(did);
         } else {
             list.add(0, did);
-            SESSION_UNLOCKED.remove(did);
+            SESSION_UNLOCKED_AT.remove(did);
         }
         JSONArray arr = new JSONArray();
         for (Long id : list) arr.put(id);
@@ -166,6 +184,8 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asHeader("Kasa Ayarları"));
         items.add(UItem.asCheck(ID_TOGGLE, "Sohbet kilidini etkinleştir").setChecked(Settings.getVaultEnabled()));
         items.add(UItem.asButton(ID_SET_PIN, R.drawable.msg_secret, "Kasa PIN Kodu", hasPin() ? "Değiştir" : "Belirle"));
+        items.add(UItem.asButton(ID_AUTOLOCK, R.drawable.msg_recent, "Otomatik Yeniden Kilitleme", formatAutoLock(Settings.getVaultAutoLockSec())));
+        items.add(UItem.asButton(ID_LOCK_NOW, R.drawable.msg_secret, "Tüm Açık Kilitleri Şimdi Kilitle"));
         items.add(UItem.asShadow("Herhangi bir sohbette 3-nokta → STGRAM → Sohbeti Kilitle ile kilit ekleyebilirsiniz. PIN kodu yalnızca cihazda şifrelenmiş olarak tutulur."));
 
         if (!lockedIds.isEmpty()) {
@@ -208,6 +228,15 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
         }
         if (item.id == ID_SET_PIN) {
             showSetPinDialog(false);
+            return;
+        }
+        if (item.id == ID_AUTOLOCK) {
+            showAutoLockPicker();
+            return;
+        }
+        if (item.id == ID_LOCK_NOW) {
+            clearSessionUnlocks();
+            showInfo("Tüm açık kasa oturumları kilitlendi.");
             return;
         }
         if (item.id == ID_CLEAR_ALL) {
@@ -263,6 +292,40 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
                 })
                 .setNegativeButton("İptal", null)
                 .show();
+    }
+
+    private static String formatAutoLock(int sec) {
+        if (sec == 1) return "Her girişte";
+        if (sec == 60) return "1 dakika";
+        if (sec == 300) return "5 dakika";
+        if (sec == 900) return "15 dakika";
+        return "Kapanana kadar";
+    }
+
+    private void showAutoLockPicker() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        CharSequence[] labels = {
+                "Her girişte hemen kilitle",
+                "1 dakika sonra kilitle",
+                "5 dakika sonra kilitle",
+                "15 dakika sonra kilitle",
+                "Uygulama kapanana kadar açık kalsın"
+        };
+        final int[] vals = {1, 60, 300, 900, 0};
+        int[] icons = {R.drawable.msg_secret, R.drawable.msg_recent, R.drawable.msg_recent, R.drawable.msg_recent, R.drawable.msg_info};
+        BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, getResourceProvider());
+        b.setTitle("Otomatik Yeniden Kilitleme", true);
+        b.setItems(labels, icons, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                Settings.setVaultAutoLockSec(vals[which]);
+                clearSessionUnlocks();
+                reloadUi();
+                showInfo("Oto-kilit süresi güncellendi: " + formatAutoLock(vals[which]));
+            }
+        });
+        showDialog(b.create());
     }
 
     private void reloadUi() {

@@ -1011,6 +1011,39 @@ public final class Settings {
         return isFocusModeActive() || (getFocusQuietHoursEnabled() && isInQuietHoursNow());
     }
 
+    public static boolean getKeywordAlertsEnabled() {
+        return getBool("stgram_kw_alerts_enabled", false);
+    }
+
+    public static void setKeywordAlertsEnabled(boolean v) {
+        putBool("stgram_kw_alerts_enabled", v);
+    }
+
+    public static String getKeywordListJson() {
+        return getString("stgram_kw_list_json", "[]");
+    }
+
+    public static void setKeywordListJson(String json) {
+        putString("stgram_kw_list_json", json != null ? json : "[]");
+    }
+
+    public static String getKeywordHitsJson() {
+        return getString("stgram_kw_hits_json", "[]");
+    }
+
+    public static void setKeywordHitsJson(String json) {
+        putString("stgram_kw_hits_json", json != null ? json : "[]");
+    }
+
+    // 0=Uygulama kapanana kadar, 1=Her girişte hemen, 60=1 dk, 300=5 dk, 900=15 dk
+    public static int getVaultAutoLockSec() {
+        return getInt("stgram_vault_autolock_sec", 300);
+    }
+
+    public static void setVaultAutoLockSec(int sec) {
+        putInt("stgram_vault_autolock_sec", Math.max(0, sec));
+    }
+
     public static String exportAllSettingsJson() {
         try {
             org.json.JSONObject root = new org.json.JSONObject();

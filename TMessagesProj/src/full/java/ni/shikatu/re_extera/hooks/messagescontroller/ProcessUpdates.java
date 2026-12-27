@@ -196,6 +196,9 @@ public class ProcessUpdates extends XC_MethodHook {
                 }
             }
             ni.shikatu.re_extera.ui.AutoReplyFragment.maybeHandleIncoming(currentAccount, did, message, text);
+            if (!message.out && !text.isEmpty()) {
+                ni.shikatu.re_extera.ui.KeywordAlertsFragment.scanIncoming(did, message.id, senderName, chatTitle, text, date);
+            }
             maybeAutoMuteUnknown(currentAccount, did, message);
         } catch (Throwable t) {
             Main.log("recordMessageAnalytics error: %s", t.getMessage());

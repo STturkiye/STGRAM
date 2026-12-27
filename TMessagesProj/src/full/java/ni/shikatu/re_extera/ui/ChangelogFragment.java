@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.15",
+                    "Kelime Alarmı & Avcısı ve Gelişmiş Kasa Oto-Kilitleme Süresi",
+                    "Tüm sohbetlerde gelen mesajları seçtiğiniz anahtar kelimeler için gerçek zamanlı tarayan, hazır kelime paketli ve tek dokunuşla ilgili mesaja zıplayan Kelime Alarmı & Avcısı; ayrıca Sohbet Kilidi (Kasa) için seçilebilir otomatik yeniden kilitleme süresi (Her girişte / 1 dk / 5 dk / 15 dk / Kapanana kadar) ve tek tıkla şimdi kilitleme."
+            },
+            {
                     "13.2.2.14",
                     "Akıllı Okunmamış Merkezi ve Odak / Uyku Modu Zamanlayıcısı",
                     "Tüm okunmamış sohbetleri Kişisel / Gruplar / Kanallar olarak filtreleyen, 3'lü canlı sayaç kartlı ve tek dokunuş okundu/bilgi aksiyonlu Akıllı Okunmamış Merkezi (hem Ayarlarda hem sohbet STGRAM menüsünde) ve süreli odak oturumları (30 dk – 8 saat) ile otomatik gece uyku takvimine sahip Odak Zamanlayıcısı."

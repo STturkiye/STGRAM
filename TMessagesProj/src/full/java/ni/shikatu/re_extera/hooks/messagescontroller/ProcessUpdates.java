@@ -108,6 +108,10 @@ public class ProcessUpdates extends XC_MethodHook {
             long did = MessageUtils.getDialogIdFromMessage(message);
             boolean isMediaEmpty = message.media == null
                     || message.media instanceof TLRPC.TL_messageMediaEmpty
+                    || (message.media instanceof TLRPC.TL_messageMediaPhoto
+                        && (message.media.photo == null || message.media.photo instanceof TLRPC.TL_photoEmpty))
+                    || (message.media instanceof TLRPC.TL_messageMediaDocument
+                        && (message.media.document == null || message.media.document instanceof TLRPC.TL_documentEmpty))
                     || message.media.photo instanceof TLRPC.TL_photoEmpty
                     || message.media.document instanceof TLRPC.TL_documentEmpty;
             int origTtl = 0;

@@ -232,7 +232,77 @@ public final class InternalUtils {
             if (vibrate) {
                 createShortVibration();
             }
+        } else if (ReExteraDb.get() != null && ReExteraDb.get().getOneTimeTtl(did, mid) > 0) {
+            markOneTimeMediaViewedOnServer(messageObject, vibrate);
         }
+    }
+
+    public static boolean markOneTimeMediaViewedOnServer(MessageObject mo, final boolean vibrate) {
+        if (mo == null || mo.getDialogId() == 0 || mo.getId() <= 0) {
+            return false;
+        }
+        final int currentAccount = mo.currentAccount;
+        final long did = mo.getDialogId();
+        final int mid = mo.getId();
+        MessagesController controller = MessagesController.getInstance(currentAccount);
+        mo.setIsRead();
+        mo.setContentIsRead();
+        ni.shikatu.re_extera.settings.Settings.setMarkedReadMsgId(did, mid);
+        ni.shikatu.re_extera.settings.Settings.setOneTimeViewedOnServer(did, mid);
+
+        if (controller != null) {
+            TLObject readReq;
+            if (mo.isFromChannel()) {
+                TLRPC.TL_channels_readHistory cr = new TLRPC.TL_channels_readHistory();
+                cr.channel = MessagesController.getInputChannel(controller.getInputPeer(did));
+                cr.max_id = mid;
+                readReq = cr;
+            } else {
+                TLRPC.TL_messages_readHistory mr = new TLRPC.TL_messages_readHistory();
+                mr.peer = controller.getInputPeer(did);
+                mr.max_id = mid;
+                readReq = mr;
+            }
+            Integer currentMax = controller.dialogs_read_inbox_max.get(did);
+            controller.dialogs_read_inbox_max.put(did, Math.max(currentMax != null ? currentMax : 0, mid));
+            ServerReadTracker.update(currentAccount, did, mid);
+            MessageUtils.forceUpdateAllVisibleViews(currentAccount, did);
+            Main.addIgnoredRequest(readReq);
+            ConnectionsManager.getInstance(currentAccount).sendRequest(readReq, (RequestDelegate) null);
+        }
+
+        if (!DialogObject.isEncryptedDialog(did)) {
+            if (mo.isFromChannel() && controller != null) {
+                TLRPC.InputChannel inputChannel = MessagesController.getInputChannel(controller.getInputPeer(did));
+                if (inputChannel != null) {
+                    TLRPC.TL_channels_readMessageContents creq = new TLRPC.TL_channels_readMessageContents();
+                    creq.channel = inputChannel;
+                    creq.id.add(Integer.valueOf(mid));
+                    Main.addIgnoredRequest(creq);
+                    ConnectionsManager.getInstance(currentAccount).sendRequest(creq, new RequestDelegate() {
+                        @Override
+                        public void run(TLObject response, TLRPC.TL_error error) {
+                            if (vibrate) {
+                                createShortVibration();
+                            }
+                        }
+                    });
+                }
+            } else {
+                TLRPC.TL_messages_readMessageContents req = new TLRPC.TL_messages_readMessageContents();
+                req.id.add(Integer.valueOf(mid));
+                Main.addIgnoredRequest(req);
+                ConnectionsManager.getInstance(currentAccount).sendRequest(req, new RequestDelegate() {
+                    @Override
+                    public void run(TLObject response, TLRPC.TL_error error) {
+                        if (vibrate) {
+                            createShortVibration();
+                        }
+                    }
+                });
+            }
+        }
+        return true;
     }
 
     static /* synthetic */ void lambda$sendReadMessage$3(boolean vibrate, TLObject resp, TLRPC.TL_error error) {

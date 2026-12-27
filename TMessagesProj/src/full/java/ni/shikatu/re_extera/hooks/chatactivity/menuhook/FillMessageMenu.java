@@ -49,9 +49,18 @@ public class FillMessageMenu extends XC_MethodHook {
         }
         boolean oneTime = savedOneTimeTtl > 0 || msgObj.isSecret() || msgObj.isSecretMedia() || msgObj.isVoiceOnce() || msgObj.isRoundOnce();
         if (oneTime) {
-            String ttlLabel = savedOneTimeTtl == Integer.MAX_VALUE || savedOneTimeTtl <= 0
-                    ? "Tek seferlik medya (1x)"
-                    : "S\u00fcreli medya (" + savedOneTimeTtl + " sn)";
+            String ttlLabel;
+            if (msgObj.isOut()) {
+                ttlLabel = savedOneTimeTtl == Integer.MAX_VALUE || savedOneTimeTtl <= 0
+                        ? "Tek seferlik medya (Gönderilen)"
+                        : "Süreli medya (" + savedOneTimeTtl + " sn)";
+            } else if (Settings.isOneTimeViewedOnServer(msgObj.getDialogId(), msgObj.getId())) {
+                ttlLabel = "Tek seferlik (Karşıya bakıldı)";
+            } else {
+                ttlLabel = savedOneTimeTtl == Integer.MAX_VALUE || savedOneTimeTtl <= 0
+                        ? "Tek seferlik: Bakıldı göster"
+                        : "Süreli (" + savedOneTimeTtl + " sn): Bakıldı göster";
+            }
             icons.add(0, Integer.valueOf(Res.drawable("msg_autodelete", R.drawable.msg_autodelete)));
             items.add(0, ttlLabel);
             options.add(0, Integer.valueOf(ProcessSelectedOption.OPT_ONE_TIME_INFO));
@@ -111,6 +120,17 @@ public class FillMessageMenu extends XC_MethodHook {
             icons.add(Integer.valueOf(Res.drawable("msg_log", R.drawable.msg_log)));
             items.add("Metin Araçları");
             options.add(Integer.valueOf(ProcessSelectedOption.OPT_TEXT_TOOLS));
+        }
+        if (msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_LOCAL_RESTORE)) {
+            if (ni.shikatu.re_extera.ui.LocalMessageEditor.hasOriginalSnapshot(msgObj)) {
+                icons.add(Integer.valueOf(Res.drawable("msg_repeat", R.drawable.msg_repeat)));
+                items.add("Orijinal Haline Döndür");
+                options.add(Integer.valueOf(ProcessSelectedOption.OPT_LOCAL_RESTORE));
+            } else if (ni.shikatu.re_extera.ui.LocalMessageEditor.isLocalRoleplayMessage(msgObj)) {
+                icons.add(Integer.valueOf(Res.drawable("msg_delete", R.drawable.msg_delete)));
+                items.add("Yerel Test Mesajını Kaldır");
+                options.add(Integer.valueOf(ProcessSelectedOption.OPT_LOCAL_RESTORE));
+            }
         }
         if (Settings.getLocalMessageEditEnabled() && msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_LOCAL_EDIT)) {
             icons.add(Integer.valueOf(Res.drawable("msg_edit", R.drawable.msg_edit)));

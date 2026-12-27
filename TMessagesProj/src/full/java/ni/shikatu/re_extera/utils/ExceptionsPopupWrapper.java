@@ -1,12 +1,12 @@
 package ni.shikatu.re_extera.utils;
 
 import android.content.Context;
-import ni.shikatu.re_extera.utils.Res;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.content.ContextCompat;
+import java.util.ArrayList;
 import ni.shikatu.re_extera.localization.Localization;
 import ni.shikatu.re_extera.settings.Settings;
 import org.telegram.messenger.AndroidUtilities;
@@ -17,10 +17,19 @@ import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.PopupSwipeBackLayout;
+import org.telegram.ui.Components.ScaleStateListAnimator;
 
 public class ExceptionsPopupWrapper {
     public TextView textView;
     public final ActionBarPopupWindow.ActionBarPopupWindowLayout windowLayout;
+    private final PopupSwipeBackLayout swipeBackRef;
+    private final ArrayList<View> catRootViews = new ArrayList<>();
+    private final ArrayList<View> catPrivacyViews = new ArrayList<>();
+    private final ArrayList<View> catDeletedViews = new ArrayList<>();
+    private final ArrayList<View> catExplorerViews = new ArrayList<>();
+    private final ArrayList<View> catToolsViews = new ArrayList<>();
+    private ActionBarMenuSubItem backToCategoriesItem;
+    private int currentCategory = 0;
 
     public interface Callback {
         void dismiss();
@@ -42,6 +51,8 @@ public class ExceptionsPopupWrapper {
         void openChatNote();
 
         void openLocalRoleplay();
+
+        void resetLocalChanges();
 
         void toggleChatLock();
 
@@ -76,9 +87,11 @@ public class ExceptionsPopupWrapper {
         return drawable;
     }
 
-    public void addGap(int id, ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout, Theme.ResourcesProvider resourcesProvider) {
+    public View addGap(int id, ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout, Theme.ResourcesProvider resourcesProvider) {
         View cell = new View(popupLayout.getContext());
-        cell.setBackgroundColor(resourcesProvider.getColor(Theme.key_chat_messagePanelBackground));
+        cell.setBackgroundColor(resourcesProvider != null
+                ? resourcesProvider.getColor(Theme.key_chat_messagePanelBackground)
+                : Theme.getColor(Theme.key_chat_messagePanelBackground));
         cell.setTag(Integer.valueOf(id));
         cell.setTag(Res.id("object_tag", R.id.object_tag), 1);
         cell.setTag(Res.id("fit_width_tag", R.id.fit_width_tag), 1);
@@ -90,73 +103,109 @@ public class ExceptionsPopupWrapper {
         layoutParams.width = -1;
         layoutParams.height = AndroidUtilities.dp(8.0f);
         cell.setLayoutParams(layoutParams);
+        return cell;
+    }
+
+    private static ActionBarMenuSubItem addAnimatedItem(
+            ActionBarPopupWindow.ActionBarPopupWindowLayout layout,
+            int iconRes,
+            CharSequence text,
+            boolean needCheck,
+            Theme.ResourcesProvider resourcesProvider
+    ) {
+        ActionBarMenuSubItem item = ActionBarMenuItem.addItem(layout, iconRes, text, needCheck, resourcesProvider);
+        ScaleStateListAnimator.apply(item, 0.025f, 1.4f);
+        return item;
     }
 
     public ExceptionsPopupWrapper(Context context, final PopupSwipeBackLayout swipeBackLayout, final Callback callback, Theme.ResourcesProvider resourcesProvider) {
+        this.swipeBackRef = swipeBackLayout;
         this.windowLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(context, 0, resourcesProvider);
         this.windowLayout.setFitItems(true);
+
+        // --- ROOT CATEGORY PAGE (0) ---
         if (swipeBackLayout != null) {
-            ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_arrow_back", R.drawable.msg_arrow_back), LocaleController.getString(Res.string("Back", R.string.Back)), false, resourcesProvider).setOnClickListener(new View.OnClickListener() { 
-                @Override // android.view.View.OnClickListener
+            ActionBarMenuSubItem rootBack = addAnimatedItem(this.windowLayout, Res.drawable("msg_arrow_back", R.drawable.msg_arrow_back), LocaleController.getString(Res.string("Back", R.string.Back)), false, resourcesProvider);
+            rootBack.setOnClickListener(new View.OnClickListener() {
+                @Override
                 public final void onClick(View view) {
                     swipeBackLayout.closeForeground();
                 }
             });
+            catRootViews.add(rootBack);
         }
-        ActionBarMenuSubItem itemReading = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_archive_hide", R.drawable.msg_archive_hide), Localization.EXCEPTION_READING_TEXT, false, resourcesProvider);
-        itemReading.setOnClickListener(new View.OnClickListener() { 
-            @Override // android.view.View.OnClickListener
+
+        int arrowRight = Res.drawable("msg_arrowright", R.drawable.msg_arrowright);
+
+        ActionBarMenuSubItem catPrivacy = addAnimatedItem(this.windowLayout, Res.drawable("msg_secret", R.drawable.msg_secret), "Gizlilik ve Kasa", false, resourcesProvider);
+        catPrivacy.setRightIcon(arrowRight);
+        catPrivacy.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showCategory(1, true);
+            }
+        });
+        catRootViews.add(catPrivacy);
+
+        ActionBarMenuSubItem catDeleted = addAnimatedItem(this.windowLayout, Res.drawable("msg_delete", R.drawable.msg_delete), "Silinen Mesajlar", false, resourcesProvider);
+        catDeleted.setRightIcon(arrowRight);
+        catDeleted.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showCategory(2, true);
+            }
+        });
+        catRootViews.add(catDeleted);
+
+        ActionBarMenuSubItem catExplorer = addAnimatedItem(this.windowLayout, Res.drawable("msg_discussion", R.drawable.msg_discussion), "Sohbet Gezgini ve Bilgi", false, resourcesProvider);
+        catExplorer.setRightIcon(arrowRight);
+        catExplorer.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showCategory(3, true);
+            }
+        });
+        catRootViews.add(catExplorer);
+
+        ActionBarMenuSubItem catTools = addAnimatedItem(this.windowLayout, Res.drawable("msg_edit", R.drawable.msg_edit), "Araçlar ve Yerel Test", false, resourcesProvider);
+        catTools.setRightIcon(arrowRight);
+        catTools.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showCategory(4, true);
+            }
+        });
+        catRootViews.add(catTools);
+
+        // --- SHARED SUBPAGE BACK HEADER ---
+        this.backToCategoriesItem = addAnimatedItem(this.windowLayout, Res.drawable("msg_arrow_back", R.drawable.msg_arrow_back), "STGRAM Kategorileri", false, resourcesProvider);
+        this.backToCategoriesItem.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showCategory(0, true);
+            }
+        });
+
+        // --- CATEGORY 1: Gizlilik ve Kasa ---
+        ActionBarMenuSubItem itemReading = addAnimatedItem(this.windowLayout, Res.drawable("msg_archive_hide", R.drawable.msg_archive_hide), Localization.EXCEPTION_READING_TEXT, false, resourcesProvider);
+        itemReading.setOnClickListener(new View.OnClickListener() {
+            @Override
             public final void onClick(View view) {
                 ExceptionsPopupWrapper.lambda$new$1(callback, view);
             }
         });
-        ActionBarMenuSubItem itemTyping = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("floating_pencil", R.drawable.floating_pencil), Localization.EXCEPTION_TYPING_TEXT, false, resourcesProvider);
-        itemTyping.setOnClickListener(new View.OnClickListener() { 
-            @Override // android.view.View.OnClickListener
+        catPrivacyViews.add(itemReading);
+
+        ActionBarMenuSubItem itemTyping = addAnimatedItem(this.windowLayout, Res.drawable("floating_pencil", R.drawable.floating_pencil), Localization.EXCEPTION_TYPING_TEXT, false, resourcesProvider);
+        itemTyping.setOnClickListener(new View.OnClickListener() {
+            @Override
             public final void onClick(View view) {
                 ExceptionsPopupWrapper.lambda$new$2(callback, view);
             }
         });
-        ActionBarMenuSubItem itemDeleted = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_delete", R.drawable.msg_delete), Localization.EXCEPTION_DELETED_TEXT, false, resourcesProvider);
-        itemDeleted.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public final void onClick(View view) {
-                callback.dismiss();
-                callback.openDeletedExclusion();
-            }
-        });
-        ActionBarMenuSubItem itemViewDeleted = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("chats_archive", R.drawable.chats_archive), Localization.VIEW_DELETED, false, resourcesProvider);
-        itemViewDeleted.setOnClickListener(new View.OnClickListener() { 
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                ExceptionsPopupWrapper.lambda$new$3(callback, view);
-            }
-        });
-        ActionBarMenuSubItem itemChatStats = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_stats", R.drawable.msg_stats), Localization.CHAT_STATS, false, resourcesProvider);
-        itemChatStats.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                callback.dismiss();
-                callback.showChatStats();
-            }
-        });
-        ActionBarMenuSubItem itemQuickReplies = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("menu_quickreply", R.drawable.menu_quickreply), "Hızlı Cevaplar", false, resourcesProvider);
-        itemQuickReplies.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                callback.dismiss();
-                callback.openQuickReplies();
-            }
-        });
-        ActionBarMenuSubItem itemChatNote = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_log", R.drawable.msg_log), "Özel Sohbet Notu", false, resourcesProvider);
-        itemChatNote.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                callback.dismiss();
-                callback.openChatNote();
-            }
-        });
-        ActionBarMenuSubItem itemVaultLock = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_secret", R.drawable.msg_secret), "Sohbeti Kilitle / Kilidi Aç", false, resourcesProvider);
+        catPrivacyViews.add(itemTyping);
+
+        ActionBarMenuSubItem itemVaultLock = addAnimatedItem(this.windowLayout, Res.drawable("msg_secret", R.drawable.msg_secret), "Sohbeti Kilitle / Kilidi Aç", false, resourcesProvider);
         itemVaultLock.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -164,15 +213,41 @@ public class ExceptionsPopupWrapper {
                 callback.toggleChatLock();
             }
         });
-        ActionBarMenuSubItem itemJumpDate = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_calendar2", R.drawable.msg_calendar2), "Tarihe Hızlı Atla", false, resourcesProvider);
-        itemJumpDate.setOnClickListener(new View.OnClickListener() {
+        catPrivacyViews.add(itemVaultLock);
+
+        // --- CATEGORY 2: Silinen Mesajlar ---
+        ActionBarMenuSubItem itemViewDeleted = addAnimatedItem(this.windowLayout, Res.drawable("chats_archive", R.drawable.chats_archive), Localization.VIEW_DELETED, false, resourcesProvider);
+        itemViewDeleted.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
-                callback.dismiss();
-                callback.openJumpToDate();
+            public final void onClick(View view) {
+                ExceptionsPopupWrapper.lambda$new$3(callback, view);
             }
         });
-        ActionBarMenuSubItem itemFirstMsg = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_recent", R.drawable.msg_recent), "İlk Mesaja Git (Sohbet Başı)", false, resourcesProvider);
+        catDeletedViews.add(itemViewDeleted);
+
+        ActionBarMenuSubItem itemDeleted = addAnimatedItem(this.windowLayout, Res.drawable("msg_delete", R.drawable.msg_delete), Localization.EXCEPTION_DELETED_TEXT, false, resourcesProvider);
+        itemDeleted.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public final void onClick(View view) {
+                callback.dismiss();
+                callback.openDeletedExclusion();
+            }
+        });
+        catDeletedViews.add(itemDeleted);
+
+        catDeletedViews.add(addGap(9992, this.windowLayout, resourcesProvider));
+
+        ActionBarMenuSubItem itemFinallyDelete = addAnimatedItem(this.windowLayout, Res.drawable("msg_clear", R.drawable.msg_clear), Localization.CLEAR_DELETED, false, resourcesProvider);
+        itemFinallyDelete.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public final void onClick(View view) {
+                ExceptionsPopupWrapper.lambda$new$4(callback, view);
+            }
+        });
+        catDeletedViews.add(itemFinallyDelete);
+
+        // --- CATEGORY 3: Sohbet Gezgini ve Bilgi ---
+        ActionBarMenuSubItem itemFirstMsg = addAnimatedItem(this.windowLayout, Res.drawable("msg_recent", R.drawable.msg_recent), "İlk Mesaja Git (Sohbet Başı)", false, resourcesProvider);
         itemFirstMsg.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -180,7 +255,19 @@ public class ExceptionsPopupWrapper {
                 callback.jumpToFirstMessage();
             }
         });
-        ActionBarMenuSubItem itemDialogDc = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_info", R.drawable.msg_info), "Sohbet / DC Bilgi Kartı", false, resourcesProvider);
+        catExplorerViews.add(itemFirstMsg);
+
+        ActionBarMenuSubItem itemJumpDate = addAnimatedItem(this.windowLayout, Res.drawable("msg_calendar2", R.drawable.msg_calendar2), "Tarihe Hızlı Atla", false, resourcesProvider);
+        itemJumpDate.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.openJumpToDate();
+            }
+        });
+        catExplorerViews.add(itemJumpDate);
+
+        ActionBarMenuSubItem itemDialogDc = addAnimatedItem(this.windowLayout, Res.drawable("msg_info", R.drawable.msg_info), "Sohbet / DC Bilgi Kartı", false, resourcesProvider);
         itemDialogDc.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -188,7 +275,9 @@ public class ExceptionsPopupWrapper {
                 callback.openDialogInfoCard();
             }
         });
-        ActionBarMenuSubItem itemCopyId = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_copy", R.drawable.msg_copy), "Sohbet Bağlantısı / ID Kopyala", false, resourcesProvider);
+        catExplorerViews.add(itemDialogDc);
+
+        ActionBarMenuSubItem itemCopyId = addAnimatedItem(this.windowLayout, Res.drawable("msg_copy", R.drawable.msg_copy), "Sohbet Bağlantısı / ID Kopyala", false, resourcesProvider);
         itemCopyId.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -196,7 +285,19 @@ public class ExceptionsPopupWrapper {
                 callback.copyChatIdOrLink();
             }
         });
-        ActionBarMenuSubItem itemExportChat = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_download", R.drawable.msg_download), "Sohbet Özeti Dışa Aktar (TXT)", false, resourcesProvider);
+        catExplorerViews.add(itemCopyId);
+
+        ActionBarMenuSubItem itemChatStats = addAnimatedItem(this.windowLayout, Res.drawable("msg_stats", R.drawable.msg_stats), Localization.CHAT_STATS, false, resourcesProvider);
+        itemChatStats.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.showChatStats();
+            }
+        });
+        catExplorerViews.add(itemChatStats);
+
+        ActionBarMenuSubItem itemExportChat = addAnimatedItem(this.windowLayout, Res.drawable("msg_download", R.drawable.msg_download), "Sohbet Özeti Dışa Aktar (TXT)", false, resourcesProvider);
         itemExportChat.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -204,8 +305,31 @@ public class ExceptionsPopupWrapper {
                 callback.exportChatSummary();
             }
         });
+        catExplorerViews.add(itemExportChat);
+
+        // --- CATEGORY 4: Araçlar ve Yerel Test ---
+        ActionBarMenuSubItem itemQuickReplies = addAnimatedItem(this.windowLayout, Res.drawable("menu_quickreply", R.drawable.menu_quickreply), "Hızlı Cevaplar", false, resourcesProvider);
+        itemQuickReplies.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.openQuickReplies();
+            }
+        });
+        catToolsViews.add(itemQuickReplies);
+
+        ActionBarMenuSubItem itemChatNote = addAnimatedItem(this.windowLayout, Res.drawable("msg_log", R.drawable.msg_log), "Özel Sohbet Notu", false, resourcesProvider);
+        itemChatNote.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.openChatNote();
+            }
+        });
+        catToolsViews.add(itemChatNote);
+
         if (Settings.getLocalMessageEditEnabled()) {
-            ActionBarMenuSubItem itemRoleplay = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_edit", R.drawable.msg_edit), "Yerel Mesaj / Medya (Test)", false, resourcesProvider);
+            ActionBarMenuSubItem itemRoleplay = addAnimatedItem(this.windowLayout, Res.drawable("msg_edit", R.drawable.msg_edit), "Yerel Mesaj / Medya (Test)", false, resourcesProvider);
             itemRoleplay.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
@@ -213,10 +337,22 @@ public class ExceptionsPopupWrapper {
                     callback.openLocalRoleplay();
                 }
             });
+            catToolsViews.add(itemRoleplay);
+
+            ActionBarMenuSubItem itemResetLocal = addAnimatedItem(this.windowLayout, Res.drawable("msg_repeat", R.drawable.msg_repeat), "Yerel Değişiklikleri Sıfırla", false, resourcesProvider);
+            itemResetLocal.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    callback.dismiss();
+                    callback.resetLocalChanges();
+                }
+            });
+            catToolsViews.add(itemResetLocal);
         }
+
         if (Settings.getFiltersEnabled()) {
             if (Settings.getShowFilteredPostsInChat()) {
-                ActionBarMenuSubItem itemFilteredPosts = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_log", R.drawable.msg_log), Localization.FILTERED_POSTS_MENU, false, resourcesProvider);
+                ActionBarMenuSubItem itemFilteredPosts = addAnimatedItem(this.windowLayout, Res.drawable("msg_log", R.drawable.msg_log), Localization.FILTERED_POSTS_MENU, false, resourcesProvider);
                 itemFilteredPosts.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
@@ -224,9 +360,10 @@ public class ExceptionsPopupWrapper {
                         callback.showFilteredPosts();
                     }
                 });
+                catToolsViews.add(itemFilteredPosts);
             }
             if (Settings.getShowFilterSettingsInChat()) {
-                ActionBarMenuSubItem itemFilterSettings = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_edit", R.drawable.msg_edit), Localization.FILTER_SETTINGS_MENU, false, resourcesProvider);
+                ActionBarMenuSubItem itemFilterSettings = addAnimatedItem(this.windowLayout, Res.drawable("msg_edit", R.drawable.msg_edit), Localization.FILTER_SETTINGS_MENU, false, resourcesProvider);
                 itemFilterSettings.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
@@ -234,16 +371,41 @@ public class ExceptionsPopupWrapper {
                         callback.openFilterSettings();
                     }
                 });
+                catToolsViews.add(itemFilterSettings);
             }
         }
-        addGap(9992, this.windowLayout, resourcesProvider);
-        ActionBarMenuSubItem itemFinallyDelete = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_clear", R.drawable.msg_clear), Localization.CLEAR_DELETED, false, resourcesProvider);
-        itemFinallyDelete.setOnClickListener(new View.OnClickListener() { 
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                ExceptionsPopupWrapper.lambda$new$4(callback, view);
-            }
-        });
+
+        showCategory(0, false);
+    }
+
+    private static void setGroupVisibility(ArrayList<View> group, boolean visible) {
+        int vis = visible ? View.VISIBLE : View.GONE;
+        for (int i = 0; i < group.size(); i++) {
+            group.get(i).setVisibility(vis);
+        }
+    }
+
+    public void showCategory(int category, boolean animated) {
+        this.currentCategory = category;
+        setGroupVisibility(catRootViews, category == 0);
+        if (this.backToCategoriesItem != null) {
+            this.backToCategoriesItem.setVisibility(category == 0 ? View.GONE : View.VISIBLE);
+        }
+        setGroupVisibility(catPrivacyViews, category == 1);
+        setGroupVisibility(catDeletedViews, category == 2);
+        setGroupVisibility(catExplorerViews, category == 3);
+        setGroupVisibility(catToolsViews, category == 4);
+
+        this.windowLayout.requestLayout();
+        if (this.swipeBackRef != null) {
+            this.swipeBackRef.requestLayout();
+            this.swipeBackRef.invalidateTransforms();
+            this.swipeBackRef.invalidate();
+        }
+        if (animated) {
+            this.windowLayout.setAlpha(0.88f);
+            this.windowLayout.animate().alpha(1.0f).setDuration(140L).start();
+        }
     }
 
     static /* synthetic */ void lambda$new$1(Callback callback, View v) {

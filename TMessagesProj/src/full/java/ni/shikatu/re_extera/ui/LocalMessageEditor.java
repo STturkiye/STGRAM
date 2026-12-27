@@ -10,11 +10,15 @@ import android.provider.OpenableColumns;
 import android.text.TextUtils;
 import android.webkit.MimeTypeMap;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import ni.shikatu.re_extera.Main;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -24,6 +28,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
@@ -34,21 +39,283 @@ import org.telegram.ui.Components.LayoutHelper;
 
 /**
  * Full Local Message & Media Editor (never sends anything to Telegram servers):
- *  - Edit existing message text locally
- *  - Replace/attach local Photo, Video, or File on an existing message
- *  - Send a new local-only message (outgoing OR incoming roleplay) with optional media
+ *  - Edit existing message text locally (with 1-tap restore to original)
+ *  - Replace/attach local Photo, Video, or File on an existing message (with 1-tap restore)
+ *  - Send a new local-only message (outgoing OR incoming roleplay) with optional media (removable anytime)
+ *  - Reset all local edits & local roleplay messages in a chat
  */
 public final class LocalMessageEditor {
     public static final int REQ_PICK_LOCAL_MEDIA = 7391;
+    private static final int LOCAL_ID_START = -800000;
+
+    private static final class OriginalSnapshot {
+        final String message;
+        final ArrayList<TLRPC.MessageEntity> entities;
+        final TLRPC.MessageMedia media;
+        final String attachPath;
+        final int flags;
+        final long dialogId;
+
+        OriginalSnapshot(TLRPC.Message src) {
+            this.message = src.message;
+            this.entities = src.entities != null ? new ArrayList<>(src.entities) : new ArrayList<>();
+            this.media = src.media;
+            this.attachPath = src.attachPath;
+            this.flags = src.flags;
+            this.dialogId = src.dialog_id;
+        }
+    }
+
+    private static final ConcurrentHashMap<String, OriginalSnapshot> snapshots = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Set<Integer>> localFakeIdsByDialog = new ConcurrentHashMap<>();
 
     private static MessageObject pendingTargetMsg;
     private static long pendingDialogId;
     private static boolean pendingIsNew;
     private static boolean pendingOutgoing;
     private static String pendingCaption;
-    private static int localMsgSeq = -800000;
+    private static int localMsgSeq = LOCAL_ID_START;
 
     private LocalMessageEditor() {}
+
+    private static String makeKey(int account, long dialogId, int msgId) {
+        return account + "_" + dialogId + "_" + msgId;
+    }
+
+    private static String makeDialogKey(int account, long dialogId) {
+        return account + "_" + dialogId;
+    }
+
+    private static File getOrigDir() {
+        File dir = new File(ApplicationLoader.applicationContext.getFilesDir(), "stgram_local_orig");
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        return dir;
+    }
+
+    private static File getOrigFile(String key) {
+        return new File(getOrigDir(), key + ".tlbin");
+    }
+
+    private static File getOrigMetaFile(String key) {
+        return new File(getOrigDir(), key + ".meta");
+    }
+
+    public static boolean isLocalRoleplayMessage(MessageObject msg) {
+        return msg != null && msg.getId() <= LOCAL_ID_START;
+    }
+
+    public static boolean hasOriginalSnapshot(MessageObject msg) {
+        if (msg == null || msg.messageOwner == null || msg.getId() <= 0) {
+            return false;
+        }
+        String key = makeKey(msg.currentAccount, msg.getDialogId(), msg.getId());
+        return snapshots.containsKey(key) || getOrigFile(key).exists();
+    }
+
+    public static boolean hasAnyLocalChangesInDialog(int account, long dialogId) {
+        String prefix = account + "_" + dialogId + "_";
+        for (String k : snapshots.keySet()) {
+            if (k.startsWith(prefix)) {
+                return true;
+            }
+        }
+        Set<Integer> fakeSet = localFakeIdsByDialog.get(makeDialogKey(account, dialogId));
+        if (fakeSet != null && !fakeSet.isEmpty()) {
+            return true;
+        }
+        File[] files = getOrigDir().listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (f.getName().startsWith(prefix) && f.getName().endsWith(".tlbin")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void saveOriginalIfAbsent(MessageObject msg) {
+        if (msg == null || msg.messageOwner == null || msg.getId() <= 0) {
+            return;
+        }
+        String key = makeKey(msg.currentAccount, msg.getDialogId(), msg.getId());
+        if (snapshots.containsKey(key)) {
+            return;
+        }
+        snapshots.put(key, new OriginalSnapshot(msg.messageOwner));
+        try {
+            File tlFile = getOrigFile(key);
+            if (!tlFile.exists()) {
+                SerializedData out = new SerializedData(msg.messageOwner.getObjectSize());
+                msg.messageOwner.serializeToStream(out);
+                byte[] bytes = out.toByteArray();
+                out.cleanup();
+                FileOutputStream fos = new FileOutputStream(tlFile);
+                fos.write(bytes);
+                fos.flush();
+                fos.close();
+                if (!TextUtils.isEmpty(msg.messageOwner.attachPath)) {
+                    FileOutputStream mfos = new FileOutputStream(getOrigMetaFile(key));
+                    mfos.write(msg.messageOwner.attachPath.getBytes(StandardCharsets.UTF_8));
+                    mfos.flush();
+                    mfos.close();
+                }
+            }
+        } catch (Throwable t) {
+            Main.log("LocalMessageEditor snapshot save error: %s", t.getMessage());
+        }
+    }
+
+    public static boolean restoreOriginal(ChatActivity activity, MessageObject msg) {
+        if (msg == null || msg.messageOwner == null) {
+            return false;
+        }
+        if (isLocalRoleplayMessage(msg)) {
+            return removeLocalRoleplayMessage(activity, msg);
+        }
+        String key = makeKey(msg.currentAccount, msg.getDialogId(), msg.getId());
+        OriginalSnapshot snap = snapshots.remove(key);
+        File tlFile = getOrigFile(key);
+        File metaFile = getOrigMetaFile(key);
+        if (snap != null) {
+            msg.messageOwner.message = snap.message;
+            msg.messageOwner.entities = new ArrayList<>(snap.entities);
+            msg.messageOwner.media = snap.media;
+            msg.messageOwner.attachPath = snap.attachPath;
+            msg.messageOwner.flags = snap.flags;
+            if (snap.dialogId != 0) {
+                msg.messageOwner.dialog_id = snap.dialogId;
+            }
+        } else if (tlFile.exists()) {
+            try {
+                byte[] bytes = new byte[(int) tlFile.length()];
+                FileInputStream fis = new FileInputStream(tlFile);
+                int off = 0;
+                while (off < bytes.length) {
+                    int r = fis.read(bytes, off, bytes.length - off);
+                    if (r <= 0) break;
+                    off += r;
+                }
+                fis.close();
+                SerializedData in = new SerializedData(bytes);
+                TLRPC.Message restoredMsg = TLRPC.Message.TLdeserialize(in, in.readInt32(false), false);
+                in.cleanup();
+                if (restoredMsg == null) {
+                    return false;
+                }
+                String savedAttach = null;
+                if (metaFile.exists()) {
+                    byte[] mb = new byte[(int) metaFile.length()];
+                    FileInputStream mfis = new FileInputStream(metaFile);
+                    int mr = mfis.read(mb);
+                    mfis.close();
+                    if (mr > 0) {
+                        savedAttach = new String(mb, 0, mr, StandardCharsets.UTF_8);
+                    }
+                }
+                msg.messageOwner.message = restoredMsg.message;
+                msg.messageOwner.entities = restoredMsg.entities != null ? restoredMsg.entities : new ArrayList<>();
+                msg.messageOwner.media = restoredMsg.media;
+                msg.messageOwner.attachPath = savedAttach;
+                msg.messageOwner.flags = restoredMsg.flags;
+            } catch (Throwable t) {
+                Main.log("LocalMessageEditor restore disk error: %s", t.getMessage());
+                return false;
+            }
+        } else {
+            return false;
+        }
+        try { tlFile.delete(); } catch (Throwable ignored) {}
+        try { metaFile.delete(); } catch (Throwable ignored) {}
+
+        MessageObject fresh = new MessageObject(msg.currentAccount, msg.messageOwner, true, true);
+        ArrayList<MessageObject> list = new ArrayList<>(1);
+        list.add(fresh);
+        NotificationCenter.getInstance(msg.currentAccount)
+                .postNotificationName(NotificationCenter.replaceMessagesObjects, msg.getDialogId(), list, false);
+        if (activity != null) {
+            showInfo(activity, "Mesaj orijinal haline döndürüldü.");
+        }
+        return true;
+    }
+
+    public static boolean removeLocalRoleplayMessage(ChatActivity activity, MessageObject msg) {
+        if (msg == null || !isLocalRoleplayMessage(msg)) {
+            return false;
+        }
+        int account = msg.currentAccount;
+        long did = msg.getDialogId();
+        int mid = msg.getId();
+        Set<Integer> fakeSet = localFakeIdsByDialog.get(makeDialogKey(account, did));
+        if (fakeSet != null) {
+            fakeSet.remove(Integer.valueOf(mid));
+        }
+        if (activity != null) {
+            try {
+                activity.removeMessageWithThanos(msg);
+            } catch (Throwable ignored) {}
+        }
+        long channelId = did < 0 ? -did : 0L;
+        ArrayList<Integer> ids = new ArrayList<>(Collections.singletonList(Integer.valueOf(mid)));
+        NotificationCenter.getInstance(account)
+                .postNotificationName(NotificationCenter.messagesDeleted, ids, Long.valueOf(channelId), false, false, false, 0);
+        if (activity != null) {
+            showInfo(activity, "Yerel test mesajı kaldırıldı.");
+        }
+        return true;
+    }
+
+    public static int resetAllInDialog(ChatActivity activity) {
+        if (activity == null) {
+            return 0;
+        }
+        int account = activity.getCurrentAccount();
+        long dialogId = activity.getDialogId();
+        int changed = 0;
+        ArrayList<MessageObject> snapshotMessages = activity.messages != null ? new ArrayList<>(activity.messages) : new ArrayList<>();
+        ArrayList<MessageObject> toRemoveFake = new ArrayList<>();
+        for (MessageObject mo : snapshotMessages) {
+            if (mo == null) continue;
+            if (isLocalRoleplayMessage(mo)) {
+                toRemoveFake.add(mo);
+            } else if (hasOriginalSnapshot(mo)) {
+                if (restoreOriginal(null, mo)) {
+                    changed++;
+                }
+            }
+        }
+        for (MessageObject fake : toRemoveFake) {
+            if (removeLocalRoleplayMessage(null, fake)) {
+                changed++;
+            }
+        }
+        String prefix = account + "_" + dialogId + "_";
+        for (String k : new ArrayList<>(snapshots.keySet())) {
+            if (k.startsWith(prefix)) {
+                snapshots.remove(k);
+            }
+        }
+        File[] files = getOrigDir().listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (f.getName().startsWith(prefix)) {
+                    try { f.delete(); } catch (Throwable ignored) {}
+                }
+            }
+        }
+        Set<Integer> fakeSet = localFakeIdsByDialog.remove(makeDialogKey(account, dialogId));
+        if (fakeSet != null && !fakeSet.isEmpty()) {
+            long channelId = dialogId < 0 ? -dialogId : 0L;
+            NotificationCenter.getInstance(account)
+                    .postNotificationName(NotificationCenter.messagesDeleted, new ArrayList<>(fakeSet), Long.valueOf(channelId), false, false, false, 0);
+        }
+        showInfo(activity, changed > 0
+                ? ("Sohbetteki " + changed + " yerel değişiklik sıfırlandı.")
+                : "Bu sohbette sıfırlanacak yerel değişiklik bulunmadı.");
+        return changed;
+    }
 
     public static void showLocalActionsSheet(final ChatActivity activity, final MessageObject target) {
         if (activity == null || activity.getParentActivity() == null) return;
@@ -56,6 +323,14 @@ public final class LocalMessageEditor {
         final boolean hasTarget = target != null && target.messageOwner != null;
         final ArrayList<String> opts = new ArrayList<>();
         final ArrayList<Integer> codes = new ArrayList<>();
+        if (hasTarget && hasOriginalSnapshot(target)) {
+            opts.add("Orijinal Haline Döndür");
+            codes.add(10);
+        }
+        if (hasTarget && isLocalRoleplayMessage(target)) {
+            opts.add("Bu Yerel Test Mesajını Kaldır");
+            codes.add(11);
+        }
         if (hasTarget) {
             opts.add("Metni Düzenle (Yerel)");
             codes.add(1);
@@ -70,12 +345,25 @@ public final class LocalMessageEditor {
         codes.add(5);
         opts.add("Yerel Medya Gönder (Karşı Taraf — Rol Yap)");
         codes.add(6);
+        if (hasAnyLocalChangesInDialog(activity.getCurrentAccount(), activity.getDialogId())) {
+            opts.add("Sohbetteki Tüm Yerel Değişiklikleri Sıfırla");
+            codes.add(12);
+        }
 
         new AlertDialog.Builder(ctx)
                 .setTitle("Yerel Düzenle / Rol Yap (Test)")
                 .setItems(opts.toArray(new String[0]), (d, which) -> {
                     int code = codes.get(which);
                     switch (code) {
+                        case 10:
+                            restoreOriginal(activity, target);
+                            break;
+                        case 11:
+                            removeLocalRoleplayMessage(activity, target);
+                            break;
+                        case 12:
+                            resetAllInDialog(activity);
+                            break;
                         case 1:
                             showEditTextDialog(activity, target);
                             break;
@@ -109,9 +397,9 @@ public final class LocalMessageEditor {
         FrameLayout wrap = new FrameLayout(ctx);
         wrap.addView(input, LayoutHelper.createFrame(-1, -2, 0, 24, 8, 24, 0));
 
-        new AlertDialog.Builder(ctx)
+        AlertDialog.Builder builder = new AlertDialog.Builder(ctx)
                 .setTitle("Yerel Düzenle (Test)")
-                .setMessage("Yalnızca bu cihazdaki görünümü değiştirir; sunucuya gönderilmez.")
+                .setMessage("Yalnızca bu cihazdaki görünümü değiştirir; istediğiniz an orijinal haline döndürebilirsiniz.")
                 .setView(wrap)
                 .setPositiveButton("Kaydet", (d, w) -> {
                     String next = input.getText().toString();
@@ -119,6 +407,7 @@ public final class LocalMessageEditor {
                         AndroidUtilities.shakeView(input);
                         return;
                     }
+                    saveOriginalIfAbsent(msg);
                     msg.messageOwner.message = next;
                     msg.messageOwner.entities = new ArrayList<>();
                     msg.caption = msg.messageOwner.media != null && !(msg.messageOwner.media instanceof TLRPC.TL_messageMediaEmpty) ? next : null;
@@ -127,10 +416,13 @@ public final class LocalMessageEditor {
                     list.add(msg);
                     NotificationCenter.getInstance(msg.currentAccount)
                             .postNotificationName(NotificationCenter.replaceMessagesObjects, msg.getDialogId(), list, false);
-                    showInfo(activity, "Mesaj yalnızca yerel olarak düzenlendi.");
+                    showInfo(activity, "Mesaj yerel olarak düzenlendi (menüden eski haline döndürülebilir).");
                 })
-                .setNegativeButton("İptal", null)
-                .show();
+                .setNegativeButton("İptal", null);
+        if (hasOriginalSnapshot(msg)) {
+            builder.setNeutralButton("Eski Haline Döndür", (d, w) -> restoreOriginal(activity, msg));
+        }
+        builder.show();
     }
 
     private static void showNewTextDialog(final ChatActivity activity, final boolean outgoing) {
@@ -214,16 +506,16 @@ public final class LocalMessageEditor {
                 insertLocalMessage(activity.getCurrentAccount(), dialogId, outgoing, pendingCaption != null ? pendingCaption : "", media, localFile.getAbsolutePath());
                 showInfo(activity, "Yerel medya mesajı eklendi.");
             } else {
+                saveOriginalIfAbsent(target);
                 target.messageOwner.media = media;
                 target.messageOwner.flags |= 512;
                 target.messageOwner.attachPath = localFile.getAbsolutePath();
-                target.generateThumbs(false);
-                target.applyNewText(target.messageOwner.message != null ? target.messageOwner.message : "");
+                MessageObject fresh = new MessageObject(target.currentAccount, target.messageOwner, true, true);
                 ArrayList<MessageObject> list = new ArrayList<>(1);
-                list.add(target);
+                list.add(fresh);
                 NotificationCenter.getInstance(target.currentAccount)
                         .postNotificationName(NotificationCenter.replaceMessagesObjects, target.getDialogId(), list, false);
-                showInfo(activity, "Mesaj medyası yerelde değiştirildi.");
+                showInfo(activity, "Mesaj medyası yerelde değiştirildi (menüden eski haline döndürülebilir).");
             }
         } catch (Throwable t) {
             Main.log("LocalMessageEditor handleActivityResult error: %s", t.getMessage());
@@ -297,6 +589,15 @@ public final class LocalMessageEditor {
         if (attachPath != null) {
             msg.attachPath = attachPath;
         }
+        String dKey = makeDialogKey(account, dialogId);
+        Set<Integer> fakeSet = localFakeIdsByDialog.get(dKey);
+        if (fakeSet == null) {
+            fakeSet = Collections.newSetFromMap(new ConcurrentHashMap<>());
+            Set<Integer> prev = localFakeIdsByDialog.putIfAbsent(dKey, fakeSet);
+            if (prev != null) fakeSet = prev;
+        }
+        fakeSet.add(Integer.valueOf(msg.id));
+
         MessageObject mo = new MessageObject(account, msg, true, true);
         ArrayList<MessageObject> list = new ArrayList<>(1);
         list.add(mo);

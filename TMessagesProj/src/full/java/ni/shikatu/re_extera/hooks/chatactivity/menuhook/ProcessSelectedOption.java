@@ -35,6 +35,7 @@ public class ProcessSelectedOption extends XC_MethodHook {
     public static final int OPT_LOCAL_EDIT = 7373;
     public static final int OPT_BOOKMARK = 7474;
     public static final int OPT_TEXT_TOOLS = 7575;
+    public static final int OPT_LOCAL_RESTORE = 7676;
     private static final Field SELECTED_OBJECT_FIELD;
     public static MessageObject selectedObject;
 
@@ -87,10 +88,45 @@ public class ProcessSelectedOption extends XC_MethodHook {
             }
             return;
         }
-        if (option == OPT_ONE_TIME_INFO || option == OPT_MESSAGE_DETAILS) {
+        if (option == OPT_ONE_TIME_INFO) {
+            MessageObject target = messageObject != null ? messageObject : selectedObject;
+            if (target != null) {
+                if (target.isOut()) {
+                    try {
+                        org.telegram.ui.Components.BulletinFactory.of(thisObj)
+                                .createSimpleBulletin(org.telegram.messenger.R.raw.info, "Gönderdiğiniz tek seferlik medya cihazınızda korundu.")
+                                .show();
+                    } catch (Throwable ignored) {}
+                } else if (ni.shikatu.re_extera.settings.Settings.isOneTimeViewedOnServer(target.getDialogId(), target.getId())) {
+                    try {
+                        org.telegram.ui.Components.BulletinFactory.of(thisObj)
+                                .createSimpleBulletin(org.telegram.messenger.R.raw.info, "Karşı tarafa zaten bakıldı görünüyor; medya cihazınızda kayıtlı.")
+                                .show();
+                    } catch (Throwable ignored) {}
+                } else {
+                    InternalUtils.markOneTimeMediaViewedOnServer(target, true);
+                    try {
+                        org.telegram.ui.Components.BulletinFactory.of(thisObj)
+                                .createSimpleBulletin(org.telegram.messenger.R.raw.info, "Karşı tarafa bakıldı (açıldı) olarak bildirildi; medya korundu.")
+                                .show();
+                    } catch (Throwable ignored) {}
+                }
+            }
+            param.setResult(null);
+            return;
+        }
+        if (option == OPT_MESSAGE_DETAILS) {
             MessageObject target = messageObject != null ? messageObject : selectedObject;
             if (target != null && thisObj.getParentActivity() != null) {
                 ni.shikatu.re_extera.ui.MessageDetailsBottomSheet.show(thisObj.getParentActivity(), target);
+            }
+            param.setResult(null);
+            return;
+        }
+        if (option == OPT_LOCAL_RESTORE) {
+            MessageObject target = messageObject != null ? messageObject : selectedObject;
+            if (target != null) {
+                ni.shikatu.re_extera.ui.LocalMessageEditor.restoreOriginal(thisObj, target);
             }
             param.setResult(null);
             return;

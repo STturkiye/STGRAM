@@ -944,6 +944,14 @@ public final class Settings {
         putInt("stgram_card_theme_preset", Math.max(0, Math.min(5, preset)));
     }
 
+    public static boolean isOneTimeViewedOnServer(long dialogId, int msgId) {
+        return getBool("stgram_ot_burned_" + dialogId + "_" + msgId, false);
+    }
+
+    public static void setOneTimeViewedOnServer(long dialogId, int msgId) {
+        putBool("stgram_ot_burned_" + dialogId + "_" + msgId, true);
+    }
+
     public static String exportAllSettingsJson() {
         try {
             org.json.JSONObject root = new org.json.JSONObject();

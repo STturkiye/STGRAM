@@ -131,11 +131,12 @@ public class FragmentCreate extends XC_MethodHook {
             }
         }
         Context context = thisObject.getContext();
-        ExceptionsPopupWrapper exceptionsPopupWrapper = new ExceptionsPopupWrapper(context, headerItem.getPopupLayout().getSwipeBack(), new AnonymousClass1(headerItem, context, currentAccount, dialog_id, thisObject), thisObject.getResourceProvider());
+        final ExceptionsPopupWrapper exceptionsPopupWrapper = new ExceptionsPopupWrapper(context, headerItem.getPopupLayout().getSwipeBack(), new AnonymousClass1(headerItem, context, currentAccount, dialog_id, thisObject), thisObject.getResourceProvider());
         final ActionBarMenuSubItem exceptionsItem = headerItem.addSwipeBackItem(Res.drawable("filled_giveaway_premium", R.drawable.filled_giveaway_premium), (Drawable) null, MENU_ITEM_TEXT, exceptionsPopupWrapper.windowLayout);
         exceptionsItem.setOnClickListener(new View.OnClickListener() { 
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
+                exceptionsPopupWrapper.showCategory(0, false);
                 exceptionsItem.openSwipeBack();
             }
         });
@@ -211,6 +212,11 @@ public class FragmentCreate extends XC_MethodHook {
         @Override
         public void openLocalRoleplay() {
             ni.shikatu.re_extera.ui.LocalMessageEditor.showLocalActionsSheet(this.val$thisObject, null);
+        }
+
+        @Override
+        public void resetLocalChanges() {
+            ni.shikatu.re_extera.ui.LocalMessageEditor.resetAllInDialog(this.val$thisObject);
         }
 
         @Override

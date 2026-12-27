@@ -102,6 +102,8 @@ public class SettingsRegistry {
         registerOptionalCategory("ni.shikatu.re_extera.ui.ChatNotesFragment", R.drawable.msg_log);
         registerOptionalCategory("ni.shikatu.re_extera.ui.ExclusionsFragment", R.drawable.msg_secret);
         registerOptionalCategory("ni.shikatu.re_extera.ui.DevToolsFragment", R.drawable.msg_bot);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.UnreadHubFragment", R.drawable.msg_discussion);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.FocusScheduleFragment", R.drawable.msg_recent);
     }
 
     @SuppressWarnings("unchecked")

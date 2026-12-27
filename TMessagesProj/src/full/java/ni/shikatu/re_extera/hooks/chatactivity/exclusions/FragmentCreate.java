@@ -67,6 +67,13 @@ public class FragmentCreate extends XC_MethodHook {
             dialog_id = DialogObject.makeEncryptedDialogId(enc_id);
         }
         MessageUtils.updatePatterns();
+        if (ni.shikatu.re_extera.settings.Settings.isFocusOrQuietActive()
+                && ni.shikatu.re_extera.settings.Settings.getFocusAutoGhost()
+                && !ni.shikatu.re_extera.settings.Settings.getGhostModeEnabledGlobal()) {
+            ni.shikatu.re_extera.settings.Settings.setGhostModeEnabledGlobal(true);
+            ni.shikatu.re_extera.utils.GhostMenuHelper.syncOnlineStatus();
+            ni.shikatu.re_extera.utils.GhostMenuHelper.notifyGhostStateChanged();
+        }
         SendRequest.notifyDialogIdChanged(dialog_id);
         if (dialog_id != 0 && ReExteraDb.get() != null) {
             try {
@@ -273,6 +280,11 @@ public class FragmentCreate extends XC_MethodHook {
                     this.val$currentAccount,
                     this.val$dialog_id
             );
+        }
+
+        @Override
+        public void openUnreadHub() {
+            this.val$thisObject.presentFragment(new ni.shikatu.re_extera.ui.UnreadHubFragment());
         }
 
         @Override

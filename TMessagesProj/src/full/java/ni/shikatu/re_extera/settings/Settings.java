@@ -952,6 +952,65 @@ public final class Settings {
         putBool("stgram_ot_burned_" + dialogId + "_" + msgId, true);
     }
 
+    public static long getFocusModeUntilMs() {
+        return getLong("stgram_focus_until_ms", 0L);
+    }
+
+    public static void setFocusModeUntilMs(long untilMs) {
+        putLong("stgram_focus_until_ms", Math.max(0L, untilMs));
+    }
+
+    public static boolean isFocusModeActive() {
+        return getFocusModeUntilMs() > System.currentTimeMillis();
+    }
+
+    public static boolean getFocusQuietHoursEnabled() {
+        return getBool("stgram_focus_quiet_enabled", false);
+    }
+
+    public static void setFocusQuietHoursEnabled(boolean v) {
+        putBool("stgram_focus_quiet_enabled", v);
+    }
+
+    public static int getFocusQuietStartHour() {
+        return getInt("stgram_focus_quiet_start", 23);
+    }
+
+    public static void setFocusQuietStartHour(int h) {
+        putInt("stgram_focus_quiet_start", Math.max(0, Math.min(23, h)));
+    }
+
+    public static int getFocusQuietEndHour() {
+        return getInt("stgram_focus_quiet_end", 7);
+    }
+
+    public static void setFocusQuietEndHour(int h) {
+        putInt("stgram_focus_quiet_end", Math.max(0, Math.min(23, h)));
+    }
+
+    public static boolean getFocusAutoGhost() {
+        return getBool("stgram_focus_auto_ghost", true);
+    }
+
+    public static void setFocusAutoGhost(boolean v) {
+        putBool("stgram_focus_auto_ghost", v);
+    }
+
+    public static boolean isInQuietHoursNow() {
+        int start = getFocusQuietStartHour();
+        int end = getFocusQuietEndHour();
+        int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        if (start == end) return false;
+        if (start < end) {
+            return hour >= start && hour < end;
+        }
+        return hour >= start || hour < end;
+    }
+
+    public static boolean isFocusOrQuietActive() {
+        return isFocusModeActive() || (getFocusQuietHoursEnabled() && isInQuietHoursNow());
+    }
+
     public static String exportAllSettingsJson() {
         try {
             org.json.JSONObject root = new org.json.JSONObject();

@@ -64,6 +64,8 @@ public class ExceptionsPopupWrapper {
 
         void openDialogInfoCard();
 
+        void openUnreadHub();
+
         void copyChatIdOrLink();
 
         void collectChatLinks();
@@ -300,6 +302,16 @@ public class ExceptionsPopupWrapper {
             }
         });
         catExplorerViews.add(itemChatStats);
+
+        ActionBarMenuSubItem itemUnreadHub = addAnimatedItem(this.windowLayout, Res.drawable("msg_markread", R.drawable.msg_markread), "Akıllı Okunmamış Merkezi", false, resourcesProvider);
+        itemUnreadHub.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.openUnreadHub();
+            }
+        });
+        catExplorerViews.add(itemUnreadHub);
 
         ActionBarMenuSubItem itemCollectLinks = addAnimatedItem(this.windowLayout, Res.drawable("msg_link2", R.drawable.msg_link2), "Link ve Etiketleri Topla", false, resourcesProvider);
         itemCollectLinks.setOnClickListener(new View.OnClickListener() {

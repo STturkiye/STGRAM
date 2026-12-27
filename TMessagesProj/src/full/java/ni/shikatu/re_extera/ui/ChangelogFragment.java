@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.14",
+                    "Akıllı Okunmamış Merkezi ve Odak / Uyku Modu Zamanlayıcısı",
+                    "Tüm okunmamış sohbetleri Kişisel / Gruplar / Kanallar olarak filtreleyen, 3'lü canlı sayaç kartlı ve tek dokunuş okundu/bilgi aksiyonlu Akıllı Okunmamış Merkezi (hem Ayarlarda hem sohbet STGRAM menüsünde) ve süreli odak oturumları (30 dk – 8 saat) ile otomatik gece uyku takvimine sahip Odak Zamanlayıcısı."
+            },
+            {
                     "13.2.2.13",
                     "Ücretsiz Hızlı Çeviri, Alıntısız İlet, Sohbet Araç Kutusu ve Canlı Renk Önizleme",
                     "Premium veya API anahtarı gerektirmeyen tek dokunuş Ücretsiz Hızlı Çeviri (otomatik dil algılama + 7 hedef dil), gönderen adı olmadan Alıntısız İlet, Sohbet Araç Kutusu (hesap makinesi, tarih/epoch damgası, 16 karakter güçlü parola, 6 haneli PIN ve UUID üretici) ve Yerel Premium Stüdyosu'nda canlı profil renk önizleme kartı."

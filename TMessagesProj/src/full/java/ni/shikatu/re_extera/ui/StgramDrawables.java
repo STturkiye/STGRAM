@@ -83,8 +83,12 @@ public final class StgramDrawables {
 
                 int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
                 if (accent == 0) accent = 0xFF2AABEE;
-                auraPaint.setColor(Theme.multAlpha(accent, 0.22f));
-                c.drawCircle(cx, cy, r * 1.08f, auraPaint);
+                long now = android.os.SystemClock.uptimeMillis();
+                float pulse = 0.5f + 0.5f * (float) Math.sin(now * 0.0022);
+                float dyFloat = (pulse - 0.5f) * AndroidUtilities.dp(1.2f);
+                cy += dyFloat;
+                auraPaint.setColor(Theme.multAlpha(accent, 0.16f + 0.16f * pulse));
+                c.drawCircle(cx, cy, r * (1.02f + 0.12f * pulse), auraPaint);
 
                 bodyPaint.setColor(accent);
                 Path ghost = new Path();

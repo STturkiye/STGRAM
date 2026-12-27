@@ -36,6 +36,7 @@ public class ProcessSelectedOption extends XC_MethodHook {
     public static final int OPT_BOOKMARK = 7474;
     public static final int OPT_TEXT_TOOLS = 7575;
     public static final int OPT_LOCAL_RESTORE = 7676;
+    public static final int OPT_SEARCH_FROM_USER = 7777;
     private static final Field SELECTED_OBJECT_FIELD;
     public static MessageObject selectedObject;
 
@@ -127,6 +128,21 @@ public class ProcessSelectedOption extends XC_MethodHook {
             MessageObject target = messageObject != null ? messageObject : selectedObject;
             if (target != null) {
                 ni.shikatu.re_extera.ui.LocalMessageEditor.restoreOriginal(thisObj, target);
+            }
+            param.setResult(null);
+            return;
+        }
+        if (option == OPT_SEARCH_FROM_USER) {
+            MessageObject target = messageObject != null ? messageObject : selectedObject;
+            if (target != null && target.messageOwner != null) {
+                long senderId = MessageObject.getFromChatId(target.messageOwner);
+                if (senderId > 0) {
+                    org.telegram.tgnet.TLRPC.User sender = org.telegram.messenger.MessagesController
+                            .getInstance(thisObj.getCurrentAccount()).getUser(senderId);
+                    if (sender != null) {
+                        thisObj.openSearchWithUser(sender);
+                    }
+                }
             }
             param.setResult(null);
             return;

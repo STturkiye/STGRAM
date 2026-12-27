@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.12",
+                    "Geliştirici & Bot Konsolu, Kişi Mesaj Arama, Link Toplayıcı ve Tam BottomSheet",
+                    "Yerleşik Geliştirici, Tanı & Bot API (getMe / Ping / Komut) Konsolu, gruplarda tek tıkla 'Bu Kişinin Mesajlarını Ara', sohbet menüsünde 'Link ve Etiketleri Topla', çizimli hayalet nefes animasyonu, çift dokunma titreşimi ve tüm menülerde ikonlu Telegram BottomSheet bütünlüğü."
+            },
+            {
                     "13.2.2.11",
                     "exteraGram Tarzı Ayar Bağlantıları, Telegram BottomSheet ve Arayüz Cilası",
                     "Tüm TEStgram ayarlarına ve sayfalarına doğrudan kopyalanabilir/paylaşılabilir ayar bağlantıları (https://t.me/stgramSettings?s=...) ve global ayar araması, üst çubukta tek dokunuş sayfa bağlantısı, 4 dengeli kategori + Bağlantılar bölümü, STGRAM Ayarları'ndan doğrudan TEStgram Özellikleri geçişi, ikonlu Telegram BottomSheet editörleri ve cam uyumlu Hero Banner tasarımı."

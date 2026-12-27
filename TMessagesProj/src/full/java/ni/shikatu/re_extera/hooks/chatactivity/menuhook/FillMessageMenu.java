@@ -108,6 +108,15 @@ public class FillMessageMenu extends XC_MethodHook {
             items.add(Localization.MESSAGE_DETAILS);
             options.add(Integer.valueOf(ProcessSelectedOption.OPT_MESSAGE_DETAILS));
         }
+        if (msgObj.messageOwner != null && !org.telegram.messenger.DialogObject.isUserDialog(msgObj.getDialogId())
+                && !options.contains(ProcessSelectedOption.OPT_SEARCH_FROM_USER)) {
+            long senderId = MessageObject.getFromChatId(msgObj.messageOwner);
+            if (senderId > 0) {
+                icons.add(Integer.valueOf(Res.drawable("msg_search", R.drawable.msg_search)));
+                items.add("Bu Kişinin Mesajlarını Ara");
+                options.add(Integer.valueOf(ProcessSelectedOption.OPT_SEARCH_FROM_USER));
+            }
+        }
         if (msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_BOOKMARK)) {
             icons.add(Integer.valueOf(Res.drawable("msg_fave", R.drawable.msg_fave)));
             items.add("Yer İmine Kaydet");

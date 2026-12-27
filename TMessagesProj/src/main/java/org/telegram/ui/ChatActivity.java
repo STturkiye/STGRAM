@@ -2252,6 +2252,9 @@ public class ChatActivity extends BaseFragment implements
             }
             int stgramDtap = com.exteragram.messenger.plugins.PluginsController.getStgramDoubleTapAction();
             if (stgramDtap > 0 && com.exteragram.messenger.plugins.PluginsController.handleStgramDoubleTap(ChatActivity.this, messageObject, stgramDtap)) {
+                try {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                } catch (Throwable ignored) {}
                 return;
             }
             boolean isOutOwner = messageObject.isOutOwner();
@@ -38769,7 +38772,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     boolean preventReopenSearchWithText = false;
-    private void openSearchWithUser(TLRPC.User user) {
+    public void openSearchWithUser(TLRPC.User user) {
         boolean delay = false;
         if (savedMessagesHint != null && savedMessagesHint.shown()) {
             savedMessagesHint.hide();

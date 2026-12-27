@@ -101,36 +101,38 @@ public class QuickRepliesFragment extends BasePreferencesActivityExtended {
         if (chatActivity == null || chatActivity.getParentActivity() == null) return;
         final Context ctx = chatActivity.getParentActivity();
         final ArrayList<String> list = loadTemplates();
-        String[] items = new String[list.size() + 1];
+        CharSequence[] items = new CharSequence[list.size() + 1];
+        int[] icons = new int[list.size() + 1];
         for (int i = 0; i < list.size(); i++) {
             String s = list.get(i);
             items[i] = s.length() > 64 ? s.substring(0, 61) + "..." : s;
+            icons[i] = R.drawable.menu_quickreply;
         }
-        items[list.size()] = "+ Şablonları Düzenle / Yönet";
+        items[list.size()] = "Şablonları Düzenle / Yönet";
+        icons[list.size()] = R.drawable.msg_edit;
 
-        new AlertDialog.Builder(ctx)
-                .setTitle("Hızlı Cevaplar")
-                .setItems(items, (d, which) -> {
-                    if (which == list.size()) {
-                        chatActivity.presentFragment(new QuickRepliesFragment());
-                        return;
-                    }
-                    String text = expandPlaceholders(chatActivity, list.get(which));
-                    boolean inserted = false;
-                    try {
-                        if (chatActivity.getChatActivityEnterView() != null && chatActivity.getChatActivityEnterView().getEditField() != null) {
-                            chatActivity.getChatActivityEnterView().setFieldText(text);
-                            chatActivity.getChatActivityEnterView().openKeyboard();
-                            inserted = true;
-                        }
-                    } catch (Throwable ignored) {}
-                    if (!inserted) {
-                        AndroidUtilities.addToClipboard(text);
-                        Toast.makeText(ctx, "Hızlı cevap panoya kopyalandı", Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .setNegativeButton("İptal", null)
-                .show();
+        org.telegram.ui.ActionBar.BottomSheet.Builder sheet = new org.telegram.ui.ActionBar.BottomSheet.Builder(ctx, false, chatActivity.getResourceProvider());
+        sheet.setTitle("Hızlı Cevaplar", true);
+        sheet.setItems(items, icons, (d, which) -> {
+            if (which == list.size()) {
+                chatActivity.presentFragment(new QuickRepliesFragment());
+                return;
+            }
+            String text = expandPlaceholders(chatActivity, list.get(which));
+            boolean inserted = false;
+            try {
+                if (chatActivity.getChatActivityEnterView() != null && chatActivity.getChatActivityEnterView().getEditField() != null) {
+                    chatActivity.getChatActivityEnterView().setFieldText(text);
+                    chatActivity.getChatActivityEnterView().openKeyboard();
+                    inserted = true;
+                }
+            } catch (Throwable ignored) {}
+            if (!inserted) {
+                AndroidUtilities.addToClipboard(text);
+                Toast.makeText(ctx, "Hızlı cevap panoya kopyalandı", Toast.LENGTH_SHORT).show();
+            }
+        });
+        chatActivity.showDialog(sheet.create());
     }
 
     @Override

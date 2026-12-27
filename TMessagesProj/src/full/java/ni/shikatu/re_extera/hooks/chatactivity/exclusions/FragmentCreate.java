@@ -292,6 +292,11 @@ public class FragmentCreate extends XC_MethodHook {
         }
 
         @Override
+        public void collectChatLinks() {
+            ni.shikatu.re_extera.ui.ChatLinksCollector.showForChat(this.val$thisObject);
+        }
+
+        @Override
         public void exportChatSummary() {
             ni.shikatu.re_extera.ui.ChatLogExporter.exportChatSummary(this.val$thisObject, this.val$dialog_id);
         }

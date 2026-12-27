@@ -30,7 +30,7 @@ public final class TextToolsHelper {
             Toast.makeText(ctx, "Bu mesajda işlenecek metin yok.", Toast.LENGTH_SHORT).show();
             return;
         }
-        String[] options = {
+        CharSequence[] options = {
                 "Kelime / Karakter / Satır Analizi",
                 "Linkleri, @Kullanıcıları ve #Etiketleri Ayıkla",
                 "Temiz Metin Kopyala (Fazla Boşlukları Sil)",
@@ -42,56 +42,67 @@ public final class TextToolsHelper {
                 "SHA-256 Özetini (Hash) Kopyala",
                 "Biçimlendirme Stüdyosu (Kalın / Kod / Spoiler)"
         };
+        int[] icons = {
+                org.telegram.messenger.R.drawable.msg_stats,
+                org.telegram.messenger.R.drawable.msg_link2,
+                org.telegram.messenger.R.drawable.msg_copy,
+                org.telegram.messenger.R.drawable.msg_edit,
+                org.telegram.messenger.R.drawable.msg_edit,
+                org.telegram.messenger.R.drawable.msg_repeat,
+                org.telegram.messenger.R.drawable.msg_log,
+                org.telegram.messenger.R.drawable.msg_log,
+                org.telegram.messenger.R.drawable.msg_secret,
+                org.telegram.messenger.R.drawable.msg_theme
+        };
 
-        new AlertDialog.Builder(ctx)
-                .setTitle("Metin Araçları")
-                .setItems(options, (d, which) -> {
-                    switch (which) {
-                        case 0:
-                            showAnalysis(ctx, text);
-                            break;
-                        case 1:
-                            extractEntities(ctx, text);
-                            break;
-                        case 2:
-                            copyWithToast(ctx, cleanText(text), "Temiz metin kopyalandı.");
-                            break;
-                        case 3:
-                            copyWithToast(ctx, text.toUpperCase(new Locale("tr", "TR")), "BÜYÜK HARF kopyalandı.");
-                            break;
-                        case 4:
-                            copyWithToast(ctx, text.toLowerCase(new Locale("tr", "TR")), "küçük harf kopyalandı.");
-                            break;
-                        case 5:
-                            copyWithToast(ctx, new StringBuilder(text).reverse().toString(), "Ters metin kopyalandı.");
-                            break;
-                        case 6: {
-                            String enc = Base64.encodeToString(text.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
-                            copyWithToast(ctx, enc, "Base64 kodlandı ve kopyalandı.");
-                            break;
-                        }
-                        case 7: {
-                            try {
-                                byte[] dec = Base64.decode(text.trim(), Base64.DEFAULT);
-                                String s = new String(dec, StandardCharsets.UTF_8);
-                                copyWithToast(ctx, s, "Base64 çözüldü ve kopyalandı.");
-                            } catch (Throwable t) {
-                                Toast.makeText(ctx, "Geçerli bir Base64 metni değil.", Toast.LENGTH_SHORT).show();
-                            }
-                            break;
-                        }
-                        case 8: {
-                            copyWithToast(ctx, sha256(text), "SHA-256 özeti kopyalandı.");
-                            break;
-                        }
-                        case 9: {
-                            showFormatStudio(ctx, text);
-                            break;
-                        }
+        org.telegram.ui.ActionBar.BottomSheet.Builder sheet = new org.telegram.ui.ActionBar.BottomSheet.Builder(ctx);
+        sheet.setTitle("Metin Araçları", true);
+        sheet.setItems(options, icons, (d, which) -> {
+            switch (which) {
+                case 0:
+                    showAnalysis(ctx, text);
+                    break;
+                case 1:
+                    extractEntities(ctx, text);
+                    break;
+                case 2:
+                    copyWithToast(ctx, cleanText(text), "Temiz metin kopyalandı.");
+                    break;
+                case 3:
+                    copyWithToast(ctx, text.toUpperCase(new Locale("tr", "TR")), "BÜYÜK HARF kopyalandı.");
+                    break;
+                case 4:
+                    copyWithToast(ctx, text.toLowerCase(new Locale("tr", "TR")), "küçük harf kopyalandı.");
+                    break;
+                case 5:
+                    copyWithToast(ctx, new StringBuilder(text).reverse().toString(), "Ters metin kopyalandı.");
+                    break;
+                case 6: {
+                    String enc = Base64.encodeToString(text.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+                    copyWithToast(ctx, enc, "Base64 kodlandı ve kopyalandı.");
+                    break;
+                }
+                case 7: {
+                    try {
+                        byte[] dec = Base64.decode(text.trim(), Base64.DEFAULT);
+                        String s = new String(dec, StandardCharsets.UTF_8);
+                        copyWithToast(ctx, s, "Base64 çözüldü ve kopyalandı.");
+                    } catch (Throwable t) {
+                        Toast.makeText(ctx, "Geçerli bir Base64 metni değil.", Toast.LENGTH_SHORT).show();
                     }
-                })
-                .setNegativeButton("İptal", null)
-                .show();
+                    break;
+                }
+                case 8: {
+                    copyWithToast(ctx, sha256(text), "SHA-256 özeti kopyalandı.");
+                    break;
+                }
+                case 9: {
+                    showFormatStudio(ctx, text);
+                    break;
+                }
+            }
+        });
+        sheet.show();
     }
 
     private static String extractRawText(MessageObject msg) {

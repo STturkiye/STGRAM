@@ -73,6 +73,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         PREMIUM_STUDIO_BTN_ID,
         CUSTOMIZATION_BTN_ID,
         ADDITIONAL_BTN_ID,
+        DEV_TOOLS_BTN_ID,
         LINK_COMMUNITY_ID,
         LINK_CHANGELOG_ID,
         LINK_SHARE_PAGE_ID,
@@ -136,6 +137,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 "Sohbet İstatistikleri ve Spam",
                 "Veri ve Depolama Analizi",
                 "Yedekleme ve Sistem",
+                "Geliştirici ve Bot Test Konsolu",
                 "TEStgram Sürüm Merkezi"
         };
         final int[] icons = {
@@ -156,6 +158,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 R.drawable.msg_stats,
                 R.drawable.msg_archive,
                 R.drawable.msg_settings,
+                R.drawable.msg_bot,
                 R.drawable.msg_info
         };
         BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, getResourceProvider());
@@ -181,7 +184,8 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                     case 14: presentFragment(new ChatStatsFragment()); break;
                     case 15: presentFragment(new StorageDashboardFragment()); break;
                     case 16: presentFragment(new AdditionalFragment()); break;
-                    case 17: presentFragment(new ChangelogFragment()); break;
+                    case 17: presentFragment(new ni.shikatu.re_extera.ui.DevToolsFragment()); break;
+                    case 18: presentFragment(new ChangelogFragment()); break;
                 }
             }
         });
@@ -272,6 +276,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.PREMIUM_STUDIO_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_STAR, accent, 24), "Yerel Premium Stüdyosu (8/16 Hesap)"), "stgramPremiumStudio", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.CUSTOMIZATION_BTN_ID.getId(), this.customizationIcon, Localization.CUSTOMIZATION), "stgramCustomization", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.ADDITIONAL_BTN_ID.getId(), this.additionalIcon, Localization.OTHER), "stgramBackup", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.DEV_TOOLS_BTN_ID.getId(), R.drawable.msg_bot, "Geliştirici ve Bot Test Konsolu"), "stgramDevTools", this));
 
         items.add(UItem.asShadow());
         items.add(UItem.asHeader(LocaleController.getString(R.string.Links)));
@@ -338,6 +343,9 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 break;
             case ADDITIONAL_BTN_ID:
                 presentFragment(new AdditionalFragment());
+                break;
+            case DEV_TOOLS_BTN_ID:
+                presentFragment(new ni.shikatu.re_extera.ui.DevToolsFragment());
                 break;
             case LINK_COMMUNITY_ID:
                 Browser.openUrl(getParentActivity(), STGRAM_COMMUNITY_URL);

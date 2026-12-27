@@ -268,11 +268,17 @@ public class RegexFiltersFragment extends BasePreferencesActivity {
     private void showPresetFiltersDialog() {
         Context ctx = getParentActivity();
         if (ctx == null) return;
-        final String[] titles = {
+        final CharSequence[] titles = {
                 "Bahis / Kumar / Bonus Reklamları",
                 "Kripto / VIP Sinyal / Yatırım Spamı",
                 "Kısaltılmış Link ve Referans Spamı",
                 "Sponsorlu / İşbirliği / Reklam Etiketleri"
+        };
+        final int[] icons = {
+                R.drawable.msg_block,
+                R.drawable.msg_stats,
+                R.drawable.msg_link2,
+                R.drawable.msg_folders
         };
         final String[] patterns = {
                 "(?i)(deneme\\s*bonusu|freespin|slot\\s*kazanc|bahis\\s*sitesi|yatirimsiz\\s*bonus|casino\\s*bonus)",
@@ -280,9 +286,9 @@ public class RegexFiltersFragment extends BasePreferencesActivity {
                 "(?i)(bit\\.ly/|tinyurl\\.com/|t\\.me/\\+[A-Za-z0-9_-]{12,}.*katil|ref=[A-Za-z0-9]{6,})",
                 "(?i)(#reklam|#isbirligi|#sponsor|reklam\\s*ve\\s*isbirligi|tanitim\\s*mesajidir)"
         };
-        AlertDialog.Builder b = new AlertDialog.Builder(ctx);
-        b.setTitle("Hazır Reklam / Spam Paketleri");
-        b.setItems(titles, new DialogInterface.OnClickListener() {
+        BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, getResourceProvider());
+        b.setTitle("Hazır Reklam / Spam Paketleri", true);
+        b.setItems(titles, icons, new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 try {
@@ -301,8 +307,7 @@ public class RegexFiltersFragment extends BasePreferencesActivity {
                 }
             }
         });
-        b.setNegativeButton(Localization.CANCEL, null);
-        b.show();
+        showDialog(b.create());
     }
 
     private void showOptionsMenu(final String filter, final int position) {

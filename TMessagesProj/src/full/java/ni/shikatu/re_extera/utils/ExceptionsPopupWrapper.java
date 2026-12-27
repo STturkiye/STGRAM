@@ -64,6 +64,8 @@ public class ExceptionsPopupWrapper {
 
         void copyChatIdOrLink();
 
+        void collectChatLinks();
+
         void exportChatSummary();
 
         void showFilteredPosts();
@@ -296,6 +298,16 @@ public class ExceptionsPopupWrapper {
             }
         });
         catExplorerViews.add(itemChatStats);
+
+        ActionBarMenuSubItem itemCollectLinks = addAnimatedItem(this.windowLayout, Res.drawable("msg_link2", R.drawable.msg_link2), "Link ve Etiketleri Topla", false, resourcesProvider);
+        itemCollectLinks.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.collectChatLinks();
+            }
+        });
+        catExplorerViews.add(itemCollectLinks);
 
         ActionBarMenuSubItem itemExportChat = addAnimatedItem(this.windowLayout, Res.drawable("msg_download", R.drawable.msg_download), "Sohbet Özeti Dışa Aktar (TXT)", false, resourcesProvider);
         itemExportChat.setOnClickListener(new View.OnClickListener() {

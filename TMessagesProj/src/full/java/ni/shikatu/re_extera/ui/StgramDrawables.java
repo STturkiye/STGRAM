@@ -671,4 +671,171 @@ public final class StgramDrawables {
         wrap.addView(card, LayoutHelper.createLinear(-1, -2));
         return wrap;
     }
+
+    /**
+     * Three-column interactive Dashboard Metrics Strip (Canvas accent dot + title + value, zero emojis).
+     */
+    public static View createDashboardMetricsRow(
+            Context ctx,
+            String[] titles,
+            String[] values,
+            int[] accentColors,
+            final Runnable[] onClicks
+    ) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(2), AndroidUtilities.dp(14), AndroidUtilities.dp(8));
+
+        int count = Math.min(titles.length, Math.min(values.length, accentColors.length));
+        for (int i = 0; i < count; i++) {
+            final int idx = i;
+            final int accent = accentColors[i];
+
+            LinearLayout tile = new LinearLayout(ctx);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(AndroidUtilities.dp(14));
+            bg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            bg.setStroke(Math.max(1, AndroidUtilities.dp(0.75f)), Theme.getColor(Theme.key_divider));
+            tile.setBackground(bg);
+
+            LinearLayout top = new LinearLayout(ctx);
+            top.setOrientation(LinearLayout.HORIZONTAL);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+
+            View dot = new View(ctx) {
+                private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                { p.setColor(accent); }
+                @Override
+                protected void onDraw(Canvas c) {
+                    c.drawCircle(getWidth() * 0.5f, getHeight() * 0.5f, Math.min(getWidth(), getHeight()) * 0.45f, p);
+                }
+            };
+            top.addView(dot, LayoutHelper.createLinear(9, 9, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
+
+            TextView titleTv = new TextView(ctx);
+            titleTv.setText(titles[i]);
+            titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f);
+            titleTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            titleTv.setSingleLine(true);
+            top.addView(titleTv, LayoutHelper.createLinear(0, -2, 1f));
+            tile.addView(top);
+
+            TextView valTv = new TextView(ctx);
+            valTv.setText(values[i]);
+            valTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
+            valTv.setTypeface(AndroidUtilities.bold());
+            valTv.setTextColor(accent);
+            valTv.setSingleLine(true);
+            tile.addView(valTv, LayoutHelper.createLinear(-1, -2, 0, 0, 4, 0, 0));
+
+            if (onClicks != null && idx < onClicks.length && onClicks[idx] != null) {
+                tile.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        onClicks[idx].run();
+                    }
+                });
+            }
+
+            row.addView(tile, LayoutHelper.createLinear(0, -2, 1f, i == 0 ? 0 : 4, 0, i == count - 1 ? 0 : 4, 0));
+        }
+        return row;
+    }
+
+    /**
+     * Multi-segment Canvas Horizontal Storage Bar with legend dots (zero emojis).
+     */
+    public static View createSegmentedStorageBar(
+            Context ctx,
+            String[] labels,
+            final long[] values,
+            final int[] colors
+    ) {
+        LinearLayout wrap = new LinearLayout(ctx);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(6), AndroidUtilities.dp(14), AndroidUtilities.dp(8));
+
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(14));
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setCornerRadius(AndroidUtilities.dp(16));
+        cardBg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        cardBg.setStroke(Math.max(1, AndroidUtilities.dp(0.75f)), Theme.getColor(Theme.key_divider));
+        card.setBackground(cardBg);
+
+        TextView head = new TextView(ctx);
+        head.setText("Depolama Dağılımı");
+        head.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
+        head.setTypeface(AndroidUtilities.bold());
+        head.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        card.addView(head, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
+
+        long sum = 0L;
+        for (long v : values) sum += Math.max(0L, v);
+        final long total = Math.max(1L, sum);
+
+        View bar = new View(ctx) {
+            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Path clipPath = new Path();
+            private final RectF fullRect = new RectF();
+
+            @Override
+            protected void onMeasure(int wSpec, int hSpec) {
+                super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(14), MeasureSpec.EXACTLY));
+            }
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                float w = getWidth();
+                float h = getHeight();
+                float rad = h * 0.5f;
+                fullRect.set(0, 0, w, h);
+                canvas.save();
+                clipPath.reset();
+                clipPath.addRoundRect(fullRect, rad, rad, Path.Direction.CW);
+                canvas.clipPath(clipPath);
+                float curX = 0f;
+                for (int i = 0; i < values.length && i < colors.length; i++) {
+                    float segW = (float) Math.max(0L, values[i]) / (float) total * w;
+                    if (i == values.length - 1) segW = w - curX;
+                    p.setColor(colors[i]);
+                    canvas.drawRect(curX, 0, curX + Math.max(AndroidUtilities.dp(4), segW), h, p);
+                    curX += segW;
+                }
+                canvas.restore();
+            }
+        };
+        card.addView(bar, LayoutHelper.createLinear(-1, 14, 0, 0, 0, 0, 12));
+
+        for (int i = 0; i < labels.length && i < colors.length; i++) {
+            final int col = colors[i];
+            LinearLayout lRow = new LinearLayout(ctx);
+            lRow.setOrientation(LinearLayout.HORIZONTAL);
+            lRow.setGravity(Gravity.CENTER_VERTICAL);
+            lRow.setPadding(0, AndroidUtilities.dp(3), 0, AndroidUtilities.dp(3));
+
+            View dot = new View(ctx) {
+                private final Paint dp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                { dp.setColor(col); }
+                @Override
+                protected void onDraw(Canvas c) {
+                    c.drawCircle(getWidth() * 0.5f, getHeight() * 0.5f, Math.min(getWidth(), getHeight()) * 0.45f, dp);
+                }
+            };
+            lRow.addView(dot, LayoutHelper.createLinear(10, 10, Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
+
+            TextView tv = new TextView(ctx);
+            tv.setText(labels[i]);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+            tv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            lRow.addView(tv, LayoutHelper.createLinear(0, -2, 1f));
+            card.addView(lRow);
+        }
+
+        wrap.addView(card, LayoutHelper.createLinear(-1, -2));
+        return wrap;
+    }
 }

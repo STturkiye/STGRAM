@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.5",
+                    "Canlı Kontrol Paneli, Depolama Analizi ve Biçimlendirme Stüdyosu",
+                    "TEStgram Ayarları üstünde etkileşimli 3'lü Canlı Durum Kartı (Hayalet / Koruma Skoru / Kasa & Yer İmi), Canvas çok segmentli Veri ve Depolama Analizi ekranı, Sohbet 3-nokta STGRAM → İlk Mesaja Git + Sohbet/DC Kartı ve Metin Araçları içinde Markdown Biçimlendirme Stüdyosu."
+            },
+            {
                     "13.2.2.4",
                     "NekoGram / OctoGram / Cherrygram Güç Paketi",
                     "Çift Dokunma Özel Aksiyonu (7 mod), Çizimli Hesap / DC & Kayıt Tarihi Tahmin Kartı (Profil 3-nokta ve Mesaj Bilgisi), Bilinmeyen Yeni Özel Sohbetleri Otomatik Sessize Alma, Varsayılan HD Fotoğraf Gönderimi ve tüm TEStgram kartlarını renklendiren Çizimli Tema Paleti Seçici."

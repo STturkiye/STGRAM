@@ -39,7 +39,8 @@ public final class TextToolsHelper {
                 "Metni Ters Çevir ve Kopyala",
                 "Base64 Kodla ve Kopyala",
                 "Base64 Çöz ve Kopyala",
-                "SHA-256 Özetini (Hash) Kopyala"
+                "SHA-256 Özetini (Hash) Kopyala",
+                "Biçimlendirme Stüdyosu (Kalın / Kod / Spoiler)"
         };
 
         new AlertDialog.Builder(ctx)
@@ -81,6 +82,10 @@ public final class TextToolsHelper {
                         }
                         case 8: {
                             copyWithToast(ctx, sha256(text), "SHA-256 özeti kopyalandı.");
+                            break;
+                        }
+                        case 9: {
+                            showFormatStudio(ctx, text);
                             break;
                         }
                     }
@@ -169,5 +174,32 @@ public final class TextToolsHelper {
     private static void copyWithToast(Context ctx, String val, String msg) {
         AndroidUtilities.addToClipboard(val);
         Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    private static void showFormatStudio(final Context ctx, final String text) {
+        String[] styles = {
+                "Kalın Markdown (**metin**)",
+                "İtalik Markdown (__metin__)",
+                "Satır İçi Kod (`metin`)",
+                "Kod Bloğu (```metin```)",
+                "Spoiler (||metin||)",
+                "Alıntı (> satır satır)"
+        };
+        new AlertDialog.Builder(ctx)
+                .setTitle("Biçimlendirme Stüdyosu")
+                .setItems(styles, (d, which) -> {
+                    String out = text;
+                    switch (which) {
+                        case 0: out = "**" + text + "**"; break;
+                        case 1: out = "__" + text + "__"; break;
+                        case 2: out = "`" + text + "`"; break;
+                        case 3: out = "```\n" + text + "\n```"; break;
+                        case 4: out = "||" + text + "||"; break;
+                        case 5: out = "> " + text.replace("\n", "\n> "); break;
+                    }
+                    copyWithToast(ctx, out, "Biçimlendirilmiş metin kopyalandı.");
+                })
+                .setNegativeButton("İptal", null)
+                .show();
     }
 }

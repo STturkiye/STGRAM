@@ -47,6 +47,10 @@ public class ExceptionsPopupWrapper {
 
         void openJumpToDate();
 
+        void jumpToFirstMessage();
+
+        void openDialogInfoCard();
+
         void exportChatSummary();
 
         void showFilteredPosts();
@@ -164,6 +168,22 @@ public class ExceptionsPopupWrapper {
             public void onClick(View view) {
                 callback.dismiss();
                 callback.openJumpToDate();
+            }
+        });
+        ActionBarMenuSubItem itemFirstMsg = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_recent", R.drawable.msg_recent), "İlk Mesaja Git (Sohbet Başı)", false, resourcesProvider);
+        itemFirstMsg.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.jumpToFirstMessage();
+            }
+        });
+        ActionBarMenuSubItem itemDialogDc = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_info", R.drawable.msg_info), "Sohbet / DC Bilgi Kartı", false, resourcesProvider);
+        itemDialogDc.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.openDialogInfoCard();
             }
         });
         ActionBarMenuSubItem itemExportChat = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_download", R.drawable.msg_download), "Sohbet Özeti Dışa Aktar (TXT)", false, resourcesProvider);

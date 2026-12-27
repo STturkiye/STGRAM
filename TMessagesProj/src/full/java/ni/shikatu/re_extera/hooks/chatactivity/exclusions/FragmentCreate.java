@@ -251,6 +251,20 @@ public class FragmentCreate extends XC_MethodHook {
         }
 
         @Override
+        public void jumpToFirstMessage() {
+            this.val$thisObject.jumpToDate(1);
+        }
+
+        @Override
+        public void openDialogInfoCard() {
+            ni.shikatu.re_extera.ui.AccountInfoBottomSheet.showForDialog(
+                    this.val$thisObject.getParentActivity(),
+                    this.val$currentAccount,
+                    this.val$dialog_id
+            );
+        }
+
+        @Override
         public void exportChatSummary() {
             ni.shikatu.re_extera.ui.ChatLogExporter.exportChatSummary(this.val$thisObject, this.val$dialog_id);
         }

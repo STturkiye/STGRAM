@@ -24,6 +24,7 @@ import ni.shikatu.re_extera.ui.ConfirmShieldFragment;
 import ni.shikatu.re_extera.ui.MentionHistoryFragment;
 import ni.shikatu.re_extera.ui.PrivacyCenterFragment;
 import ni.shikatu.re_extera.ui.StgramDrawables;
+import ni.shikatu.re_extera.ui.StorageDashboardFragment;
 import ni.shikatu.re_extera.ui.RegexFiltersFragment;
 import ni.shikatu.re_extera.ui.ShadowbanFragment;
 import ni.shikatu.re_extera.utils.DrawableUtils;
@@ -54,6 +55,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
 
     public enum IDs {
         HEADER_ID,
+        METRICS_ID,
         GHOST_MODE_BTN_ID,
         DELETED_AND_EDITED_MESSAGES_BTN_ID,
         FILTERS_BTN_ID,
@@ -68,6 +70,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         MENTIONS_BTN_ID,
         CHAT_STATS_BTN_ID,
         CUSTOMIZATION_BTN_ID,
+        STORAGE_BTN_ID,
         ADDITIONAL_BTN_ID,
         CHANGELOG_BTN_ID;
 
@@ -119,6 +122,34 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.clear();
         items.add(UItemUtils.setTransparent(UItem.asCustom(IDs.HEADER_ID.getId(), createHeaderView()), true));
+        Context mCtx = getParentActivity() != null ? getParentActivity() : getContext();
+        if (mCtx != null) {
+            boolean ghostOn = ni.shikatu.re_extera.settings.Settings.getGhostModeEnabledGlobal();
+            int score = 0;
+            if (ghostOn) score++;
+            if (ni.shikatu.re_extera.settings.Settings.getBlockScreenshotNotice()) score++;
+            if (ni.shikatu.re_extera.settings.Settings.getSaveDeletedMessages()) score++;
+            if (ni.shikatu.re_extera.settings.Settings.getSaveOneTimeMessages()) score++;
+            if (ni.shikatu.re_extera.settings.Settings.getDisableAds()) score++;
+            if (ni.shikatu.re_extera.settings.Settings.noForward()) score++;
+            int bmCount = 0;
+            try { bmCount = new org.json.JSONArray(ni.shikatu.re_extera.settings.Settings.getBookmarksJson()).length(); } catch (Throwable ignored) {}
+            int lockCount = 0;
+            try { lockCount = new org.json.JSONArray(ni.shikatu.re_extera.settings.Settings.getVaultLockedChatsJson()).length(); } catch (Throwable ignored) {}
+            String[] mTitles = {"Hayalet", "Koruma", "Kasa / Yer İmi"};
+            String[] mVals = {ghostOn ? "AKTİF" : "PASİF", score + " / 6", lockCount + " / " + bmCount};
+            int[] mCols = {
+                    ghostOn ? 0xFF2ECC71 : 0xFF7F8C8D,
+                    score >= 5 ? 0xFF2ECC71 : (score >= 3 ? 0xFFF39C12 : 0xFF3498DB),
+                    0xFF1E88E5
+            };
+            Runnable[] mClicks = {
+                    new Runnable() { @Override public void run() { presentFragment(new GhostFragment()); } },
+                    new Runnable() { @Override public void run() { presentFragment(new PrivacyCenterFragment()); } },
+                    new Runnable() { @Override public void run() { presentFragment(new BookmarksFragment()); } }
+            };
+            items.add(UItemUtils.setTransparent(UItem.asCustom(IDs.METRICS_ID.getId(), StgramDrawables.createDashboardMetricsRow(mCtx, mTitles, mVals, mCols, mClicks)), true));
+        }
         items.add(UItem.asShadow());
         items.add(UItem.asHeader(Localization.GENERAL));
         items.add(UItem.asButton(IDs.GHOST_MODE_BTN_ID.getId(), this.ghostIcon, Localization.GHOST_MODE));
@@ -140,6 +171,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItem.asShadow());
         items.add(UItem.asHeader("Görünüm ve Yedekleme"));
         items.add(UItem.asButton(IDs.CUSTOMIZATION_BTN_ID.getId(), this.customizationIcon, Localization.CUSTOMIZATION));
+        items.add(UItem.asButton(IDs.STORAGE_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_BOLT, accent, 24), "Veri ve Depolama Analizi"));
         items.add(UItem.asButton(IDs.ADDITIONAL_BTN_ID.getId(), this.additionalIcon, Localization.OTHER));
         items.add(UItem.asButton(IDs.CHANGELOG_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_SPARKLE, accent, 24), "TEStgram Sürüm Merkezi"));
         items.add(UItem.asShadow(LocaleUtils.fullyFormatText(String.format("%s · **v%s**", Localization.THANKS, Main.VERSION))));
@@ -192,6 +224,9 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 break;
             case CUSTOMIZATION_BTN_ID:
                 presentFragment(new CustomizationFragment());
+                break;
+            case STORAGE_BTN_ID:
+                presentFragment(new StorageDashboardFragment());
                 break;
             case ADDITIONAL_BTN_ID:
                 presentFragment(new AdditionalFragment());

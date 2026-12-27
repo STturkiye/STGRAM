@@ -76,6 +76,45 @@ public class AccountInfoBottomSheet extends BottomSheet {
         } catch (Throwable ignored) {}
     }
 
+    public static void showForDialog(Context context, int account, long dialogId) {
+        if (context == null || dialogId == 0) return;
+        if (dialogId > 0) {
+            show(context, account, dialogId);
+            return;
+        }
+        try {
+            TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+            String title = chat != null && !TextUtils.isEmpty(chat.title) ? chat.title : ("Sohbet " + dialogId);
+            String username = chat != null ? org.telegram.messenger.ChatObject.getPublicUsername(chat) : null;
+            int dcId = (chat != null && chat.photo != null) ? chat.photo.dc_id : 0;
+            String type = chat == null ? "Sohbet" : (org.telegram.messenger.ChatObject.isChannel(chat) && !chat.megagroup ? "Kanal" : (chat.megagroup ? "Süper Grup" : "Grup"));
+            StringBuilder sb = new StringBuilder();
+            sb.append("Ad: ").append(title).append("\n");
+            sb.append("Sohbet ID: ").append(dialogId).append("\n");
+            sb.append("Bot API ID: -100").append(Math.abs(dialogId)).append("\n");
+            if (!TextUtils.isEmpty(username)) sb.append("Kullanıcı Adı: @").append(username).append("\n");
+            sb.append("Tür: ").append(type).append("\n");
+            sb.append("Veri Merkezi (DC): ").append(formatDc(dcId)).append("\n");
+            if (chat != null && chat.participants_count > 0) {
+                sb.append("Üye Sayısı: ").append(chat.participants_count).append("\n");
+            }
+            if (chat != null && chat.verified) sb.append("Doğrulanmış: Evet\n");
+            if (chat != null && (chat.scam || chat.fake)) sb.append("Uyarı: ").append(chat.scam ? "SCAM" : "FAKE").append("\n");
+            String note = ChatNotesFragment.getNote(dialogId);
+            if (!TextUtils.isEmpty(note)) sb.append("Özel Not: ").append(note);
+            final String report = sb.toString().trim();
+            new org.telegram.ui.ActionBar.AlertDialog.Builder(context)
+                    .setTitle("Sohbet / DC Bilgi Kartı")
+                    .setMessage(report)
+                    .setPositiveButton("Kopyala", (d, w) -> {
+                        AndroidUtilities.addToClipboard(report);
+                        Toast.makeText(context, "Sohbet bilgileri kopyalandı", Toast.LENGTH_SHORT).show();
+                    })
+                    .setNegativeButton("Kapat", null)
+                    .show();
+        } catch (Throwable ignored) {}
+    }
+
     private AccountInfoBottomSheet(Context context, int account, long userId) {
         super(context, false);
         this.ctx = context;

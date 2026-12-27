@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.20",
+                    "Sohbet & Kanal Temizlik Asistanı ve Modern HTML/TXT Sohbet Raporu",
+                    "Tüm sohbetleri Kanallar, Botlar ve Gruplar olarak kategorize edip en eski/pasif, en çok okunmamış veya sessize alınmış sohbetleri 3'lü canlı özet kartıyla sunan Akıllı Sohbet & Kanal Temizlik Asistanı (ChatCleanerFragment) eklendi; Sohbet Raporu Dışa Aktarıcısı (ChatLogExporter) tarayıcıda açılabilir modern HTML rapor, düz TXT ve tek tıkla pano özeti destekli Telegram BottomSheet seçicisine yükseltildi."
+            },
+            {
                     "13.2.2.19",
                     "Tek Tıkla Mod & Makro Merkezi ve Gelişmiş Sohbet Notları",
                     "Tek dokunuşla Tam Gizlilik, Yayıncı/Ekran Kaydı, Gece/Odak ve Dengeli Günlük profilleri arasında geçiş yapan, canlı durum metrikli Tek Tıkla Mod ve Makro Merkezi (QuickMacrosFragment) eklendi; Sohbet Notları ekranına canlı arama, tek tıkla toplu kopyalama ve ikonlu Telegram BottomSheet aksiyonları getirildi; Hesap/DC Bilgi Kartı içinden doğrudan Özel Not Ekle/Düzenle kısayolu açılabilir hâle getirildi."

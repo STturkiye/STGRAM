@@ -64,6 +64,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         CONFIRM_SHIELD_BTN_ID,
         FOCUS_SCHEDULE_BTN_ID,
         UNREAD_HUB_BTN_ID,
+        CHAT_CLEANER_BTN_ID,
         KEYWORD_ALERTS_BTN_ID,
         CHATS_TOOLS_BTN_ID,
         AUTO_REPLY_BTN_ID,
@@ -143,6 +144,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 "Onay Kalkanı (Sticker / GIF / Arama)",
                 "Odak ve Uyku Zamanlayıcısı",
                 "Akıllı Okunmamış Merkezi",
+                "Sohbet ve Kanal Temizlik Asistanı",
                 "Kelime Alarmı ve Avcısı",
                 "Sohbetler ve Yerel Düzeltme",
                 "Yerel Premium Stüdyosu (8/16 Hesap)",
@@ -168,6 +170,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 R.drawable.msg_info,
                 R.drawable.msg_recent,
                 R.drawable.msg_discussion,
+                R.drawable.msg_channel,
                 R.drawable.msg_search,
                 R.drawable.msg_discussion,
                 R.drawable.filled_giveaway_premium,
@@ -198,21 +201,22 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                     case 5: presentFragment(new ConfirmShieldFragment()); break;
                     case 6: presentFragment(new ni.shikatu.re_extera.ui.FocusScheduleFragment()); break;
                     case 7: presentFragment(new ni.shikatu.re_extera.ui.UnreadHubFragment()); break;
-                    case 8: presentFragment(new ni.shikatu.re_extera.ui.KeywordAlertsFragment()); break;
-                    case 9: presentFragment(new ChatsToolsFragment()); break;
-                    case 10: presentFragment(new LocalPremiumStudioFragment()); break;
-                    case 11: presentFragment(new AutoReplyFragment()); break;
-                    case 12: presentFragment(new BookmarksFragment()); break;
-                    case 13: presentFragment(new CustomizationFragment()); break;
-                    case 14: presentFragment(new RegexFiltersFragment()); break;
-                    case 15: presentFragment(new ShadowbanFragment()); break;
-                    case 16: presentFragment(new ChatVisitHistoryFragment()); break;
-                    case 17: presentFragment(new MentionHistoryFragment()); break;
-                    case 18: presentFragment(new ChatStatsFragment()); break;
-                    case 19: presentFragment(new StorageDashboardFragment()); break;
-                    case 20: presentFragment(new AdditionalFragment()); break;
-                    case 21: presentFragment(new ni.shikatu.re_extera.ui.DevToolsFragment()); break;
-                    case 22: presentFragment(new ChangelogFragment()); break;
+                    case 8: presentFragment(new ni.shikatu.re_extera.ui.ChatCleanerFragment()); break;
+                    case 9: presentFragment(new ni.shikatu.re_extera.ui.KeywordAlertsFragment()); break;
+                    case 10: presentFragment(new ChatsToolsFragment()); break;
+                    case 11: presentFragment(new LocalPremiumStudioFragment()); break;
+                    case 12: presentFragment(new AutoReplyFragment()); break;
+                    case 13: presentFragment(new BookmarksFragment()); break;
+                    case 14: presentFragment(new CustomizationFragment()); break;
+                    case 15: presentFragment(new RegexFiltersFragment()); break;
+                    case 16: presentFragment(new ShadowbanFragment()); break;
+                    case 17: presentFragment(new ChatVisitHistoryFragment()); break;
+                    case 18: presentFragment(new MentionHistoryFragment()); break;
+                    case 19: presentFragment(new ChatStatsFragment()); break;
+                    case 20: presentFragment(new StorageDashboardFragment()); break;
+                    case 21: presentFragment(new AdditionalFragment()); break;
+                    case 22: presentFragment(new ni.shikatu.re_extera.ui.DevToolsFragment()); break;
+                    case 23: presentFragment(new ChangelogFragment()); break;
                 }
             }
         });
@@ -288,6 +292,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItem.asShadow());
         items.add(UItem.asHeader("Sohbet ve Mesaj Araçları"));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.UNREAD_HUB_BTN_ID.getId(), R.drawable.msg_markread, "Akıllı Okunmamış Merkezi"), "stgramUnreadHub", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.CHAT_CLEANER_BTN_ID.getId(), R.drawable.msg_channel, "Sohbet ve Kanal Temizlik Asistanı"), "stgramChatCleaner", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.KEYWORD_ALERTS_BTN_ID.getId(), R.drawable.msg_search, "Kelime Alarmı ve Avcısı"), "stgramKeywordAlerts", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.CHATS_TOOLS_BTN_ID.getId(), this.chatsIcon, "Sohbetler (Düzeltme ve Araçlar)"), "stgramChatsTools", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.AUTO_REPLY_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_BOLT, accent, 24), "Otomatik Yanıtlayıcı"), "stgramAutoReply", this));
@@ -347,6 +352,9 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 break;
             case UNREAD_HUB_BTN_ID:
                 presentFragment(new ni.shikatu.re_extera.ui.UnreadHubFragment());
+                break;
+            case CHAT_CLEANER_BTN_ID:
+                presentFragment(new ni.shikatu.re_extera.ui.ChatCleanerFragment());
                 break;
             case KEYWORD_ALERTS_BTN_ID:
                 presentFragment(new ni.shikatu.re_extera.ui.KeywordAlertsFragment());

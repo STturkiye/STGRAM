@@ -1168,4 +1168,86 @@ public final class StgramDrawables {
         wrap.addView(card, LayoutHelper.createLinear(-1, -2));
         return wrap;
     }
+
+    /**
+     * Vertical rounded-column bar chart for Chat Stats top senders (pure Canvas, zero emojis).
+     */
+    public static View createSenderDistributionChart(Context ctx, final String[] labels, final int[] counts, final int maxCount) {
+        LinearLayout wrap = new LinearLayout(ctx);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(4), AndroidUtilities.dp(14), AndroidUtilities.dp(8));
+
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(AndroidUtilities.dp(16));
+        bg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        bg.setStroke(Math.max(1, AndroidUtilities.dp(0.75f)), Theme.getColor(Theme.key_divider));
+        card.setBackground(bg);
+
+        TextView head = new TextView(ctx);
+        head.setText("En Aktif Yazarlar Dağılım Grafiği");
+        head.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+        head.setTypeface(AndroidUtilities.bold());
+        head.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        card.addView(head, LayoutHelper.createLinear(-2, -2, 0, 0, 0, 10));
+
+        final int[] cols = {0xFF1E88E5, 0xFF00ACC1, 0xFF8E24AA, 0xFF43A047, 0xFFFB8C00, 0xFFE53935};
+        final int n = Math.min(labels.length, Math.min(counts.length, 6));
+        final int safeMax = Math.max(1, maxCount);
+
+        View chart = new View(ctx) {
+            private final Paint barP = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint trackP = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint txtP = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint valP = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF rf = new RectF();
+            {
+                trackP.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 0.12f));
+                txtP.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+                txtP.setTextSize(AndroidUtilities.dp(10.5f));
+                txtP.setTextAlign(Paint.Align.CENTER);
+                valP.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                valP.setTextSize(AndroidUtilities.dp(11f));
+                valP.setTypeface(AndroidUtilities.bold());
+                valP.setTextAlign(Paint.Align.CENTER);
+            }
+            @Override
+            protected void onMeasure(int wSpec, int hSpec) {
+                super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(122), MeasureSpec.EXACTLY));
+            }
+            @Override
+            protected void onDraw(Canvas canvas) {
+                if (n <= 0) return;
+                float w = getWidth();
+                float slotW = w / n;
+                float barW = Math.min(AndroidUtilities.dp(28), slotW * 0.52f);
+                float topY = AndroidUtilities.dp(18);
+                float botY = getHeight() - AndroidUtilities.dp(22);
+                float maxH = Math.max(AndroidUtilities.dp(16), botY - topY);
+                float rad = AndroidUtilities.dp(7);
+
+                for (int i = 0; i < n; i++) {
+                    float cx = slotW * i + slotW * 0.5f;
+                    rf.set(cx - barW * 0.5f, topY, cx + barW * 0.5f, botY);
+                    canvas.drawRoundRect(rf, rad, rad, trackP);
+
+                    float frac = Math.max(0.12f, (float) counts[i] / (float) safeMax);
+                    float bh = maxH * frac;
+                    barP.setColor(cols[i % cols.length]);
+                    rf.set(cx - barW * 0.5f, botY - bh, cx + barW * 0.5f, botY);
+                    canvas.drawRoundRect(rf, rad, rad, barP);
+
+                    canvas.drawText(String.valueOf(counts[i]), cx, botY - bh - AndroidUtilities.dp(5), valP);
+                    String lbl = labels[i] != null ? labels[i] : "";
+                    if (lbl.length() > 7) lbl = lbl.substring(0, 6) + "…";
+                    canvas.drawText(lbl, cx, getHeight() - AndroidUtilities.dp(5), txtP);
+                }
+            }
+        };
+        card.addView(chart, LayoutHelper.createLinear(-1, 122));
+        wrap.addView(card, LayoutHelper.createLinear(-1, -2));
+        return wrap;
+    }
 }

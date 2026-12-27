@@ -324,6 +324,12 @@ class PluginsController private constructor() : PluginsHooks {
         fun getSnowShape(): Int = 0
 
         @JvmStatic
+        fun getSnowSpeed(): Int = 1
+
+        @JvmStatic
+        fun getSnowDensity(): Int = 1
+
+        @JvmStatic
         fun isSnowInChatBg(): Boolean = false
 
         @JvmStatic

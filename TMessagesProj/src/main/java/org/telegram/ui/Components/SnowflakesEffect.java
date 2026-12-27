@@ -174,11 +174,13 @@ public class SnowflakesEffect {
                     particle.alpha = 1.0f;
                 }
             }
-            float dtSec = dt / 1000.0f;
+            int speedPreset = com.exteragram.messenger.plugins.PluginsController.getSnowSpeed();
+            float speedMul = speedPreset == 0 ? 0.65f : (speedPreset == 2 ? 1.45f : 1.0f);
+            float dtSec = (dt / 1000.0f) * speedMul;
             particle.swayPhase += particle.swaySpeed * dtSec;
             float swayDx = (float) Math.sin(particle.swayPhase) * particle.swayAmp;
-            particle.x += (particle.vx * particle.velocity + swayDx) * dt / 500.0f;
-            particle.y += particle.vy * particle.velocity * dt / 500.0f;
+            particle.x += (particle.vx * particle.velocity + swayDx) * dt * speedMul / 500.0f;
+            particle.y += particle.vy * particle.velocity * dt * speedMul / 500.0f;
             particle.currentTime += dt;
         }
     }
@@ -200,11 +202,13 @@ public class SnowflakesEffect {
         }
 
         final boolean heavySnow = com.exteragram.messenger.plugins.PluginsController.getSnowMode() == 1;
+        final int densityPreset = com.exteragram.messenger.plugins.PluginsController.getSnowDensity();
+        final float densityScale = heavySnow ? 1.0f : (densityPreset == 0 ? 0.42f : (densityPreset == 2 ? 1.0f : 0.72f));
         final float parentArea = Math.max(1, parent.getMeasuredWidth() * parent.getMeasuredHeight());
         final float screenArea = Math.max(1, AndroidUtilities.displaySize.x * AndroidUtilities.displaySize.y);
         final float areaScale = viewType == 1 ? Math.max(0.20f, Math.min(1.0f, parentArea / screenArea)) : 1.0f;
-        final int targetMaxCount = Math.min(maxCount, Math.max(1, Math.round(maxCount * areaScale * (heavySnow ? 1.0f : 0.72f))));
-        final int createPerFrame = Math.max(1, Math.round((viewType == 0 ? (heavySnow ? 3 : 2) : (heavySnow ? 14 : 8)) * areaScale));
+        final int targetMaxCount = Math.min(maxCount, Math.max(1, Math.round(maxCount * areaScale * densityScale)));
+        final int createPerFrame = Math.max(1, Math.round((viewType == 0 ? (heavySnow ? 3 : 2) : (heavySnow ? 14 : 8)) * areaScale * Math.max(0.55f, densityScale)));
 
         if (batchParticlesBuffer != null) {
             final int count = Math.min(targetMaxCount, particles.size());

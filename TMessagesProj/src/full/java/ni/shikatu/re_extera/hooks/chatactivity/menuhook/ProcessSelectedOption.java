@@ -39,6 +39,7 @@ public class ProcessSelectedOption extends XC_MethodHook {
     public static final int OPT_SEARCH_FROM_USER = 7777;
     public static final int OPT_QUICK_TRANSLATE = 7878;
     public static final int OPT_FORWARD_NO_QUOTE = 7979;
+    public static final int OPT_COPY_MSG_LINK = 8080;
     private static final Field SELECTED_OBJECT_FIELD;
     public static MessageObject selectedObject;
 
@@ -153,6 +154,32 @@ public class ProcessSelectedOption extends XC_MethodHook {
             MessageObject target = messageObject != null ? messageObject : selectedObject;
             if (target != null && thisObj.getParentActivity() != null) {
                 ni.shikatu.re_extera.ui.LocalMessageEditor.showLocalActionsSheet(thisObj, target);
+            }
+            param.setResult(null);
+            return;
+        }
+        if (option == OPT_COPY_MSG_LINK) {
+            MessageObject target = messageObject != null ? messageObject : selectedObject;
+            if (target != null && target.getId() > 0) {
+                long did = target.getDialogId();
+                int mid = target.getId();
+                String link;
+                org.telegram.messenger.MessagesController mc = org.telegram.messenger.MessagesController.getInstance(thisObj.getCurrentAccount());
+                if (did < 0 && mc != null) {
+                    org.telegram.tgnet.TLRPC.Chat chat = mc.getChat(-did);
+                    String un = chat != null ? org.telegram.messenger.ChatObject.getPublicUsername(chat) : null;
+                    if (un != null && !un.isEmpty()) {
+                        link = "https://t.me/" + un + "/" + mid;
+                    } else {
+                        link = "https://t.me/c/" + Math.abs(did) + "/" + mid;
+                    }
+                } else {
+                    link = "Sohbet ID: " + did + " · Mesaj ID: #" + mid;
+                }
+                AndroidUtilities.addToClipboard(link);
+                try {
+                    org.telegram.ui.Components.BulletinFactory.of(thisObj).createCopyBulletin("Kopyalandı: " + link).show();
+                } catch (Throwable ignored) {}
             }
             param.setResult(null);
             return;

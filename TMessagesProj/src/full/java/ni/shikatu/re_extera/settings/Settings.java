@@ -814,6 +814,24 @@ public final class Settings {
         putInt("stgram_snow_shape", Math.max(0, Math.min(3, shape)));
     }
 
+    // 0 = Yavaş, 1 = Normal, 2 = Hızlı
+    public static int getSnowSpeed() {
+        return getInt("stgram_snow_speed", 1);
+    }
+
+    public static void setSnowSpeed(int speed) {
+        putInt("stgram_snow_speed", Math.max(0, Math.min(2, speed)));
+    }
+
+    // 0 = Hafif, 1 = Dengeli, 2 = Yoğun
+    public static int getSnowDensity() {
+        return getInt("stgram_snow_density", 1);
+    }
+
+    public static void setSnowDensity(int density) {
+        putInt("stgram_snow_density", Math.max(0, Math.min(2, density)));
+    }
+
     public static boolean getVaultEnabled() {
         return getBool("stgram_vault_enabled", false);
     }

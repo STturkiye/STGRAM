@@ -92,6 +92,16 @@ public class ChatStatsFragment extends BasePreferencesActivityExtended {
                     0xFF1B3A4B,
                     0xFF2C5E73
             )).setTransparent(true));
+            if (senders.size() >= 2) {
+                int chartN = Math.min(senders.size(), 6);
+                String[] cLabels = new String[chartN];
+                int[] cCounts = new int[chartN];
+                for (int i = 0; i < chartN; i++) {
+                    cLabels[i] = resolveSenderName(mc, senders.get(i));
+                    cCounts[i] = senders.get(i).msgCount;
+                }
+                items.add(UItem.asCustom(90002, StgramDrawables.createSenderDistributionChart(ctx, cLabels, cCounts, maxCount)).setTransparent(true));
+            }
         }
 
         if (!senders.isEmpty()) {

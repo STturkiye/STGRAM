@@ -1559,6 +1559,24 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun getSnowSpeed(): Int {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getSnowSpeed()
+            } catch (_: Throwable) {
+                1
+            }
+        }
+
+        @JvmStatic
+        fun getSnowDensity(): Int {
+            return try {
+                ni.shikatu.re_extera.settings.Settings.getSnowDensity()
+            } catch (_: Throwable) {
+                1
+            }
+        }
+
+        @JvmStatic
         fun isSnowInChatBg(): Boolean {
             return try {
                 ni.shikatu.re_extera.settings.Settings.getSnowEffectEnabled() &&

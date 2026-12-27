@@ -61,6 +61,8 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         SNOW_PREVIEW_ID,
         SNOW_MODE_ID,
         SNOW_SHAPE_ID,
+        SNOW_SPEED_ID,
+        SNOW_DENSITY_ID,
         SNOW_CHAT_BG_ID,
         SNOW_ACTION_BAR_ID,
         CARD_PALETTE_ID,
@@ -548,6 +550,12 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
             }
             items.add(UItem.asButton(CustomizationIds.SNOW_MODE_ID.getId(), "Animasyon Modu", modeLabel));
             items.add(UItem.asButton(CustomizationIds.SNOW_SHAPE_ID.getId(), "Çizim Parçacık Şekli", shapeLabel));
+            int spd = Settings.getSnowSpeed();
+            String spdLabel = spd == 0 ? "Yavaş" : (spd == 2 ? "Hızlı" : "Normal");
+            int den = Settings.getSnowDensity();
+            String denLabel = den == 0 ? "Hafif" : (den == 2 ? "Yoğun" : "Dengeli");
+            items.add(UItem.asButton(CustomizationIds.SNOW_SPEED_ID.getId(), "Parçacık Hızı", spdLabel));
+            items.add(UItem.asButton(CustomizationIds.SNOW_DENSITY_ID.getId(), "Parçacık Yoğunluğu", denLabel));
             items.add(UItem.asCheck(CustomizationIds.SNOW_CHAT_BG_ID.getId(), "Sohbet arka planında yağış efekti").setChecked(Settings.getSnowInChatBg()));
             items.add(UItem.asCheck(CustomizationIds.SNOW_ACTION_BAR_ID.getId(), "Üst çubukta kar ve yılbaşı ikonu").setChecked(Settings.getSnowInActionBar()));
         }
@@ -617,27 +625,51 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
                 if (listView != null && listView.adapter != null) listView.adapter.update(true);
                 break;
             case SNOW_MODE_ID: {
-                final String[] modes = {"Normal Kar Yağışı", "Yoğun Yağış", "Havai Fişek"};
-                new AlertDialog.Builder(getParentActivity())
-                        .setTitle("Animasyon Modu")
-                        .setItems(modes, (d, which) -> {
-                            Settings.setSnowMode(which);
-                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                        })
-                        .setNegativeButton(Localization.CANCEL, null)
-                        .show();
+                final CharSequence[] modes = {"Normal Kar Yağışı", "Yoğun Yağış", "Havai Fişek"};
+                final int[] icons = {org.telegram.messenger.R.drawable.msg_theme, org.telegram.messenger.R.drawable.msg_theme, org.telegram.messenger.R.drawable.msg_fave};
+                org.telegram.ui.ActionBar.BottomSheet.Builder b = new org.telegram.ui.ActionBar.BottomSheet.Builder(getParentActivity(), false, getResourceProvider());
+                b.setTitle("Animasyon Modu", true);
+                b.setItems(modes, icons, (d, which) -> {
+                    Settings.setSnowMode(which);
+                    if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                });
+                showDialog(b.create());
                 break;
             }
             case SNOW_SHAPE_ID: {
-                final String[] shapes = {"Kar Kristali (6 Köşeli)", "Beş Köşeli Yıldız", "Elmas Parıltı", "Vektör Kalp"};
-                new AlertDialog.Builder(getParentActivity())
-                        .setTitle("Çizim Parçacık Şekli")
-                        .setItems(shapes, (d, which) -> {
-                            Settings.setSnowShape(which);
-                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                        })
-                        .setNegativeButton(Localization.CANCEL, null)
-                        .show();
+                final CharSequence[] shapes = {"Kar Kristali (6 Köşeli)", "Beş Köşeli Yıldız", "Elmas Parıltı", "Vektör Kalp"};
+                final int[] icons = {org.telegram.messenger.R.drawable.msg_theme, org.telegram.messenger.R.drawable.msg_fave, org.telegram.messenger.R.drawable.msg_fave, org.telegram.messenger.R.drawable.msg_fave};
+                org.telegram.ui.ActionBar.BottomSheet.Builder b = new org.telegram.ui.ActionBar.BottomSheet.Builder(getParentActivity(), false, getResourceProvider());
+                b.setTitle("Çizim Parçacık Şekli", true);
+                b.setItems(shapes, icons, (d, which) -> {
+                    Settings.setSnowShape(which);
+                    if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                });
+                showDialog(b.create());
+                break;
+            }
+            case SNOW_SPEED_ID: {
+                final CharSequence[] speeds = {"Yavaş (Rahatlatıcı · 0.65x)", "Normal (Dengeli · 1.0x)", "Hızlı (Canlı · 1.45x)"};
+                final int[] icons = {org.telegram.messenger.R.drawable.msg_recent, org.telegram.messenger.R.drawable.msg_recent, org.telegram.messenger.R.drawable.msg_recent};
+                org.telegram.ui.ActionBar.BottomSheet.Builder b = new org.telegram.ui.ActionBar.BottomSheet.Builder(getParentActivity(), false, getResourceProvider());
+                b.setTitle("Parçacık Hızı", true);
+                b.setItems(speeds, icons, (d, which) -> {
+                    Settings.setSnowSpeed(which);
+                    if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                });
+                showDialog(b.create());
+                break;
+            }
+            case SNOW_DENSITY_ID: {
+                final CharSequence[] densities = {"Hafif (Minimal · %42)", "Dengeli (Standart · %72)", "Yoğun (Dolu · %100)"};
+                final int[] icons = {org.telegram.messenger.R.drawable.msg_stats, org.telegram.messenger.R.drawable.msg_stats, org.telegram.messenger.R.drawable.msg_stats};
+                org.telegram.ui.ActionBar.BottomSheet.Builder b = new org.telegram.ui.ActionBar.BottomSheet.Builder(getParentActivity(), false, getResourceProvider());
+                b.setTitle("Parçacık Yoğunluğu", true);
+                b.setItems(densities, icons, (d, which) -> {
+                    Settings.setSnowDensity(which);
+                    if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                });
+                showDialog(b.create());
                 break;
             }
             case SNOW_CHAT_BG_ID:

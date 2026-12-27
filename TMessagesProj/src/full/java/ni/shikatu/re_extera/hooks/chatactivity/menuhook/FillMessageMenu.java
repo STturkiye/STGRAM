@@ -117,6 +117,11 @@ public class FillMessageMenu extends XC_MethodHook {
                 options.add(Integer.valueOf(ProcessSelectedOption.OPT_SEARCH_FROM_USER));
             }
         }
+        if (msgObj.messageOwner != null && msgObj.getId() > 0 && !options.contains(ProcessSelectedOption.OPT_COPY_MSG_LINK)) {
+            icons.add(Integer.valueOf(Res.drawable("msg_link2", R.drawable.msg_link2)));
+            items.add("Mesaj Bağlantısı / ID Kopyala");
+            options.add(Integer.valueOf(ProcessSelectedOption.OPT_COPY_MSG_LINK));
+        }
         if (msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_BOOKMARK)) {
             icons.add(Integer.valueOf(Res.drawable("msg_fave", R.drawable.msg_fave)));
             items.add("Yer İmine Kaydet");

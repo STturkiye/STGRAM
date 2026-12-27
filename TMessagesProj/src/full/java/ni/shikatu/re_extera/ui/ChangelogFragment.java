@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.16",
+                    "Parçacık Hız & Yoğunluk Stüdyosu, Canvas Dağılım Grafiği ve Mesaj Link/ID Kopyalama",
+                    "120Hz kar/parçacık motoru için canlı hız (0.65x / 1.0x / 1.45x) ve yoğunluk (%42 / %72 / %100) BottomSheet ayarları, Sohbet İstatistikleri içinde en aktif 6 yazarın dikey Canvas çubuk dağılım grafiği ve mesaj menüsünde tek tıkla Mesaj Bağlantısı / ID Kopyala."
+            },
+            {
                     "13.2.2.15",
                     "Kelime Alarmı & Avcısı ve Gelişmiş Kasa Oto-Kilitleme Süresi",
                     "Tüm sohbetlerde gelen mesajları seçtiğiniz anahtar kelimeler için gerçek zamanlı tarayan, hazır kelime paketli ve tek dokunuşla ilgili mesaja zıplayan Kelime Alarmı & Avcısı; ayrıca Sohbet Kilidi (Kasa) için seçilebilir otomatik yeniden kilitleme süresi (Her girişte / 1 dk / 5 dk / 15 dk / Kapanana kadar) ve tek tıkla şimdi kilitleme."

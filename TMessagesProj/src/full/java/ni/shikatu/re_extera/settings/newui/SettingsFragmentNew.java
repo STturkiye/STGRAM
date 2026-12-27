@@ -57,6 +57,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         HEADER_ID,
         METRICS_ID,
         GHOST_MODE_BTN_ID,
+        QUICK_MACROS_BTN_ID,
         DELETED_AND_EDITED_MESSAGES_BTN_ID,
         PRIVACY_CENTER_BTN_ID,
         VAULT_BTN_ID,
@@ -135,6 +136,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         if (ctx == null) return;
         final String[] names = {
                 "Hayalet Modu",
+                "Tek Tıkla Mod ve Makrolar",
                 "Casus (Silinen & Tek Seferlik Medya)",
                 "Gizlilik & Güvenlik Merkezi",
                 "Sohbet Kilidi (Kasa)",
@@ -159,6 +161,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         };
         final int[] icons = {
                 R.drawable.ghost,
+                R.drawable.msg_settings,
                 R.drawable.menu_hide_gift,
                 R.drawable.msg_secret,
                 R.drawable.msg_secret,
@@ -188,27 +191,28 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
             public void onClick(DialogInterface d, int which) {
                 switch (which) {
                     case 0: presentFragment(new GhostFragment()); break;
-                    case 1: presentFragment(new DeletedAndEditedMessagesFragment()); break;
-                    case 2: presentFragment(new PrivacyCenterFragment()); break;
-                    case 3: presentFragment(new ChatVaultFragment()); break;
-                    case 4: presentFragment(new ConfirmShieldFragment()); break;
-                    case 5: presentFragment(new ni.shikatu.re_extera.ui.FocusScheduleFragment()); break;
-                    case 6: presentFragment(new ni.shikatu.re_extera.ui.UnreadHubFragment()); break;
-                    case 7: presentFragment(new ni.shikatu.re_extera.ui.KeywordAlertsFragment()); break;
-                    case 8: presentFragment(new ChatsToolsFragment()); break;
-                    case 9: presentFragment(new LocalPremiumStudioFragment()); break;
-                    case 10: presentFragment(new AutoReplyFragment()); break;
-                    case 11: presentFragment(new BookmarksFragment()); break;
-                    case 12: presentFragment(new CustomizationFragment()); break;
-                    case 13: presentFragment(new RegexFiltersFragment()); break;
-                    case 14: presentFragment(new ShadowbanFragment()); break;
-                    case 15: presentFragment(new ChatVisitHistoryFragment()); break;
-                    case 16: presentFragment(new MentionHistoryFragment()); break;
-                    case 17: presentFragment(new ChatStatsFragment()); break;
-                    case 18: presentFragment(new StorageDashboardFragment()); break;
-                    case 19: presentFragment(new AdditionalFragment()); break;
-                    case 20: presentFragment(new ni.shikatu.re_extera.ui.DevToolsFragment()); break;
-                    case 21: presentFragment(new ChangelogFragment()); break;
+                    case 1: presentFragment(new ni.shikatu.re_extera.ui.QuickMacrosFragment()); break;
+                    case 2: presentFragment(new DeletedAndEditedMessagesFragment()); break;
+                    case 3: presentFragment(new PrivacyCenterFragment()); break;
+                    case 4: presentFragment(new ChatVaultFragment()); break;
+                    case 5: presentFragment(new ConfirmShieldFragment()); break;
+                    case 6: presentFragment(new ni.shikatu.re_extera.ui.FocusScheduleFragment()); break;
+                    case 7: presentFragment(new ni.shikatu.re_extera.ui.UnreadHubFragment()); break;
+                    case 8: presentFragment(new ni.shikatu.re_extera.ui.KeywordAlertsFragment()); break;
+                    case 9: presentFragment(new ChatsToolsFragment()); break;
+                    case 10: presentFragment(new LocalPremiumStudioFragment()); break;
+                    case 11: presentFragment(new AutoReplyFragment()); break;
+                    case 12: presentFragment(new BookmarksFragment()); break;
+                    case 13: presentFragment(new CustomizationFragment()); break;
+                    case 14: presentFragment(new RegexFiltersFragment()); break;
+                    case 15: presentFragment(new ShadowbanFragment()); break;
+                    case 16: presentFragment(new ChatVisitHistoryFragment()); break;
+                    case 17: presentFragment(new MentionHistoryFragment()); break;
+                    case 18: presentFragment(new ChatStatsFragment()); break;
+                    case 19: presentFragment(new StorageDashboardFragment()); break;
+                    case 20: presentFragment(new AdditionalFragment()); break;
+                    case 21: presentFragment(new ni.shikatu.re_extera.ui.DevToolsFragment()); break;
+                    case 22: presentFragment(new ChangelogFragment()); break;
                 }
             }
         });
@@ -274,6 +278,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItem.asShadow());
         items.add(UItem.asHeader("Gizlilik ve Koruma"));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.GHOST_MODE_BTN_ID.getId(), this.ghostIcon, Localization.GHOST_MODE), "stgramGhost", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.QUICK_MACROS_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_BOLT, accent, 24), "Tek Tıkla Mod ve Makrolar"), "stgramMacros", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.DELETED_AND_EDITED_MESSAGES_BTN_ID.getId(), this.deletedIcon, Localization.SPY), "stgramSpy", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.PRIVACY_CENTER_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_SHIELD, accent, 24), "Gizlilik ve Güvenlik Merkezi"), "stgramPrivacyCenter", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.VAULT_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_LOCK, accent, 24), "Sohbet Kilidi (Kasa)"), "stgramVault", this));
@@ -321,6 +326,9 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         switch (IDs.values()[item.id - 1]) {
             case GHOST_MODE_BTN_ID:
                 presentFragment(new GhostFragment());
+                break;
+            case QUICK_MACROS_BTN_ID:
+                presentFragment(new ni.shikatu.re_extera.ui.QuickMacrosFragment());
                 break;
             case DELETED_AND_EDITED_MESSAGES_BTN_ID:
                 presentFragment(new DeletedAndEditedMessagesFragment());

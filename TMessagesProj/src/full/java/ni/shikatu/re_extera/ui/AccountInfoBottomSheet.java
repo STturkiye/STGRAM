@@ -196,10 +196,14 @@ public class AccountInfoBottomSheet extends BottomSheet {
             addRow(noteCard, "Notunuz", note);
         }
 
-        // Copy All Button
+        // Action buttons row (Copy All + Edit Private Note)
+        LinearLayout btnRow = new LinearLayout(context);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(6), AndroidUtilities.dp(14), AndroidUtilities.dp(14));
+
         TextView copyBtn = new TextView(context);
-        copyBtn.setText("Tüm Hesap Bilgilerini Kopyala");
-        copyBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
+        copyBtn.setText("Bilgileri Kopyala");
+        copyBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
         copyBtn.setTypeface(AndroidUtilities.bold());
         copyBtn.setGravity(Gravity.CENTER);
         copyBtn.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
@@ -212,7 +216,28 @@ public class AccountInfoBottomSheet extends BottomSheet {
             AndroidUtilities.addToClipboard(allText.toString().trim());
             Toast.makeText(ctx, "Hesap bilgileri kopyalandı", Toast.LENGTH_SHORT).show();
         });
-        root.addView(copyBtn, LayoutHelper.createLinear(-1, 46, 14, 6, 14, 14));
+        btnRow.addView(copyBtn, LayoutHelper.createLinear(0, 46, 1.2f, 0, 0, 8, 0));
+
+        TextView noteBtn = new TextView(context);
+        noteBtn.setText(TextUtils.isEmpty(note) ? "Özel Not Ekle" : "Notu Düzenle");
+        noteBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
+        noteBtn.setTypeface(AndroidUtilities.bold());
+        noteBtn.setGravity(Gravity.CENTER);
+        noteBtn.setTextColor(accent);
+        GradientDrawable noteBg = new GradientDrawable();
+        noteBg.setCornerRadius(AndroidUtilities.dp(12));
+        noteBg.setColor(Theme.multAlpha(accent, 0.14f));
+        noteBtn.setBackground(noteBg);
+        org.telegram.ui.Components.ScaleStateListAnimator.apply(noteBtn, 0.04f, 1.5f);
+        final String noteDisplayName = displayName;
+        noteBtn.setOnClickListener(v -> {
+            dismiss();
+            ChatNotesFragment.showNoteDialog(ctx, account, userId, noteDisplayName, () ->
+                    Toast.makeText(ctx, "Özel not kaydedildi", Toast.LENGTH_SHORT).show()
+            );
+        });
+        btnRow.addView(noteBtn, LayoutHelper.createLinear(0, 46, 1f));
+        root.addView(btnRow, LayoutHelper.createLinear(-1, -2));
 
         setCustomView(root);
     }

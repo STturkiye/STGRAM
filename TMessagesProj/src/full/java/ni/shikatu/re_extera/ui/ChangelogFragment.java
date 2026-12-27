@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.19",
+                    "Tek Tıkla Mod & Makro Merkezi ve Gelişmiş Sohbet Notları",
+                    "Tek dokunuşla Tam Gizlilik, Yayıncı/Ekran Kaydı, Gece/Odak ve Dengeli Günlük profilleri arasında geçiş yapan, canlı durum metrikli Tek Tıkla Mod ve Makro Merkezi (QuickMacrosFragment) eklendi; Sohbet Notları ekranına canlı arama, tek tıkla toplu kopyalama ve ikonlu Telegram BottomSheet aksiyonları getirildi; Hesap/DC Bilgi Kartı içinden doğrudan Özel Not Ekle/Düzenle kısayolu açılabilir hâle getirildi."
+            },
+            {
                     "13.2.2.18",
                     "Mimari Sadeleştirme, Laboratuvar Modu, SQLite Auto-Prune, Güvenli Mod ve CI/İkon Optimizasyonu",
                     "Sohbet Araç Kutusu ve Metin Araçları sohbet/mesaj menülerinden alınıp Ayarlar > Geliştirici ve Mini Araçlar altında toplandı; Yerel Düzenleme/Profil/Yıldız/Hediye testleri kapalı varsayılanlı Laboratuvar Modu (lab_mode_enabled) arkasına alındı; chat_visits ve chat_stats arka plan SQLite kayıtları opsiyonel (varsayılan kapalı) yapıldı; one_time_media/message_edits/mention_logs/chat_visits için 7/30/90/Asla Auto-Prune + VACUUM ve ReExteraDb MB boyutu eklendi; .json/.stgram tam yedeği exception_users/regex_filters/shadowban_users tablolarını kapsayacak şekilde genişletildi; ilk 10 sn ardışık çökmede otomatik Güvenli Mod (SafeModeGuard) ve stack trace görüntüleyici eklendi; Gradle/Kotlin CI önbelleği, opsiyonel etiketli GitHub Release adımı ve 26 yinelenen ikon dosyasının temizliği tamamlandı."

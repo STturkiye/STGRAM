@@ -29,9 +29,13 @@ import org.telegram.ui.Components.UniversalAdapter;
  * Private Local Notes per user / group / channel (never sent to Telegram servers).
  */
 public class ChatNotesFragment extends BasePreferencesActivityExtended {
-    private static final int ID_HERO = 100;
+    private static final int ID_HERO = 90025;
+    private static final int ID_SEARCH = 2;
+    private static final int ID_COPY_ALL = 3;
     private static final int ID_CLEAR_ALL = 1;
     private static final int ID_ROW_BASE = 1000;
+
+    private String searchQuery = "";
 
     private static final class NoteRow {
         final long did;
@@ -83,8 +87,17 @@ public class ChatNotesFragment extends BasePreferencesActivityExtended {
 
     public static void showNoteDialog(final BaseFragment fragment, final long did, final String fallbackTitle, final Runnable onSaved) {
         if (fragment == null || fragment.getParentActivity() == null || did == 0) return;
-        final Context ctx = fragment.getParentActivity();
-        final String title = resolveName(fragment.getCurrentAccount(), did, fallbackTitle);
+        showNoteDialog(fragment.getParentActivity(), fragment.getCurrentAccount(), did, fallbackTitle, () -> {
+            try {
+                BulletinFactory.of(fragment).createSimpleBulletin(R.raw.info, "Özel not güncellendi.").show();
+            } catch (Throwable ignored) {}
+            if (onSaved != null) onSaved.run();
+        });
+    }
+
+    public static void showNoteDialog(final Context ctx, final int account, final long did, final String fallbackTitle, final Runnable onSaved) {
+        if (ctx == null || did == 0) return;
+        final String title = resolveName(account, did, fallbackTitle);
         final String existing = getNote(did);
 
         final EditTextBoldCursor input = new EditTextBoldCursor(ctx);
@@ -107,18 +120,12 @@ public class ChatNotesFragment extends BasePreferencesActivityExtended {
                 .setView(wrap)
                 .setPositiveButton("Kaydet", (d, w) -> {
                     setNote(did, title, input.getText().toString().trim());
-                    try {
-                        BulletinFactory.of(fragment).createSimpleBulletin(R.raw.info, "Özel not kaydedildi.").show();
-                    } catch (Throwable ignored) {}
                     if (onSaved != null) onSaved.run();
                 })
                 .setNegativeButton("İptal", null);
         if (!existing.isEmpty()) {
             b.setNeutralButton("Notu Sil", (d, w) -> {
                 setNote(did, title, "");
-                try {
-                    BulletinFactory.of(fragment).createSimpleBulletin(R.raw.info, "Özel not silindi.").show();
-                } catch (Throwable ignored) {}
                 if (onSaved != null) onSaved.run();
             });
         }
@@ -172,6 +179,14 @@ public class ChatNotesFragment extends BasePreferencesActivityExtended {
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.clear();
         Context ctx = getParentActivity();
+        String q = searchQuery != null ? searchQuery.trim().toLowerCase(java.util.Locale.ROOT) : "";
+        ArrayList<NoteRow> filtered = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            NoteRow r = rows.get(i);
+            if (q.isEmpty() || r.title.toLowerCase(java.util.Locale.ROOT).contains(q) || r.note.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                filtered.add(r);
+            }
+        }
         if (ctx != null) {
             items.add(UItem.asCustom(ID_HERO, StgramDrawables.createHeroBanner(
                     ctx,
@@ -179,33 +194,57 @@ public class ChatNotesFragment extends BasePreferencesActivityExtended {
                     "Kişi ve Sohbet Notları",
                     rows.isEmpty() ? "Kişilere ve gruplara özel yerel notlar ekleyin" : (rows.size() + " özel not yalnızca cihazınızda saklanıyor"),
                     "GİZLİ NOTLAR",
-                    0xFF4A148C,
-                    0xFF6A1B9A
+                    0,
+                    0
             )).setTransparent(true));
         }
         if (rows.isEmpty()) {
-            items.add(UItem.asShadow("Henüz kayıtlı özel not yok. Bir kişinin profilinden veya sohbet 3-nokta → STGRAM menüsünden özel not ekleyebilirsiniz."));
+            items.add(UItem.asShadow("Henüz kayıtlı özel not yok. Bir kişinin profilinden, Hesap/DC kartından veya sohbet 3-nokta → STGRAM menüsünden özel not ekleyebilirsiniz."));
             return;
         }
-        items.add(UItem.asHeader("Kayıtlı Notlar (" + rows.size() + ")"));
-        for (int i = 0; i < rows.size(); i++) {
-            NoteRow r = rows.get(i);
+        items.add(UItem.asHeader("Ara ve Dışa Aktar"));
+        items.add(UItem.asButton(ID_SEARCH, R.drawable.msg_search, "Notlarda Ara / Filtrele", q.isEmpty() ? "Tümü" : ("\"" + searchQuery + "\"")));
+        items.add(UItem.asButton(ID_COPY_ALL, R.drawable.msg_copy, "Tüm Notları Panoya Kopyala", String.valueOf(filtered.size())));
+
+        items.add(UItem.asHeader("Kayıtlı Notlar (" + filtered.size() + ")"));
+        for (int i = 0; i < filtered.size(); i++) {
+            NoteRow r = filtered.get(i);
+            int origIdx = rows.indexOf(r);
             String preview = r.note.length() > 38 ? r.note.substring(0, 35) + "..." : r.note;
-            items.add(UItem.asButton(ID_ROW_BASE + i, R.drawable.msg_edit, r.title, preview));
+            items.add(UItem.asButton(ID_ROW_BASE + origIdx, R.drawable.msg_edit, r.title, preview));
         }
-        items.add(UItem.asShadow("Notu düzenlemek veya sohbete gitmek için dokunun."));
+        items.add(UItem.asShadow("Notu düzenlemek, kopyalamak veya sohbete gitmek için dokunun."));
         items.add(UItem.asButton(ID_CLEAR_ALL, R.drawable.msg_delete, "Tüm Notları Temizle").red());
         items.add(UItem.asShadow());
     }
 
     @Override
     public void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id == ID_SEARCH) {
+            showSearchPrompt();
+            return;
+        }
+        if (item.id == ID_COPY_ALL) {
+            StringBuilder sb = new StringBuilder();
+            String q = searchQuery != null ? searchQuery.trim().toLowerCase(java.util.Locale.ROOT) : "";
+            for (NoteRow r : rows) {
+                if (q.isEmpty() || r.title.toLowerCase(java.util.Locale.ROOT).contains(q) || r.note.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                    sb.append(r.title).append(" (ID: ").append(r.did).append("): ").append(r.note).append("\n");
+                }
+            }
+            if (sb.length() > 0) {
+                org.telegram.messenger.AndroidUtilities.addToClipboard(sb.toString().trim());
+                try { BulletinFactory.of(this).createCopyBulletin("Notlar panoya kopyalandı.").show(); } catch (Throwable ignored) {}
+            }
+            return;
+        }
         if (item.id == ID_CLEAR_ALL) {
             new AlertDialog.Builder(getParentActivity())
                     .setTitle("Tüm Notları Temizle")
                     .setMessage("Kayıtlı tüm özel sohbet notları silinsin mi?")
                     .setPositiveButton("Sil", (d, w) -> {
                         Settings.setChatNotesJson("{}");
+                        searchQuery = "";
                         reloadData();
                         if (listView != null && listView.adapter != null) listView.adapter.update(true);
                     })
@@ -216,28 +255,61 @@ public class ChatNotesFragment extends BasePreferencesActivityExtended {
         int idx = item.id - ID_ROW_BASE;
         if (idx >= 0 && idx < rows.size()) {
             final NoteRow r = rows.get(idx);
-            String[] opts = {"Notu Düzenle", "Sohbeti Aç", "Notu Sil"};
-            new AlertDialog.Builder(getParentActivity())
-                    .setTitle(r.title)
-                    .setItems(opts, (d, which) -> {
-                        if (which == 0) {
-                            showNoteDialog(this, r.did, r.title, () -> {
-                                reloadData();
-                                if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                            });
-                        } else if (which == 1) {
-                            Bundle args = new Bundle();
-                            if (DialogObject.isUserDialog(r.did)) args.putLong("user_id", r.did);
-                            else args.putLong("chat_id", -r.did);
-                            presentFragment(new ChatActivity(args));
-                        } else if (which == 2) {
-                            setNote(r.did, r.title, "");
-                            reloadData();
-                            if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                        }
-                    })
-                    .setNegativeButton("İptal", null)
-                    .show();
+            CharSequence[] opts = {"Notu Düzenle", "Notu Kopyala", "Sohbeti Aç", "Notu Sil"};
+            int[] icons = {R.drawable.msg_edit, R.drawable.msg_copy, R.drawable.msg_discussion, R.drawable.msg_delete};
+            org.telegram.ui.ActionBar.BottomSheet.Builder sheet = new org.telegram.ui.ActionBar.BottomSheet.Builder(getParentActivity(), false, getResourceProvider());
+            sheet.setTitle(r.title, true);
+            sheet.setItems(opts, icons, (d, which) -> {
+                if (which == 0) {
+                    showNoteDialog(this, r.did, r.title, () -> {
+                        reloadData();
+                        if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                    });
+                } else if (which == 1) {
+                    org.telegram.messenger.AndroidUtilities.addToClipboard(r.note);
+                    try { BulletinFactory.of(this).createCopyBulletin("Not kopyalandı.").show(); } catch (Throwable ignored) {}
+                } else if (which == 2) {
+                    Bundle args = new Bundle();
+                    if (DialogObject.isUserDialog(r.did)) args.putLong("user_id", r.did);
+                    else args.putLong("chat_id", -r.did);
+                    presentFragment(new ChatActivity(args));
+                } else if (which == 3) {
+                    setNote(r.did, r.title, "");
+                    reloadData();
+                    if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                }
+            });
+            showDialog(sheet.create());
         }
+    }
+
+    private void showSearchPrompt() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        final EditTextBoldCursor input = new EditTextBoldCursor(ctx);
+        input.setBackground(Theme.createEditTextDrawable(ctx, false));
+        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        input.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
+        input.setHint("Kişi adı veya not metni ara...");
+        input.setSingleLine(true);
+        if (!TextUtils.isEmpty(searchQuery)) {
+            input.setText(searchQuery);
+            input.setSelection(searchQuery.length());
+        }
+        FrameLayout wrap = new FrameLayout(ctx);
+        wrap.addView(input, LayoutHelper.createFrame(-1, -2, 0, 24, 12, 24, 0));
+        new AlertDialog.Builder(ctx)
+                .setTitle("Notlarda Ara")
+                .setView(wrap)
+                .setPositiveButton("Filtrele", (d, w) -> {
+                    searchQuery = input.getText().toString().trim();
+                    if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                })
+                .setNeutralButton("Temizle", (d, w) -> {
+                    searchQuery = "";
+                    if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                })
+                .setNegativeButton("İptal", null)
+                .show();
     }
 }

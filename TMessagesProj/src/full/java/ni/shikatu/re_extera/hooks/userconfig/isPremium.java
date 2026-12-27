@@ -112,6 +112,9 @@ public class isPremium extends XC_MethodHook {
             if (user.id != UserConfig.getInstance(account).getClientUserId()) {
                 return;
             }
+            if (Settings.getLocalPremium() && fakePremiumUsers.contains(user.id)) {
+                return;
+            }
             int value = user.premium ? 1 : 0;
             if (Settings.getRealPremium(account) != value) {
                 Settings.setRealPremium(account, value == 1);
@@ -121,7 +124,18 @@ public class isPremium extends XC_MethodHook {
     }
 
     public static boolean isRealPremium(int account) {
+        if (Settings.getLocalPremium()) {
+            return false;
+        }
         if (Settings.getRealPremium(account) == 1) {
+            try {
+                UserConfig cfg = UserConfig.getInstance(account);
+                TLRPC.User user = cfg != null ? cfg.getCurrentUser() : null;
+                if (user != null && !user.premium) {
+                    Settings.setRealPremium(account, false);
+                    return false;
+                }
+            } catch (Throwable ignored) {}
             return true;
         }
         if (Settings.getRealPremium(account) == 0) {
@@ -142,7 +156,7 @@ public class isPremium extends XC_MethodHook {
     }
 
     public static boolean isEnabledForAccount(int account) {
-        return Settings.getLocalPremium() && !isRealPremium(account);
+        return Settings.getLocalPremium();
     }
 
     public static TLRPC.EmojiStatus getLocalEmojiStatusObject(int account) {
@@ -213,9 +227,10 @@ public class isPremium extends XC_MethodHook {
             AndroidUtilities.runOnUIThread(() -> {
                 NotificationCenter.getInstance(account).postNotificationName(
                         NotificationCenter.updateInterfaces,
-                        MessagesController.UPDATE_MASK_NAME | MessagesController.UPDATE_MASK_EMOJI_STATUS
+                        MessagesController.UPDATE_MASK_ALL
                 );
                 NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.mainUserInfoChanged);
+                NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.currentUserPremiumStatusChanged);
             });
         } catch (Throwable e) {
             Main.log("cacheLocalColor failed: %s", e.getMessage());

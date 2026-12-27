@@ -52,6 +52,11 @@ public class SnowflakesEffect {
         float vy;
         float velocity;
         float alpha;
+        float depthAlpha;
+        float swayPhase;
+        float swaySpeed;
+        float swayAmp;
+        float twinkleSpeed;
         float lifeTime;
         float currentTime;
         float scale;
@@ -59,9 +64,10 @@ public class SnowflakesEffect {
         int paintType;
 
         public void draw(Canvas canvas) {
+            float twinkle = 0.82f + 0.18f * (float) Math.sin(swayPhase * twinkleSpeed);
+            int a = getAlphaComponent(alpha * depthAlpha * twinkle);
             switch (type) {
                 case 0: {
-                    int a = getAlphaComponent(alpha);
                     if (paintType == 0) {
                         particlePaint.setAlpha(a);
                     } else {
@@ -75,7 +81,7 @@ public class SnowflakesEffect {
                     if (particleBitmap == null) {
                         particleBitmap = createParticlesBitmap(false);
                     }
-                    bitmapPaint.setAlpha(getAlphaComponent(alpha));
+                    bitmapPaint.setAlpha(a);
                     canvas.save();
                     canvas.scale(scale, scale, x, y);
                     canvas.drawBitmap(particleBitmap, x, y, bitmapPaint);
@@ -154,19 +160,24 @@ public class SnowflakesEffect {
                 continue;
             }
             if (viewType == 0) {
-                if (particle.currentTime < 200.0f) {
-                    particle.alpha = AndroidUtilities.accelerateInterpolator.getInterpolation(particle.currentTime / 200.0f);
+                if (particle.currentTime < 350.0f) {
+                    particle.alpha = CubicBezierInterpolator.EASE_OUT.getInterpolation(particle.currentTime / 350.0f);
                 } else {
-                    particle.alpha = 1.0f - AndroidUtilities.decelerateInterpolator.getInterpolation((particle.currentTime - 200.0f) / (particle.lifeTime - 200.0f));
+                    particle.alpha = 1.0f - CubicBezierInterpolator.EASE_IN.getInterpolation((particle.currentTime - 350.0f) / (particle.lifeTime - 350.0f));
                 }
             } else {
-                if (particle.currentTime < 200.0f) {
-                    particle.alpha = AndroidUtilities.accelerateInterpolator.getInterpolation(particle.currentTime / 200.0f);
-                } else if (particle.lifeTime - particle.currentTime < 2000) {
-                    particle.alpha = AndroidUtilities.decelerateInterpolator.getInterpolation((particle.lifeTime - particle.currentTime) / 2000);
+                if (particle.currentTime < 450.0f) {
+                    particle.alpha = CubicBezierInterpolator.EASE_OUT.getInterpolation(particle.currentTime / 450.0f);
+                } else if (particle.lifeTime - particle.currentTime < 1800) {
+                    particle.alpha = CubicBezierInterpolator.EASE_OUT.getInterpolation((particle.lifeTime - particle.currentTime) / 1800.0f);
+                } else {
+                    particle.alpha = 1.0f;
                 }
             }
-            particle.x += particle.vx * particle.velocity * dt / 500.0f;
+            float dtSec = dt / 1000.0f;
+            particle.swayPhase += particle.swaySpeed * dtSec;
+            float swayDx = (float) Math.sin(particle.swayPhase) * particle.swayAmp;
+            particle.x += (particle.vx * particle.velocity + swayDx) * dt / 500.0f;
             particle.y += particle.vy * particle.velocity * dt / 500.0f;
             particle.currentTime += dt;
         }
@@ -204,8 +215,10 @@ public class SnowflakesEffect {
                 final float x = particle.x, y = particle.y;
                 final float h = particle.type == 0 ? (texSize / 2f) : (texSize / 2f * particle.scale);
                 final float tx = particle.type == 0 ? texSize : 0;
+                final float twinkle = 0.80f + 0.20f * (float) Math.sin(particle.swayPhase * particle.twinkleSpeed);
+                final float finalAlpha = particle.alpha * particle.depthAlpha * twinkle;
 
-                batchParticlesBuffer.setParticleColor(a, ColorUtils.setAlphaComponent(color, getAlphaComponent(particle.alpha)));
+                batchParticlesBuffer.setParticleColor(a, ColorUtils.setAlphaComponent(color, getAlphaComponent(finalAlpha)));
                 batchParticlesBuffer.setParticleVertexCords(a, x - h, y - h, x + h, y + h);
                 batchParticlesBuffer.setParticleTextureCords(a, tx, 0, tx + texSize, texSize);
             }
@@ -250,23 +263,41 @@ public class SnowflakesEffect {
                     newParticle.alpha = 0.0f;
                     newParticle.currentTime = 0;
 
-                    newParticle.scale = 0.65f + Utilities.random.nextFloat() * 0.95f;
+                    int layer = Utilities.random.nextInt(3);
+                    if (layer == 0) {
+                        newParticle.scale = 0.52f + Utilities.random.nextFloat() * 0.28f;
+                        newParticle.depthAlpha = 0.36f + Utilities.random.nextFloat() * 0.14f;
+                        newParticle.velocity = 13.0f + Utilities.random.nextFloat() * 4.0f;
+                        newParticle.swayAmp = 5.0f + Utilities.random.nextFloat() * 4.0f;
+                    } else if (layer == 1) {
+                        newParticle.scale = 0.78f + Utilities.random.nextFloat() * 0.34f;
+                        newParticle.depthAlpha = 0.60f + Utilities.random.nextFloat() * 0.18f;
+                        newParticle.velocity = 18.0f + Utilities.random.nextFloat() * 5.0f;
+                        newParticle.swayAmp = 9.0f + Utilities.random.nextFloat() * 6.0f;
+                    } else {
+                        newParticle.scale = 1.05f + Utilities.random.nextFloat() * 0.42f;
+                        newParticle.depthAlpha = 0.82f + Utilities.random.nextFloat() * 0.16f;
+                        newParticle.velocity = 23.0f + Utilities.random.nextFloat() * 6.0f;
+                        newParticle.swayAmp = 13.0f + Utilities.random.nextFloat() * 7.0f;
+                    }
+                    newParticle.swayPhase = Utilities.random.nextFloat() * 6.283185f;
+                    newParticle.swaySpeed = 1.2f + Utilities.random.nextFloat() * 1.4f;
+                    newParticle.twinkleSpeed = 1.6f + Utilities.random.nextFloat() * 2.2f;
                     newParticle.type = Utilities.random.nextInt(3) == 0 ? 0 : 1;
                     newParticle.paintType = Utilities.random.nextInt(2);
 
                     if (viewType == 0) {
-                        newParticle.lifeTime = 2000 + Utilities.random.nextInt(100);
+                        newParticle.lifeTime = 2400 + Utilities.random.nextInt(900);
                     } else {
-                        newParticle.lifeTime = 3000 + Utilities.random.nextInt(2000);
+                        newParticle.lifeTime = 3800 + Utilities.random.nextInt(2600);
                     }
-                    newParticle.velocity = 20.0f + Utilities.random.nextFloat() * 4.0f;
                     particles.add(newParticle);
                 }
             }
         }
 
         long newTime = SystemClock.elapsedRealtime();
-        long dt = Utilities.clamp(newTime - lastAnimationTime, 17, 0);
+        long dt = Utilities.clamp(newTime - lastAnimationTime, 33, 0);
         updateParticles(dt);
         lastAnimationTime = newTime;
         parent.invalidate();

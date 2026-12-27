@@ -114,11 +114,10 @@ public class LocalPremiumStudioFragment extends BasePreferencesActivityExtended 
         int acc = getCurrentAccount();
         switch (item.id) {
             case ID_TOGGLE_PREMIUM:
-                if (isPremium.isRealPremium(acc) && !Settings.getLocalPremium()) {
-                    showInfo("Hesabınız zaten gerçek Telegram Premium.");
-                    return;
-                }
                 boolean next = !Settings.getLocalPremium();
+                if (next) {
+                    Settings.setRealPremium(acc, false);
+                }
                 Settings.setLocalPremium(next);
                 if (next) isPremium.refresh(acc);
                 else isPremium.restore(acc);

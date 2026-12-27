@@ -386,6 +386,7 @@ public class ExceptionsPopupWrapper {
     }
 
     public void showCategory(int category, boolean animated) {
+        int prevCategory = this.currentCategory;
         this.currentCategory = category;
         setGroupVisibility(catRootViews, category == 0);
         if (this.backToCategoriesItem != null) {
@@ -403,8 +404,35 @@ public class ExceptionsPopupWrapper {
             this.swipeBackRef.invalidate();
         }
         if (animated) {
-            this.windowLayout.setAlpha(0.88f);
-            this.windowLayout.animate().alpha(1.0f).setDuration(140L).start();
+            float startDx = AndroidUtilities.dp(category > prevCategory ? 20.0f : -20.0f);
+            ArrayList<View> active = category == 0 ? catRootViews
+                    : (category == 1 ? catPrivacyViews
+                    : (category == 2 ? catDeletedViews
+                    : (category == 3 ? catExplorerViews : catToolsViews)));
+            if (category != 0 && this.backToCategoriesItem != null) {
+                this.backToCategoriesItem.animate().cancel();
+                this.backToCategoriesItem.setAlpha(0.0f);
+                this.backToCategoriesItem.setTranslationX(startDx * 0.6f);
+                this.backToCategoriesItem.animate()
+                        .alpha(1.0f)
+                        .translationX(0.0f)
+                        .setDuration(210L)
+                        .setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT)
+                        .start();
+            }
+            for (int i = 0; i < active.size(); i++) {
+                View row = active.get(i);
+                row.animate().cancel();
+                row.setAlpha(0.0f);
+                row.setTranslationX(startDx);
+                row.animate()
+                        .alpha(1.0f)
+                        .translationX(0.0f)
+                        .setStartDelay(Math.min(i * 14L, 70L))
+                        .setDuration(220L)
+                        .setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT)
+                        .start();
+            }
         }
     }
 

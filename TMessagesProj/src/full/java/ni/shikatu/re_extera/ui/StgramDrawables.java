@@ -974,10 +974,15 @@ public final class StgramDrawables {
 
         final int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
         TextView badge = new TextView(ctx);
-        badge.setText(activeCount + " / " + maxLimit + (hasPlus ? " (Plus)" : " (Normal)"));
-        badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        badge.setText(activeCount + " / " + maxLimit + (hasPlus ? " · Plus" : " · Normal"));
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
         badge.setTypeface(AndroidUtilities.bold());
-        badge.setTextColor(accent);
+        badge.setTextColor(Theme.isCurrentThemeDark() ? 0xFFFFFFFF : accent);
+        badge.setPadding(AndroidUtilities.dp(9), AndroidUtilities.dp(3), AndroidUtilities.dp(9), AndroidUtilities.dp(3));
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setCornerRadius(AndroidUtilities.dp(10));
+        badgeBg.setColor(Theme.multAlpha(accent, Theme.isCurrentThemeDark() ? 0.34f : 0.14f));
+        badge.setBackground(badgeBg);
         top.addView(badge);
         card.addView(top, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
 

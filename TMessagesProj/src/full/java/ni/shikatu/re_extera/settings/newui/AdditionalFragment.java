@@ -176,24 +176,19 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
                 break;
             case 5: {
                 int account = getCurrentAccount();
-                if (isPremium.isRealPremium(account) && !Settings.getLocalPremium()) {
-                    refreshCheckBox(item, position, false);
-                    try {
-                        BulletinFactory.of(this).createErrorBulletin(Localization.CANT_USE_WITH_PREMIUM).show();
-                    } catch (Throwable t) {
-                        Main.log("LocalPremium error bulletin failed: %s", t.getMessage());
-                    }
-                } else {
-                    boolean enable = !Settings.getLocalPremium();
-                    Settings.setLocalPremium(enable);
-                    if (enable) {
-                        isPremium.refresh(account);
-                    } else {
-                        isPremium.restore(account);
-                    }
-                    refreshCheckBox(item, position, enable);
-                    getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged, new Object[0]);
+                boolean enable = !Settings.getLocalPremium();
+                if (enable) {
+                    Settings.setRealPremium(account, false);
                 }
+                Settings.setLocalPremium(enable);
+                if (enable) {
+                    isPremium.refresh(account);
+                } else {
+                    isPremium.restore(account);
+                }
+                refreshCheckBox(item, position, enable);
+                getNotificationCenter().postNotificationName(NotificationCenter.currentUserPremiumStatusChanged, new Object[0]);
+                getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged, new Object[0]);
                 break;
             }
             case 6:

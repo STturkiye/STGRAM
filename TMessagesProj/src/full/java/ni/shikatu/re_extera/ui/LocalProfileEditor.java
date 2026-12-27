@@ -180,6 +180,22 @@ public final class LocalProfileEditor {
                 }
                 long giftId = g.optLong("giftId", 0L);
                 TL_stars.StarGift cached = CACHED_GIFT_OBJS.get(giftId);
+                if (cached == null) {
+                    try {
+                        ArrayList<TL_stars.StarGift> catalog = StarsController.getInstance(UserConfig.selectedAccount).gifts;
+                        if (catalog != null && !catalog.isEmpty()) {
+                            for (TL_stars.StarGift cg : catalog) {
+                                if (cg != null && cg.id == giftId) {
+                                    cached = cg;
+                                    break;
+                                }
+                            }
+                            if (cached == null) {
+                                cached = catalog.get(Math.abs((int) (giftId % catalog.size())));
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                }
                 if (cached != null) {
                     sg.gift = cached;
                 } else {
@@ -453,21 +469,52 @@ public final class LocalProfileEditor {
 
     private static void showQuickAddGift(final BaseFragment fragment, final long userId) {
         final Context ctx = fragment.getParentActivity();
-        final String[] names = {"Santa Hat", "Mavi Elmas", "Kraliyet Tacı", "Peluş Ayıcık", "Kırmızı Gül", "Uzay Roketi"};
-        final long[] prices = {150, 100, 500, 15, 50, 50};
+        final int account = fragment.getCurrentAccount();
+        final StarsController sc = StarsController.getInstance(account);
+        if (sc != null && (sc.gifts == null || sc.gifts.isEmpty())) {
+            try { sc.loadStarGifts(); } catch (Throwable ignored) {}
+        }
+        final ArrayList<TL_stars.StarGift> catalog = (sc != null && sc.gifts != null && !sc.gifts.isEmpty()) ? new ArrayList<>(sc.gifts) : null;
+        final String[] fallbackNames = {"Santa Hat", "Mavi Elmas", "Kraliyet Tacı", "Peluş Ayıcık", "Kırmızı Gül", "Uzay Roketi"};
+        final long[] fallbackPrices = {150, 100, 500, 15, 50, 50};
+        final int count = catalog != null ? Math.min(catalog.size(), 10) : fallbackNames.length;
+        final String[] labels = new String[count];
+        for (int i = 0; i < count; i++) {
+            if (catalog != null) {
+                TL_stars.StarGift g = catalog.get(i);
+                String t = !TextUtils.isEmpty(g.title) ? g.title : ("Yıldız Hediyesi #" + (i + 1));
+                labels[i] = t + " (" + g.stars + " Yıldız)";
+            } else {
+                labels[i] = fallbackNames[i] + " (" + fallbackPrices[i] + " Yıldız)";
+            }
+        }
         new AlertDialog.Builder(ctx)
                 .setTitle("Profile Yerel Hediye Ekle")
-                .setItems(names, (d, which) -> {
-                    long selfId = UserConfig.getInstance(fragment.getCurrentAccount()).getClientUserId();
-                    addLocalGiftRecord(userId, System.currentTimeMillis(), names[which], prices[which], selfId, "TEStgram yerel test hediyesi", false, 0);
-                    StarsController.GiftsList gl = StarsController.getInstance(fragment.getCurrentAccount()).getProfileGiftsList(userId, false);
+                .setItems(labels, (d, which) -> {
+                    long selfId = UserConfig.getInstance(account).getClientUserId();
+                    long giftId;
+                    String title;
+                    long price;
+                    if (catalog != null && which < catalog.size()) {
+                        TL_stars.StarGift picked = catalog.get(which);
+                        giftId = picked.id != 0 ? picked.id : System.currentTimeMillis();
+                        CACHED_GIFT_OBJS.put(giftId, picked);
+                        title = !TextUtils.isEmpty(picked.title) ? picked.title : labels[which];
+                        price = picked.stars;
+                    } else {
+                        giftId = System.currentTimeMillis();
+                        title = fallbackNames[which];
+                        price = fallbackPrices[which];
+                    }
+                    addLocalGiftRecord(userId, giftId, title, price, selfId, "TEStgram yerel test hediyesi", false, 0);
+                    StarsController.GiftsList gl = StarsController.getInstance(account).getProfileGiftsList(userId, true);
                     if (gl != null) {
                         boolean[] hideOut = new boolean[1];
                         injectLocalProfileGifts(userId, gl.gifts, hideOut);
                         gl.totalCount = Math.max(gl.totalCount, gl.gifts.size());
                         gl.notifyUpdate();
                     }
-                    showBulletin(fragment, names[which] + " profile yerel olarak eklendi.");
+                    showBulletin(fragment, title + " profile yerel olarak eklendi.");
                 })
                 .setNegativeButton("İptal", null)
                 .show();

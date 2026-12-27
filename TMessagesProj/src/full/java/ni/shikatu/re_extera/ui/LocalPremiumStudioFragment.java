@@ -22,6 +22,7 @@ public class LocalPremiumStudioFragment extends BasePreferencesActivityExtended 
     private static final int ID_SLOTS_CARD = 2;
     private static final int ID_TOGGLE_PREMIUM = 3;
     private static final int ID_COLOR_TARGET = 4;
+    private static final int ID_COLOR_PREVIEW = 8;
     private static final int ID_COLOR_GRID = 5;
     private static final int ID_CLEAR_EMOJI_STATUS = 6;
     private static final int ID_CLEAR_COLORS = 7;
@@ -74,6 +75,11 @@ public class LocalPremiumStudioFragment extends BasePreferencesActivityExtended 
                 editProfileHeaderColor ? "Profil Başlığı" : "İsim & Yanıt"
         ));
         if (ctx != null) {
+            TLRPC.User me = UserConfig.getInstance(acc).getCurrentUser();
+            String myName = me != null ? org.telegram.messenger.ContactsController.formatName(me.first_name, me.last_name) : "TEStgram";
+            items.add(UItem.asCustom(ID_COLOR_PREVIEW, StgramDrawables.createLocalProfilePreviewCard(
+                    ctx, myName, selectedColorIdx, editProfileHeaderColor
+            )).setTransparent(true));
             items.add(UItem.asCustom(ID_COLOR_GRID, StgramDrawables.createTelegramColorGrid(
                     ctx,
                     selectedColorIdx,

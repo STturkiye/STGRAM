@@ -125,6 +125,16 @@ public class FillMessageMenu extends XC_MethodHook {
         boolean hasTextForTools = (msgObj.messageOwner != null && msgObj.messageOwner.message != null && !msgObj.messageOwner.message.isEmpty())
                 || (msgObj.caption != null && msgObj.caption.length() > 0)
                 || (msgObj.messageText != null && msgObj.messageText.length() > 0);
+        if (hasTextForTools && !options.contains(ProcessSelectedOption.OPT_QUICK_TRANSLATE)) {
+            icons.add(Integer.valueOf(Res.drawable("msg_translate", R.drawable.msg_translate)));
+            items.add("Hızlı Çevir (Ücretsiz)");
+            options.add(Integer.valueOf(ProcessSelectedOption.OPT_QUICK_TRANSLATE));
+        }
+        if (hasTextForTools && !options.contains(ProcessSelectedOption.OPT_FORWARD_NO_QUOTE)) {
+            icons.add(Integer.valueOf(Res.drawable("msg_forward", R.drawable.msg_forward)));
+            items.add("Alıntısız İlet (İsimsiz)");
+            options.add(Integer.valueOf(ProcessSelectedOption.OPT_FORWARD_NO_QUOTE));
+        }
         if (hasTextForTools && !options.contains(ProcessSelectedOption.OPT_TEXT_TOOLS)) {
             icons.add(Integer.valueOf(Res.drawable("msg_log", R.drawable.msg_log)));
             items.add("Metin Araçları");

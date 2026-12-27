@@ -37,6 +37,8 @@ public class ProcessSelectedOption extends XC_MethodHook {
     public static final int OPT_TEXT_TOOLS = 7575;
     public static final int OPT_LOCAL_RESTORE = 7676;
     public static final int OPT_SEARCH_FROM_USER = 7777;
+    public static final int OPT_QUICK_TRANSLATE = 7878;
+    public static final int OPT_FORWARD_NO_QUOTE = 7979;
     private static final Field SELECTED_OBJECT_FIELD;
     public static MessageObject selectedObject;
 
@@ -164,6 +166,33 @@ public class ProcessSelectedOption extends XC_MethodHook {
                             .createSimpleBulletin(org.telegram.messenger.R.raw.info, "Mesaj yer imlerine kaydedildi.")
                             .show();
                 } catch (Throwable ignored) {}
+            }
+            param.setResult(null);
+            return;
+        }
+        if (option == OPT_QUICK_TRANSLATE) {
+            MessageObject target = messageObject != null ? messageObject : selectedObject;
+            if (target != null && thisObj.getParentActivity() != null) {
+                ni.shikatu.re_extera.ui.QuickTranslateHelper.translateMessage(thisObj, target);
+            }
+            param.setResult(null);
+            return;
+        }
+        if (option == OPT_FORWARD_NO_QUOTE) {
+            MessageObject target = messageObject != null ? messageObject : selectedObject;
+            if (target != null && thisObj.getParentActivity() != null) {
+                String cleanText = target.messageOwner != null && target.messageOwner.message != null && !target.messageOwner.message.isEmpty()
+                        ? target.messageOwner.message
+                        : (target.caption != null && target.caption.length() > 0 ? target.caption.toString() : (target.messageText != null ? target.messageText.toString() : ""));
+                if (!cleanText.isEmpty()) {
+                    try {
+                        org.telegram.ui.Components.ShareAlert alert = new org.telegram.ui.Components.ShareAlert(
+                                thisObj.getParentActivity(), null, cleanText, false, cleanText, false, thisObj.getResourceProvider());
+                        thisObj.showDialog(alert);
+                    } catch (Throwable ignored) {
+                        AndroidUtilities.addToClipboard(cleanText);
+                    }
+                }
             }
             param.setResult(null);
             return;

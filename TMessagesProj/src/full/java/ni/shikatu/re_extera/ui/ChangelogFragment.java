@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.13",
+                    "Ücretsiz Hızlı Çeviri, Alıntısız İlet, Sohbet Araç Kutusu ve Canlı Renk Önizleme",
+                    "Premium veya API anahtarı gerektirmeyen tek dokunuş Ücretsiz Hızlı Çeviri (otomatik dil algılama + 7 hedef dil), gönderen adı olmadan Alıntısız İlet, Sohbet Araç Kutusu (hesap makinesi, tarih/epoch damgası, 16 karakter güçlü parola, 6 haneli PIN ve UUID üretici) ve Yerel Premium Stüdyosu'nda canlı profil renk önizleme kartı."
+            },
+            {
                     "13.2.2.12",
                     "Geliştirici & Bot Konsolu, Kişi Mesaj Arama, Link Toplayıcı ve Tam BottomSheet",
                     "Yerleşik Geliştirici, Tanı & Bot API (getMe / Ping / Komut) Konsolu, gruplarda tek tıkla 'Bu Kişinin Mesajlarını Ara', sohbet menüsünde 'Link ve Etiketleri Topla', çizimli hayalet nefes animasyonu, çift dokunma titreşimi ve tüm menülerde ikonlu Telegram BottomSheet bütünlüğü."

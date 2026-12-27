@@ -210,6 +210,11 @@ public class FragmentCreate extends XC_MethodHook {
         }
 
         @Override
+        public void openUtilityBox() {
+            ni.shikatu.re_extera.ui.ChatUtilityBox.show(this.val$thisObject);
+        }
+
+        @Override
         public void openLocalRoleplay() {
             ni.shikatu.re_extera.ui.LocalMessageEditor.showLocalActionsSheet(this.val$thisObject, null);
         }

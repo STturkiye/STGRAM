@@ -1096,4 +1096,76 @@ public final class StgramDrawables {
         wrap.addView(card, LayoutHelper.createLinear(-1, -2));
         return wrap;
     }
+
+    /**
+     * Live mini profile & reply-bar preview card for Local Premium Studio (zero emojis).
+     */
+    public static View createLocalProfilePreviewCard(Context ctx, String displayName, int colorIdx, boolean isProfileMode) {
+        final int[] paletteColors = {
+                0xFFE53935, 0xFFFB8C00, 0xFF8E24AA, 0xFF43A047, 0xFF00ACC1, 0xFF1E88E5,
+                0xFFD81B60, 0xFF3949AB, 0xFF00897B, 0xFF7CB342, 0xFFF4511E, 0xFF5E35B1
+        };
+        int accent = (colorIdx >= 0 && colorIdx < paletteColors.length)
+                ? paletteColors[colorIdx]
+                : Theme.getColor(Theme.key_featuredStickers_addButton);
+
+        LinearLayout wrap = new LinearLayout(ctx);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(4), AndroidUtilities.dp(14), AndroidUtilities.dp(4));
+
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(AndroidUtilities.dp(16));
+        bg.setColor(Theme.blendOver(Theme.getColor(Theme.key_windowBackgroundWhite), Theme.multAlpha(accent, isProfileMode ? 0.22f : 0.10f)));
+        bg.setStroke(Math.max(1, AndroidUtilities.dp(1f)), Theme.multAlpha(accent, 0.35f));
+        card.setBackground(bg);
+
+        FrameLayout avatar = new FrameLayout(ctx);
+        GradientDrawable avBg = new GradientDrawable();
+        avBg.setShape(GradientDrawable.OVAL);
+        avBg.setColor(accent);
+        avatar.setBackground(avBg);
+        TextView initial = new TextView(ctx);
+        String letter = (displayName != null && !displayName.trim().isEmpty())
+                ? displayName.trim().substring(0, 1).toUpperCase(Locale.ROOT)
+                : "S";
+        initial.setText(letter);
+        initial.setTextColor(Color.WHITE);
+        initial.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f);
+        initial.setTypeface(AndroidUtilities.bold());
+        avatar.addView(initial, LayoutHelper.createFrame(-2, -2, Gravity.CENTER));
+        card.addView(avatar, LayoutHelper.createLinear(42, 42, Gravity.CENTER_VERTICAL, 0, 0, 12, 0));
+
+        LinearLayout info = new LinearLayout(ctx);
+        info.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout nameRow = new LinearLayout(ctx);
+        nameRow.setOrientation(LinearLayout.HORIZONTAL);
+        nameRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView nameTv = new TextView(ctx);
+        nameTv.setText(displayName != null && !displayName.trim().isEmpty() ? displayName : "TEStgram Kullanıcısı");
+        nameTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
+        nameTv.setTypeface(AndroidUtilities.bold());
+        nameTv.setTextColor(accent);
+        nameRow.addView(nameTv);
+
+        ImageView starIv = new ImageView(ctx);
+        starIv.setImageDrawable(createIcon(ICON_STAR, accent, 15));
+        nameRow.addView(starIv, LayoutHelper.createLinear(15, 15, Gravity.CENTER_VERTICAL, 6, 0, 0, 0));
+        info.addView(nameRow);
+
+        TextView sub = new TextView(ctx);
+        sub.setText(isProfileMode ? "Canlı Önizleme · Profil Başlık Rengi" : "Canlı Önizleme · Sohbet İsim & Yanıt Şeridi");
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.2f);
+        sub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        info.addView(sub, LayoutHelper.createLinear(-2, -2, 0, 2, 0, 0));
+
+        card.addView(info, LayoutHelper.createLinear(0, -2, 1f));
+        wrap.addView(card, LayoutHelper.createLinear(-1, -2));
+        return wrap;
+    }
 }

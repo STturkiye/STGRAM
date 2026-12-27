@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.8",
+                    "Yerel Premium Stüdyosu, 16 Hesap Göstergesi ve Sohbet ID/Bağlantı Kopyalama",
+                    "Telegram uyumlu Yerel Premium Stüdyosu (çizimli 8/16 hesap slot göstergesi, 12 animasyonlu Telegram isim/profil vurgu rengi seçici, yerel emoji statüsü ve renk sıfırlama), Sohbet 3-nokta STGRAM → Sohbet Bağlantısı / ID Kopyala ve kalan tüm ekranlarda kırpılma sıfır cilası."
+            },
+            {
                     "13.2.2.7",
                     "Telegram Uyumlu Arayüz, Çizimli Başlık Hayaleti, 8/16 Hesap & Premium Düzeltmesi",
                     "TEStgram yanındaki ham hayalet emojisi kaldırılıp gerçek Canvas vektör hayalet çizildi, tüm kartlar native Telegram açık/koyu temasıyla bütünleştirildi, tüm buton ve satırlara yaylı dokunma animasyonu eklendi, maksimum hesap limiti normal 8 / Plus (Premium) 16 olarak düzeltildi, yerel Premium emoji statüsü ve renk kaybolma sorunu tamamen giderildi, kırpılan metinler ve ziyaret geçmişi çakışması düzeltildi."

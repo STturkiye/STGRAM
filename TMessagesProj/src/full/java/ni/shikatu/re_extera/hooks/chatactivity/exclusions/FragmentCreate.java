@@ -265,6 +265,27 @@ public class FragmentCreate extends XC_MethodHook {
         }
 
         @Override
+        public void copyChatIdOrLink() {
+            try {
+                org.telegram.messenger.MessagesController mc = org.telegram.messenger.MessagesController.getInstance(this.val$currentAccount);
+                String out;
+                if (this.val$dialog_id > 0) {
+                    org.telegram.tgnet.TLRPC.User u = mc.getUser(this.val$dialog_id);
+                    String un = u != null ? org.telegram.messenger.UserObject.getPublicUsername(u) : null;
+                    out = !android.text.TextUtils.isEmpty(un) ? ("https://t.me/" + un + " (ID: " + this.val$dialog_id + ")") : String.valueOf(this.val$dialog_id);
+                } else {
+                    org.telegram.tgnet.TLRPC.Chat c = mc.getChat(-this.val$dialog_id);
+                    String un = c != null ? org.telegram.messenger.ChatObject.getPublicUsername(c) : null;
+                    out = !android.text.TextUtils.isEmpty(un) ? ("https://t.me/" + un + " (ID: -100" + Math.abs(this.val$dialog_id) + ")") : ("-100" + Math.abs(this.val$dialog_id));
+                }
+                org.telegram.messenger.AndroidUtilities.addToClipboard(out);
+                org.telegram.ui.Components.BulletinFactory.of(this.val$thisObject)
+                        .createSimpleBulletin(org.telegram.messenger.R.raw.copy, "Kopyalandı: " + out)
+                        .show();
+            } catch (Throwable ignored) {}
+        }
+
+        @Override
         public void exportChatSummary() {
             ni.shikatu.re_extera.ui.ChatLogExporter.exportChatSummary(this.val$thisObject, this.val$dialog_id);
         }

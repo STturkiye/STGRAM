@@ -25,6 +25,7 @@ import org.telegram.ui.Components.UniversalAdapter;
 
 public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
     private static final int ID_WALLET_HERO = 100;
+    private static final int ID_PREMIUM_STUDIO = 101;
     private static final int ID_LOCAL_MSG_EDIT = 1;
     private static final int ID_STARS_TOGGLE = 2;
     private static final int ID_STARS_ADD_500 = 3;
@@ -97,6 +98,7 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
         }
 
         items.add(UItem.asHeader("Mesaj Düzenleme"));
+        items.add(UItem.asButton(ID_PREMIUM_STUDIO, R.drawable.filled_earn_stars, "Yerel Premium Stüdyosu", "Renk & 16 Hesap"));
         items.add(UItem.asCheck(ID_LOCAL_MSG_EDIT, "Sohbette yerel mesaj düzenleme").setChecked(Settings.getLocalMessageEditEnabled()));
         items.add(UItem.asShadow("Yalnızca bu cihazdaki görünümü değiştirir; Telegram sunucusuna istek göndermez."));
 
@@ -104,7 +106,7 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asCheck(ID_STARS_TOGGLE, "Yerel test yıldızı kullan").setChecked(Settings.getLocalStarsEnabled()));
         if (Settings.getLocalStarsEnabled()) {
             long bal = Settings.getLocalStarsBalance();
-            items.add(UItem.asButton(ID_STARS_CUSTOM, R.drawable.filled_earn_stars, "Mevcut Bakiye (Düzenle)", formatStars(bal)));
+            items.add(UItem.asButton(ID_STARS_CUSTOM, R.drawable.filled_earn_stars, "Mevcut Bakiye", formatStars(bal)));
             items.add(UItem.asButton(ID_STARS_ADD_500, R.drawable.msg_add, "+500 Yıldız Ekle"));
             items.add(UItem.asButton(ID_STARS_ADD_5000, R.drawable.msg_add, "+5.000 Yıldız Ekle"));
             items.add(UItem.asButton(ID_STARS_RESET, R.drawable.msg_reset, "Bakiyeyi Sıfırla"));
@@ -119,7 +121,7 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
         }
         items.add(UItem.asCheck(ID_GIFTS_TOGGLE, "Yerel test hediyelerini etkinleştir").setChecked(Settings.getLocalGiftsEnabled()));
         if (Settings.getLocalGiftsEnabled()) {
-            items.add(UItem.asButton(ID_GIFT_ADD, R.drawable.msg_gift_premium, "Yerel Test Hediyesi Ekle / Gönder"));
+            items.add(UItem.asButton(ID_GIFT_ADD, R.drawable.msg_gift_premium, "Test Hediyesi Ekle"));
             for (int i = 0; i < giftEntries.size(); i++) {
                 JSONObject o = giftEntries.get(i);
                 String name = o.optString("name", "Hediye");
@@ -139,6 +141,9 @@ public class LocalCorrectionFragment extends BasePreferencesActivityExtended {
     @Override
     public void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
+            case ID_PREMIUM_STUDIO:
+                presentFragment(new LocalPremiumStudioFragment());
+                break;
             case ID_LOCAL_MSG_EDIT:
                 Settings.setLocalMessageEditEnabled(!Settings.getLocalMessageEditEnabled());
                 refreshCheckBox(item, position, Settings.getLocalMessageEditEnabled(), false);

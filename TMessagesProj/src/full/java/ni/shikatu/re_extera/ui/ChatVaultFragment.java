@@ -165,7 +165,7 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
 
         items.add(UItem.asHeader("Kasa Ayarları"));
         items.add(UItem.asCheck(ID_TOGGLE, "Sohbet kilidini etkinleştir").setChecked(Settings.getVaultEnabled()));
-        items.add(UItem.asButton(ID_SET_PIN, R.drawable.msg_secret, hasPin() ? "Kasa PIN Kodunu Değiştir" : "Yeni Kasa PIN Kodu Belirle", hasPin() ? "Ayarlı (SHA-256)" : "Ayarlanmadı"));
+        items.add(UItem.asButton(ID_SET_PIN, R.drawable.msg_secret, "Kasa PIN Kodu", hasPin() ? "Değiştir" : "Belirle"));
         items.add(UItem.asShadow("Herhangi bir sohbette 3-nokta → STGRAM → Sohbeti Kilitle ile kilit ekleyebilirsiniz. PIN kodu yalnızca cihazda şifrelenmiş olarak tutulur."));
 
         if (!lockedIds.isEmpty()) {

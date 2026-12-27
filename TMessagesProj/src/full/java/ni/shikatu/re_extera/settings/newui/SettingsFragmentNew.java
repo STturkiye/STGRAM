@@ -21,6 +21,7 @@ import ni.shikatu.re_extera.ui.ChatVaultFragment;
 import ni.shikatu.re_extera.ui.ChatVisitHistoryFragment;
 import ni.shikatu.re_extera.ui.ChatsToolsFragment;
 import ni.shikatu.re_extera.ui.ConfirmShieldFragment;
+import ni.shikatu.re_extera.ui.LocalPremiumStudioFragment;
 import ni.shikatu.re_extera.ui.MentionHistoryFragment;
 import ni.shikatu.re_extera.ui.PrivacyCenterFragment;
 import ni.shikatu.re_extera.ui.StgramDrawables;
@@ -65,6 +66,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         VAULT_BTN_ID,
         AUTO_REPLY_BTN_ID,
         BOOKMARKS_BTN_ID,
+        PREMIUM_STUDIO_BTN_ID,
         CHATS_TOOLS_BTN_ID,
         CHAT_VISITS_BTN_ID,
         MENTIONS_BTN_ID,
@@ -123,6 +125,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 "Sohbet Kilidi / Kasa (SHA-256 Yerel PIN)",
                 "Otomatik Yanıtlayıcı (Meşgul Modu)",
                 "Mesaj Yer İmleri (Kaydedilen Önemli Mesajlar)",
+                "Yerel Premium Stüdyosu (8/16 Hesap, Renk, Emoji Statüsü)",
                 "Sohbetler (Çift Dokunma Aksiyonu, Hızlı Cevaplar, Notlar, Klasörler)",
                 "Yerel Düzeltme (Profil, Yıldız Bakiyesi, Test Hediyesi)",
                 "Kar, Vektör Parçacıklar, Tema Paleti & HD Fotoğraf",
@@ -148,17 +151,18 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                             case 4: presentFragment(new ChatVaultFragment()); break;
                             case 5: presentFragment(new AutoReplyFragment()); break;
                             case 6: presentFragment(new BookmarksFragment()); break;
-                            case 7: presentFragment(new ChatsToolsFragment()); break;
-                            case 8: presentFragment(new ni.shikatu.re_extera.ui.LocalCorrectionFragment()); break;
-                            case 9: presentFragment(new CustomizationFragment()); break;
-                            case 10: presentFragment(new RegexFiltersFragment()); break;
-                            case 11: presentFragment(new ShadowbanFragment()); break;
-                            case 12: presentFragment(new ChatVisitHistoryFragment()); break;
-                            case 13: presentFragment(new MentionHistoryFragment()); break;
-                            case 14: presentFragment(new ChatStatsFragment()); break;
-                            case 15: presentFragment(new StorageDashboardFragment()); break;
-                            case 16: presentFragment(new AdditionalFragment()); break;
-                            case 17: presentFragment(new ChangelogFragment()); break;
+                            case 7: presentFragment(new LocalPremiumStudioFragment()); break;
+                            case 8: presentFragment(new ChatsToolsFragment()); break;
+                            case 9: presentFragment(new ni.shikatu.re_extera.ui.LocalCorrectionFragment()); break;
+                            case 10: presentFragment(new CustomizationFragment()); break;
+                            case 11: presentFragment(new RegexFiltersFragment()); break;
+                            case 12: presentFragment(new ShadowbanFragment()); break;
+                            case 13: presentFragment(new ChatVisitHistoryFragment()); break;
+                            case 14: presentFragment(new MentionHistoryFragment()); break;
+                            case 15: presentFragment(new ChatStatsFragment()); break;
+                            case 16: presentFragment(new StorageDashboardFragment()); break;
+                            case 17: presentFragment(new AdditionalFragment()); break;
+                            case 18: presentFragment(new ChangelogFragment()); break;
                         }
                     }
                 })
@@ -233,6 +237,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(IDs.VAULT_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_LOCK, accent, 24), "Sohbet Kilidi (Kasa)"));
         items.add(UItem.asButton(IDs.AUTO_REPLY_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_BOLT, accent, 24), "Otomatik Yanıtlayıcı"));
         items.add(UItem.asButton(IDs.BOOKMARKS_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_BOOKMARK, accent, 24), "Mesaj Yer İmleri"));
+        items.add(UItem.asButton(IDs.PREMIUM_STUDIO_BTN_ID.getId(), StgramDrawables.createIcon(StgramDrawables.ICON_STAR, accent, 24), "Yerel Premium Stüdyosu (8/16 Hesap)"));
         items.add(UItem.asButton(IDs.CHATS_TOOLS_BTN_ID.getId(), this.chatsIcon, "Sohbetler (Düzeltme ve Araçlar)"));
         items.add(UItem.asButton(IDs.CHAT_VISITS_BTN_ID.getId(), this.visitsIcon, Localization.CHAT_VISIT_HISTORY));
         items.add(UItem.asButton(IDs.MENTIONS_BTN_ID.getId(), this.mentionsIcon, Localization.MENTION_HISTORY));
@@ -278,6 +283,9 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 break;
             case BOOKMARKS_BTN_ID:
                 presentFragment(new BookmarksFragment());
+                break;
+            case PREMIUM_STUDIO_BTN_ID:
+                presentFragment(new LocalPremiumStudioFragment());
                 break;
             case CHATS_TOOLS_BTN_ID:
                 presentFragment(new ChatsToolsFragment());

@@ -939,4 +939,159 @@ public final class StgramDrawables {
         wrap.addView(card, LayoutHelper.createLinear(-1, -2));
         return wrap;
     }
+
+    public interface OnColorPick {
+        void onPick(int colorId);
+    }
+
+    /**
+     * Drawn 8 / 16 Account Slots visual progress card (Telegram-native card surface, zero emojis).
+     */
+    public static View createAccountSlotsCard(Context ctx, final int activeCount, final int maxLimit, final boolean hasPlus) {
+        LinearLayout wrap = new LinearLayout(ctx);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(4), AndroidUtilities.dp(14), AndroidUtilities.dp(8));
+
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(AndroidUtilities.dp(16));
+        bg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        bg.setStroke(Math.max(1, AndroidUtilities.dp(0.75f)), Theme.getColor(Theme.key_divider));
+        card.setBackground(bg);
+
+        LinearLayout top = new LinearLayout(ctx);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView head = new TextView(ctx);
+        head.setText("Hesap Slotu Durumu");
+        head.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
+        head.setTypeface(AndroidUtilities.bold());
+        head.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        top.addView(head, LayoutHelper.createLinear(0, -2, 1f));
+
+        final int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        TextView badge = new TextView(ctx);
+        badge.setText(activeCount + " / " + maxLimit + (hasPlus ? " (Plus)" : " (Normal)"));
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        badge.setTypeface(AndroidUtilities.bold());
+        badge.setTextColor(accent);
+        top.addView(badge);
+        card.addView(top, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
+
+        View slotsBar = new View(ctx) {
+            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF r = new RectF();
+
+            @Override
+            protected void onMeasure(int wSpec, int hSpec) {
+                super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(12), MeasureSpec.EXACTLY));
+            }
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                int totalSlots = 16;
+                float gap = AndroidUtilities.dp(3);
+                float segW = (getWidth() - gap * (totalSlots - 1)) / totalSlots;
+                float h = getHeight();
+                float rad = AndroidUtilities.dp(4);
+                for (int i = 0; i < totalSlots; i++) {
+                    float left = i * (segW + gap);
+                    r.set(left, 0, left + segW, h);
+                    if (i < activeCount) {
+                        p.setColor(accent);
+                    } else if (i < maxLimit) {
+                        p.setColor(Theme.multAlpha(accent, 0.25f));
+                    } else {
+                        p.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 0.16f));
+                    }
+                    canvas.drawRoundRect(r, rad, rad, p);
+                }
+            }
+        };
+        card.addView(slotsBar, LayoutHelper.createLinear(-1, 12));
+        wrap.addView(card, LayoutHelper.createLinear(-1, -2));
+        return wrap;
+    }
+
+    /**
+     * Drawn 12-color Telegram PeerColor Picker Grid with spring bounce orbs (zero emojis).
+     */
+    public static View createTelegramColorGrid(Context ctx, final int selectedColorId, final OnColorPick onPick) {
+        final int[] paletteColors = {
+                0xFFE53935, 0xFFFB8C00, 0xFF8E24AA, 0xFF43A047, 0xFF00ACC1, 0xFF1E88E5,
+                0xFFD81B60, 0xFF3949AB, 0xFF00897B, 0xFF7CB342, 0xFFF4511E, 0xFF5E35B1
+        };
+        final int[] colorIds = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+
+        LinearLayout wrap = new LinearLayout(ctx);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(4), AndroidUtilities.dp(14), AndroidUtilities.dp(8));
+
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(AndroidUtilities.dp(16));
+        bg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        bg.setStroke(Math.max(1, AndroidUtilities.dp(0.75f)), Theme.getColor(Theme.key_divider));
+        card.setBackground(bg);
+
+        for (int rowIdx = 0; rowIdx < 2; rowIdx++) {
+            LinearLayout row = new LinearLayout(ctx);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            for (int col = 0; col < 6; col++) {
+                final int idx = rowIdx * 6 + col;
+                final int c = paletteColors[idx];
+                final int cid = colorIds[idx];
+                final boolean sel = (cid == selectedColorId);
+                View orb = new View(ctx) {
+                    private final Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    private final Paint rp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    private final Paint cp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    {
+                        fp.setColor(c);
+                        rp.setStyle(Paint.Style.STROKE);
+                        rp.setStrokeWidth(AndroidUtilities.dp(2.4f));
+                        rp.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                        cp.setStyle(Paint.Style.STROKE);
+                        cp.setStrokeCap(Paint.Cap.ROUND);
+                        cp.setStrokeJoin(Paint.Join.ROUND);
+                        cp.setStrokeWidth(AndroidUtilities.dp(2.2f));
+                        cp.setColor(Color.WHITE);
+                    }
+                    @Override
+                    protected void onDraw(Canvas canvas) {
+                        float cx = getWidth() * 0.5f;
+                        float cy = getHeight() * 0.5f;
+                        float r = Math.min(cx, cy) - AndroidUtilities.dp(5);
+                        canvas.drawCircle(cx, cy, r, fp);
+                        if (sel) {
+                            canvas.drawCircle(cx, cy, r + AndroidUtilities.dp(3), rp);
+                            Path chk = new Path();
+                            chk.moveTo(cx - r * 0.35f, cy + r * 0.02f);
+                            chk.lineTo(cx - r * 0.08f, cy + r * 0.28f);
+                            chk.lineTo(cx + r * 0.38f, cy - r * 0.25f);
+                            canvas.drawPath(chk, cp);
+                        }
+                    }
+                };
+                ScaleStateListAnimator.apply(orb, 0.12f, 1.5f);
+                orb.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (onPick != null) onPick.onPick(cid);
+                    }
+                });
+                row.addView(orb, LayoutHelper.createLinear(0, 44, 1f));
+            }
+            card.addView(row, LayoutHelper.createLinear(-1, 44, 0, 0, rowIdx == 0 ? 0 : 6, 0, 0));
+        }
+
+        wrap.addView(card, LayoutHelper.createLinear(-1, -2));
+        return wrap;
+    }
 }

@@ -51,6 +51,8 @@ public class ExceptionsPopupWrapper {
 
         void openDialogInfoCard();
 
+        void copyChatIdOrLink();
+
         void exportChatSummary();
 
         void showFilteredPosts();
@@ -184,6 +186,14 @@ public class ExceptionsPopupWrapper {
             public void onClick(View view) {
                 callback.dismiss();
                 callback.openDialogInfoCard();
+            }
+        });
+        ActionBarMenuSubItem itemCopyId = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_copy", R.drawable.msg_copy), "Sohbet Bağlantısı / ID Kopyala", false, resourcesProvider);
+        itemCopyId.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.dismiss();
+                callback.copyChatIdOrLink();
             }
         });
         ActionBarMenuSubItem itemExportChat = ActionBarMenuItem.addItem(this.windowLayout, Res.drawable("msg_download", R.drawable.msg_download), "Sohbet Özeti Dışa Aktar (TXT)", false, resourcesProvider);

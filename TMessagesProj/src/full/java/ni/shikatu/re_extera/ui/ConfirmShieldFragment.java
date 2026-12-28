@@ -18,11 +18,14 @@ public class ConfirmShieldFragment extends BasePreferencesActivityExtended {
     public static final int KIND_STICKER = 1;
     public static final int KIND_GIF = 2;
     public static final int KIND_CALL = 3;
+    public static final int KIND_VOICE_NOTE = 4;
 
     private static final int ID_HERO = 100;
     private static final int ID_STICKER = 1;
     private static final int ID_GIF = 2;
     private static final int ID_CALL = 3;
+    private static final int ID_VOICE_NOTE = 4;
+    private static final int ID_DEFAULT_DELETE_ALL = 5;
 
     public static boolean confirmBeforeSend(Context ctx, int kind, final Runnable onConfirm) {
         if (ctx == null || onConfirm == null) return false;
@@ -43,6 +46,10 @@ public class ConfirmShieldFragment extends BasePreferencesActivityExtended {
             title = "Arama Onayı";
             msg = "Bu kullanıcıyı aramak istediğinize emin misiniz?";
             pos = "Ara";
+        } else if (kind == KIND_VOICE_NOTE && Settings.getConfirmVoiceNote()) {
+            enabled = true;
+            title = "Sesli / Video Not Onayı";
+            msg = "Bu sesli veya yuvarlak video notunu sohbete göndermek istediğinize emin misiniz?";
         }
         if (!enabled) return false;
         try {
@@ -68,6 +75,8 @@ public class ConfirmShieldFragment extends BasePreferencesActivityExtended {
         if (Settings.getConfirmSendSticker()) c++;
         if (Settings.getConfirmSendGif()) c++;
         if (Settings.getConfirmStartCall()) c++;
+        if (Settings.getConfirmVoiceNote()) c++;
+        if (Settings.getDefaultDeleteForAll()) c++;
         return c;
     }
 
@@ -81,10 +90,10 @@ public class ConfirmShieldFragment extends BasePreferencesActivityExtended {
                     ctx,
                     StgramDrawables.ICON_SHIELD,
                     "Yanlışlıkla Gönderim Kalkanı",
-                    cnt > 0 ? (cnt + "/3 onay koruması aktif") : "Çıkartma, GIF ve aramalar için tek dokunuşta onay koruması",
+                    cnt > 0 ? (cnt + "/5 koruma kuralı aktif") : "Çıkartma, GIF, arama ve sesli notlar için tek dokunuşta onay koruması",
                     cnt > 0 ? "KORUMA AKTİF" : "PASİF",
-                    cnt > 0 ? 0xFF1B4332 : 0xFF2D3748,
-                    cnt > 0 ? 0xFF2D6A4F : 0xFF4A5568
+                    0,
+                    0
             )).setTransparent(true));
         }
 
@@ -92,7 +101,10 @@ public class ConfirmShieldFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asCheck(ID_STICKER, "Çıkartma (Sticker) onayı").setChecked(Settings.getConfirmSendSticker()));
         items.add(UItem.asCheck(ID_GIF, "GIF gönderme onayı").setChecked(Settings.getConfirmSendGif()));
         items.add(UItem.asCheck(ID_CALL, "Arama başlatma onayı").setChecked(Settings.getConfirmStartCall()));
-        items.add(UItem.asShadow("NekoGram ve Cherrygram tarzı kaza önleme kalkanı: yanlışlıkla dokunduğunuzda anında gönderilmesini engeller."));
+        items.add(UItem.asCheck(ID_VOICE_NOTE, "Sesli / Yuvarlak Video Not Öncesi Onay").setChecked(Settings.getConfirmVoiceNote()));
+        items.add(UItem.asHeader("Silme Davranışı"));
+        items.add(UItem.asCheck(ID_DEFAULT_DELETE_ALL, "Mesaj Silmede \"Herkesten Sil\" Varsayılan").setChecked(Settings.getDefaultDeleteForAll()));
+        items.add(UItem.asShadow("NekoGram ve Cherrygram tarzı kaza önleme kalkanı: yanlışlıkla dokunduğunuzda anında gönderilmesini engeller ve silme onay kutusunu tercih ettiğiniz varsayılanla açar."));
     }
 
     @Override
@@ -108,6 +120,14 @@ public class ConfirmShieldFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_CALL:
                 Settings.setConfirmStartCall(!Settings.getConfirmStartCall());
+                reload();
+                break;
+            case ID_VOICE_NOTE:
+                Settings.setConfirmVoiceNote(!Settings.getConfirmVoiceNote());
+                reload();
+                break;
+            case ID_DEFAULT_DELETE_ALL:
+                Settings.setDefaultDeleteForAll(!Settings.getDefaultDeleteForAll());
                 reload();
                 break;
         }

@@ -113,11 +113,10 @@ public class DcBenchmarkFragment extends BasePreferencesActivityExtended {
         for (int i = 0; i < latenciesMs.length; i++) latenciesMs[i] = -2L;
         if (listView != null && listView.adapter != null) listView.adapter.update(true);
         measureAllAsync(res -> {
+            if (isFinishing() || listView == null || listView.adapter == null) return;
             System.arraycopy(res, 0, latenciesMs, 0, Math.min(res.length, latenciesMs.length));
             measuring = false;
-            if (listView != null && listView.adapter != null) {
-                listView.adapter.update(true);
-            }
+            listView.adapter.update(true);
         });
     }
 
@@ -147,7 +146,7 @@ public class DcBenchmarkFragment extends BasePreferencesActivityExtended {
                 "2000 ms zaman aşımı"));
         items.add(UItem.asButton(ID_WORKER_MULT, R.drawable.msg_speed, "Medya Worker Çarpanı", formatMultiplier(mult)));
         items.add(UItem.asButton(ID_COPY_RES, R.drawable.msg_copy, "Ölçüm Sonuçlarını Panoya Kopyala"));
-        items.add(UItem.asShadow("Medya Worker Çarpanı, dosya/medya indirirken paralel istek ve blok boyutunu artırır (1x Varsayılan, 4x Hızlı, 8x Agresif). Güvenli Mod açıkken otomatik 1x uygulanır."));
+        items.add(UItem.asShadow("Medya Worker Çarpanı, dosya/medya indirirken paralel istek ve blok boyutunu artırır (1x Varsayılan, 4x Hızlı, 8x Agresif). 8x yüksek bellek (dosya başı 16 MB'a kadar) ve hız limiti (FLOOD_WAIT) riski taşıyabilir. Güvenli Mod açıkken otomatik 1x uygulanır."));
     }
 
     private String buildBestSummary() {
@@ -237,16 +236,13 @@ public class DcBenchmarkFragment extends BasePreferencesActivityExtended {
                 private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 private final RectF rect = new RectF();
 
-                {
+                @Override
+                protected void onDraw(Canvas canvas) {
                     trackPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 0.16f));
                     int accent = isErr
                             ? Theme.getColor(Theme.key_text_RedRegular)
                             : Theme.getColor(Theme.key_featuredStickers_addButton);
                     fillPaint.setColor(isCurrent ? accent : Theme.multAlpha(accent, 0.78f));
-                }
-
-                @Override
-                protected void onDraw(Canvas canvas) {
                     float h = getHeight();
                     float w = getWidth();
                     float r = h * 0.5f;
@@ -298,7 +294,7 @@ public class DcBenchmarkFragment extends BasePreferencesActivityExtended {
         CharSequence[] labels = {
                 "1x Varsayılan (Standart Telegram)",
                 "4x Hızlı (512 KB blok · 8 paralel istek)",
-                "8x Agresif (1 MB blok · 16 paralel istek)"
+                "8x Agresif (1 MB blok · 16 istek — yüksek RAM/hız limiti riski)"
         };
         int[] icons = {R.drawable.msg_speed, R.drawable.msg_speed, R.drawable.msg_download};
         BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, getResourceProvider());

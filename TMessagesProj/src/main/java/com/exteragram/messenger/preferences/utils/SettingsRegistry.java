@@ -96,6 +96,7 @@ public class SettingsRegistry {
         registerOptionalCategory("ni.shikatu.re_extera.ui.ChatStatsFragment", R.drawable.msg_stats);
         registerOptionalCategory("ni.shikatu.re_extera.ui.StorageDashboardFragment", R.drawable.msg_archive);
         registerOptionalCategory("ni.shikatu.re_extera.ui.ChangelogFragment", R.drawable.msg_info);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.AboutLicenseRoadmapFragment", R.drawable.msg_secret);
         registerOptionalCategory("ni.shikatu.re_extera.ui.RegexFiltersFragment", R.drawable.msg_folders);
         registerOptionalCategory("ni.shikatu.re_extera.ui.ShadowbanFragment", R.drawable.msg_block);
         registerOptionalCategory("ni.shikatu.re_extera.ui.QuickRepliesFragment", R.drawable.menu_quickreply);

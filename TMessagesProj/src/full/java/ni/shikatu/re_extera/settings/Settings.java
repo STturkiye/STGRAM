@@ -1178,12 +1178,75 @@ public final class Settings {
         putString("dev_spoof_lang", v != null ? v : "");
     }
 
+    // v1.0 RC Security & Feature Keys (13.2.2.25)
+    public static boolean getEditWordDiffEnabled() {
+        return getBool("stgram_edit_word_diff", true);
+    }
+
+    public static void setEditWordDiffEnabled(boolean v) {
+        putBool("stgram_edit_word_diff", v);
+    }
+
+    public static boolean getVaultBiometricEnabled() {
+        return getBool("stgram_vault_biometric", false);
+    }
+
+    public static void setVaultBiometricEnabled(boolean v) {
+        putBool("stgram_vault_biometric", v);
+    }
+
+    public static String getVaultPinSalt() {
+        return getString("stgram_vault_pin_salt", "");
+    }
+
+    public static void setVaultPinSalt(String salt) {
+        putString("stgram_vault_pin_salt", salt != null ? salt : "");
+    }
+
+    public static int getVaultFailCount() {
+        return getInt("stgram_vault_fail_count", 0);
+    }
+
+    public static void setVaultFailCount(int count) {
+        putInt("stgram_vault_fail_count", Math.max(0, count));
+    }
+
+    public static long getVaultLockoutUntil() {
+        return getLong("stgram_vault_lockout_until", 0L);
+    }
+
+    public static void setVaultLockoutUntil(long tsMs) {
+        putLong("stgram_vault_lockout_until", Math.max(0L, tsMs));
+    }
+
+    public static boolean getConfirmVoiceNote() {
+        return getBool("stgram_confirm_voice_note", false);
+    }
+
+    public static void setConfirmVoiceNote(boolean v) {
+        putBool("stgram_confirm_voice_note", v);
+    }
+
+    public static boolean getDefaultDeleteForAll() {
+        return getBool("stgram_default_delete_for_all", false);
+    }
+
+    public static void setDefaultDeleteForAll(boolean v) {
+        putBool("stgram_default_delete_for_all", v);
+    }
+
+    private static boolean isProtectedVaultKey(String key) {
+        return key != null && (key.startsWith("stgram_vault_") || key.startsWith("vault_"));
+    }
+
     public static String exportAllSettingsJson() {
         try {
             org.json.JSONObject root = new org.json.JSONObject();
             org.json.JSONObject items = new org.json.JSONObject();
             java.util.Map<String, ?> all = prefs().getAll();
             for (java.util.Map.Entry<String, ?> e : all.entrySet()) {
+                String k = e.getKey();
+                if (isProtectedVaultKey(k)) continue;
                 Object v = e.getValue();
                 if (v == null) continue;
                 org.json.JSONObject entry = new org.json.JSONObject();
@@ -1194,13 +1257,15 @@ public final class Settings {
                 } else if (v instanceof Long) {
                     entry.put("t", "l").put("v", v);
                 } else if (v instanceof Float) {
-                    entry.put("t", "f").put("v", ((Float) v).doubleValue());
+                    double dv = ((Float) v).doubleValue();
+                    if (!Double.isFinite(dv)) continue;
+                    entry.put("t", "f").put("v", dv);
                 } else if (v instanceof String) {
                     entry.put("t", "s").put("v", v);
                 } else {
                     continue;
                 }
-                items.put(e.getKey(), entry);
+                items.put(k, entry);
             }
             root.put("app", "TEStgram");
             root.put("version", 2);
@@ -1230,7 +1295,14 @@ public final class Settings {
 
     public static int importAllSettingsJson(String json) {
         try {
+            if (json == null || json.isEmpty() || json.length() > 512 * 1024) {
+                return -1;
+            }
             org.json.JSONObject root = new org.json.JSONObject(json);
+            String appTag = root.optString("app", "");
+            if (!"TEStgram".equals(appTag) && !"".equals(appTag)) {
+                return -1;
+            }
             org.json.JSONObject items = root.optJSONObject("settings");
             if (items == null) {
                 return -1;
@@ -1238,8 +1310,9 @@ public final class Settings {
             SharedPreferences.Editor editor = prefs().edit();
             int count = 0;
             java.util.Iterator<String> keys = items.keys();
-            while (keys.hasNext()) {
+            while (keys.hasNext() && count < 400) {
                 String k = keys.next();
+                if (k == null || k.length() > 120 || isProtectedVaultKey(k)) continue;
                 org.json.JSONObject entry = items.optJSONObject(k);
                 if (entry == null) continue;
                 String t = entry.optString("t", "");
@@ -1250,9 +1323,13 @@ public final class Settings {
                 } else if ("l".equals(t)) {
                     editor.putLong(k, entry.optLong("v"));
                 } else if ("f".equals(t)) {
-                    editor.putFloat(k, (float) entry.optDouble("v"));
+                    double dv = entry.optDouble("v", Double.NaN);
+                    if (!Double.isFinite(dv)) continue;
+                    editor.putFloat(k, (float) dv);
                 } else if ("s".equals(t)) {
-                    editor.putString(k, entry.optString("v", ""));
+                    String sv = entry.optString("v", "");
+                    if (sv.length() > 200_000) continue;
+                    editor.putString(k, sv);
                 } else {
                     continue;
                 }

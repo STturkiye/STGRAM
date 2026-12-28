@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import ni.shikatu.re_extera.settings.Settings;
 import ni.shikatu.re_extera.utils.SafeModeGuard;
@@ -69,7 +70,7 @@ public final class PacketRingBuffer {
     private static final ConcurrentHashMap<Class<?>, String> CTOR_CACHE = new ConcurrentHashMap<>();
     private static volatile Set<String> droppedCache;
     private static volatile Runnable liveListener;
-    private static volatile boolean notifyScheduled;
+    private static final AtomicBoolean notifyScheduled = new AtomicBoolean(false);
 
     private PacketRingBuffer() {}
 
@@ -230,10 +231,9 @@ public final class PacketRingBuffer {
 
     private static void scheduleNotify() {
         final Runnable l = liveListener;
-        if (l == null || notifyScheduled) return;
-        notifyScheduled = true;
+        if (l == null || !notifyScheduled.compareAndSet(false, true)) return;
         AndroidUtilities.runOnUIThread(() -> {
-            notifyScheduled = false;
+            notifyScheduled.set(false);
             Runnable active = liveListener;
             if (active != null) {
                 try {
@@ -295,30 +295,88 @@ public final class PacketRingBuffer {
         return val;
     }
 
+    private static final String[] SENSITIVE_FIELD_MARKERS = {
+            "password", "hash", "srp", "code", "phone", "token",
+            "secret", "api_hash", "email", "auth_key", "salt", "bytes", "text"
+    };
+
+    private static boolean isSensitiveRpc(String rpcName) {
+        if (TextUtils.isEmpty(rpcName)) return true;
+        String lower = rpcName.trim().toLowerCase(Locale.ROOT);
+        return lower.startsWith("tl_auth_")
+                || lower.startsWith("auth_")
+                || lower.contains(".auth.")
+                || lower.contains("password")
+                || lower.contains("signin")
+                || lower.contains("signup")
+                || lower.contains("sendcode")
+                || lower.contains("resetauth")
+                || lower.contains("twostep");
+    }
+
+    private static boolean isSensitiveField(String fieldName) {
+        if (TextUtils.isEmpty(fieldName)) return false;
+        String lower = fieldName.toLowerCase(Locale.ROOT);
+        for (String marker : SENSITIVE_FIELD_MARKERS) {
+            if (lower.contains(marker)) return true;
+        }
+        return false;
+    }
+
+    private static String escapeJson(String s) {
+        if (s == null) return "";
+        StringBuilder out = new StringBuilder(s.length() + 8);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '\\': out.append("\\\\"); break;
+                case '"': out.append("\\\""); break;
+                case '\n': out.append("\\n"); break;
+                case '\r': out.append("\\r"); break;
+                case '\t': out.append("\\t"); break;
+                default:
+                    if (c < 0x20) {
+                        out.append(String.format(Locale.US, "\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+            }
+        }
+        return out.toString();
+    }
+
     private static String buildSafeParamDump(TLObject req, String rpcName, String ctorHex, int size, int dcId, int status) {
         StringBuilder sb = new StringBuilder();
         sb.append("{\n");
-        sb.append("  \"rpc\": \"").append(rpcName).append("\",\n");
-        sb.append("  \"constructor\": \"").append(ctorHex).append("\",\n");
+        sb.append("  \"rpc\": \"").append(escapeJson(rpcName)).append("\",\n");
+        sb.append("  \"constructor\": \"").append(escapeJson(ctorHex)).append("\",\n");
         sb.append("  \"size_bytes\": ").append(size).append(",\n");
         sb.append("  \"dc\": ").append(dcId).append(",\n");
         sb.append("  \"status\": \"").append(status == STATUS_GHOST_BLOCKED ? "GHOST_BLOCKED" : (status == STATUS_TEST_DROPPED ? "TEST_DROPPED" : "SENT")).append("\",\n");
         sb.append("  \"params\": {\n");
-        try {
-            Field[] fields = req.getClass().getFields();
-            int written = 0;
-            for (Field f : fields) {
-                if (Modifier.isStatic(f.getModifiers())) continue;
-                String fn = f.getName();
-                if ("networkType".equals(fn) || "disableFree".equals(fn)) continue;
-                Object v = f.get(req);
-                if (written > 0) sb.append(",\n");
-                sb.append("    \"").append(fn).append("\": ").append(formatFieldValue(v));
-                written++;
-                if (written >= 18 || sb.length() > 1100) break;
-            }
-            if (written > 0) sb.append("\n");
-        } catch (Throwable ignored) {}
+        if (isSensitiveRpc(rpcName)) {
+            sb.append("    \"redacted\": \"auth/sensitive\"\n");
+        } else {
+            try {
+                Field[] fields = req.getClass().getFields();
+                int written = 0;
+                for (Field f : fields) {
+                    if (Modifier.isStatic(f.getModifiers())) continue;
+                    String fn = f.getName();
+                    if ("networkType".equals(fn) || "disableFree".equals(fn)) continue;
+                    if (written > 0) sb.append(",\n");
+                    if (isSensitiveField(fn)) {
+                        sb.append("    \"").append(escapeJson(fn)).append("\": \"[REDACTED]\"");
+                    } else {
+                        Object v = f.get(req);
+                        sb.append("    \"").append(escapeJson(fn)).append("\": ").append(formatFieldValue(v));
+                    }
+                    written++;
+                    if (written >= 18 || sb.length() > 1100) break;
+                }
+                if (written > 0) sb.append("\n");
+            } catch (Throwable ignored) {}
+        }
         sb.append("  }\n}");
         return sb.toString();
     }
@@ -329,10 +387,10 @@ public final class PacketRingBuffer {
         if (v instanceof byte[]) return "\"byte[" + ((byte[]) v).length + "]\"";
         if (v instanceof List) return "\"List[" + ((List<?>) v).size() + "]\"";
         if (v instanceof String) {
-            String s = ((String) v).replace("\"", "'").replace('\n', ' ');
+            String s = (String) v;
             if (s.length() > 80) s = s.substring(0, 77) + "...";
-            return "\"" + s + "\"";
+            return "\"" + escapeJson(s) + "\"";
         }
-        return "\"" + v.getClass().getSimpleName() + "\"";
+        return "\"" + escapeJson(v.getClass().getSimpleName()) + "\"";
     }
 }

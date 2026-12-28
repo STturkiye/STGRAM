@@ -22,6 +22,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -62,82 +63,105 @@ public final class ChatLogExporter {
         fragment.showDialog(sheet.create());
     }
 
-    private static void exportNow(BaseFragment fragment, long dialogId, boolean asHtml, boolean copyOnly) {
-        Context ctx = fragment.getParentActivity();
+    private static void exportNow(final BaseFragment fragment, final long dialogId, final boolean asHtml, final boolean copyOnly) {
+        final Context ctx = fragment.getParentActivity();
         if (ctx == null) return;
-        try {
-            int acc = fragment.getCurrentAccount();
-            MessagesController mc = MessagesController.getInstance(acc);
-            String title = "Sohbet " + dialogId;
-            if (dialogId > 0) {
-                TLRPC.User u = mc.getUser(dialogId);
-                if (u != null) title = ContactsController.formatName(u.first_name, u.last_name);
-            } else {
-                TLRPC.Chat c = mc.getChat(-dialogId);
-                if (c != null && !TextUtils.isEmpty(c.title)) title = c.title;
-            }
-            SimpleDateFormat sdf = new SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault());
-            String nowStr = sdf.format(new Date());
-            String note = ChatNotesFragment.getNote(dialogId);
-            boolean locked = ChatVaultFragment.isChatLocked(dialogId);
-            int deletedCount = 0;
-            List<ReExteraDb.ChatStatEntry> stats = null;
+        if (ChatVaultFragment.isChatLocked(dialogId) && !ChatVaultFragment.isSessionUnlocked(dialogId)) {
+            try {
+                BulletinFactory.of(fragment).createErrorBulletin("Bu sohbet Kasa kilidiyle korunuyor. Önce kilidi açın.").show();
+            } catch (Throwable ignored) {}
+            return;
+        }
+        final Context appCtx = ctx.getApplicationContext();
+        final int acc = fragment.getCurrentAccount();
+        final MessagesController mc = MessagesController.getInstance(acc);
+        String resolvedTitle = "Sohbet " + dialogId;
+        if (dialogId > 0) {
+            TLRPC.User u = mc.getUser(dialogId);
+            if (u != null) resolvedTitle = ContactsController.formatName(u.first_name, u.last_name);
+        } else {
+            TLRPC.Chat c = mc.getChat(-dialogId);
+            if (c != null && !TextUtils.isEmpty(c.title)) resolvedTitle = c.title;
+        }
+        final String title = resolvedTitle;
+        final String nowStr = new SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()).format(new Date());
+        final String note = ChatNotesFragment.getNote(dialogId);
+        final boolean locked = ChatVaultFragment.isChatLocked(dialogId);
 
-            ReExteraDb db = ReExteraDb.get();
-            if (db != null) {
-                ArrayList<Integer> delIds = db.allMessageIdsByDid(dialogId);
-                deletedCount = delIds != null ? delIds.size() : 0;
-                stats = db.getTopSendersSync(dialogId, 25);
-            }
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                int deletedCount = 0;
+                List<ReExteraDb.ChatStatEntry> stats = null;
 
-            if (copyOnly) {
-                String txt = buildPlainText(title, dialogId, nowStr, note, deletedCount, locked, stats);
-                AndroidUtilities.addToClipboard(txt);
-                BulletinFactory.of(fragment).createCopyBulletin("Sohbet özeti panoya kopyalandı.").show();
-                return;
-            }
+                ReExteraDb db = ReExteraDb.get();
+                if (db != null) {
+                    ArrayList<Integer> delIds = db.allMessageIdsByDid(dialogId);
+                    deletedCount = delIds != null ? delIds.size() : 0;
+                    stats = db.getTopSendersSync(dialogId, 25);
+                }
 
-            String content = asHtml
-                    ? buildHtmlReport(title, dialogId, nowStr, note, deletedCount, locked, stats)
-                    : buildPlainText(title, dialogId, nowStr, note, deletedCount, locked, stats);
-            String ext = asHtml ? ".html" : ".txt";
-            String mime = asHtml ? "text/html" : "text/plain";
-            String fileName = "TEStgram_chat_" + Math.abs(dialogId) + "_" + System.currentTimeMillis() + ext;
-            byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+                if (copyOnly) {
+                    final String txt = buildPlainText(title, dialogId, nowStr, note, deletedCount, locked, stats);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (fragment.isFinished || fragment.getParentActivity() == null) return;
+                        AndroidUtilities.addToClipboard(txt);
+                        try {
+                            BulletinFactory.of(fragment).createCopyBulletin("Sohbet özeti panoya kopyalandı.").show();
+                        } catch (Throwable ignored) {}
+                    });
+                    return;
+                }
 
-            boolean saved = false;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ContentResolver cr = ctx.getContentResolver();
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
-                values.put(MediaStore.Downloads.MIME_TYPE, mime);
-                values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/TEStgram");
-                Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                if (uri != null) {
-                    OutputStream os = cr.openOutputStream(uri);
-                    if (os != null) {
-                        os.write(bytes);
-                        os.flush();
-                        os.close();
-                        saved = true;
+                String content = asHtml
+                        ? buildHtmlReport(title, dialogId, nowStr, note, deletedCount, locked, stats)
+                        : buildPlainText(title, dialogId, nowStr, note, deletedCount, locked, stats);
+                String ext = asHtml ? ".html" : ".txt";
+                String mime = asHtml ? "text/html" : "text/plain";
+                final String fileName = "TEStgram_chat_" + Math.abs(dialogId) + "_" + System.currentTimeMillis() + ext;
+                byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+
+                boolean saved = false;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentResolver cr = appCtx.getContentResolver();
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/TEStgram");
+                    Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri != null) {
+                        try (OutputStream os = cr.openOutputStream(uri)) {
+                            if (os != null) {
+                                os.write(bytes);
+                                os.flush();
+                                saved = true;
+                            }
+                        }
                     }
                 }
-            }
-            if (!saved) {
-                File dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                File out = new File(dl, fileName);
-                FileOutputStream fos = new FileOutputStream(out);
-                fos.write(bytes);
-                fos.flush();
-                fos.close();
-            }
+                if (!saved) {
+                    File dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                    File out = new File(dl, fileName);
+                    try (FileOutputStream fos = new FileOutputStream(out)) {
+                        fos.write(bytes);
+                        fos.flush();
+                    }
+                }
 
-            BulletinFactory.of(fragment).createSuccessBulletin("Rapor kaydedildi: " + fileName).show();
-        } catch (Throwable t) {
-            try {
-                BulletinFactory.of(fragment).createErrorBulletin("Dışa aktarma hatası: " + t.getMessage()).show();
-            } catch (Throwable ignored) {}
-        }
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (fragment.isFinished || fragment.getParentActivity() == null) return;
+                    try {
+                        BulletinFactory.of(fragment).createSuccessBulletin("Rapor kaydedildi: " + fileName).show();
+                    } catch (Throwable ignored) {}
+                });
+            } catch (final Throwable t) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (fragment.isFinished || fragment.getParentActivity() == null) return;
+                    try {
+                        BulletinFactory.of(fragment).createErrorBulletin("Dışa aktarma hatası: " + t.getMessage()).show();
+                    } catch (Throwable ignored) {}
+                });
+            }
+        });
     }
 
     private static String buildPlainText(
@@ -212,6 +236,10 @@ public final class ChatLogExporter {
 
     private static String esc(String s) {
         if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+        return s.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 }

@@ -81,6 +81,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         DEV_TOOLS_BTN_ID,
         LINK_COMMUNITY_ID,
         LINK_CHANGELOG_ID,
+        LINK_ABOUT_LICENSE_ID,
         LINK_SHARE_PAGE_ID,
         LINK_SOURCE_ID;
 
@@ -159,7 +160,8 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 "Veri ve Depolama Analizi",
                 "Yedekleme ve Sistem",
                 "Geliştirici ve Mini Araçlar",
-                "TEStgram Sürüm Merkezi"
+                "TEStgram Sürüm Merkezi",
+                "Hakkında, Lisans ve Yol Haritası"
         };
         final int[] icons = {
                 R.drawable.ghost,
@@ -185,7 +187,8 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 R.drawable.msg_archive,
                 R.drawable.msg_settings,
                 R.drawable.msg_bot,
-                R.drawable.msg_info
+                R.drawable.msg_info,
+                R.drawable.msg_secret
         };
         BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, getResourceProvider());
         b.setTitle("TEStgram Hızlı Geçiş", true);
@@ -217,6 +220,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                     case 21: presentFragment(new AdditionalFragment()); break;
                     case 22: presentFragment(new ni.shikatu.re_extera.ui.DevToolsFragment()); break;
                     case 23: presentFragment(new ChangelogFragment()); break;
+                    case 24: presentFragment(new ni.shikatu.re_extera.ui.AboutLicenseRoadmapFragment()); break;
                 }
             }
         });
@@ -318,6 +322,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItem.asHeader(LocaleController.getString(R.string.Links)));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.LINK_COMMUNITY_ID.getId(), R.drawable.msg_groups, "STGRAM Topluluğu", "@SMETPLHB"), "stgramCommunity", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.LINK_CHANGELOG_ID.getId(), R.drawable.msg_info, "TEStgram Sürüm Merkezi", "v" + BuildVars.BUILD_VERSION_STRING), "stgramChangelog", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.LINK_ABOUT_LICENSE_ID.getId(), R.drawable.msg_secret, "Hakkında, Lisans ve Yol Haritası", "GPL-3.0"), "stgramAbout", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.LINK_SHARE_PAGE_ID.getId(), R.drawable.msg_link2, "Bu Sayfanın Bağlantısını Paylaş"), "stgramShareLink", this));
         items.add(UItemUtils.setLinkAlias(UItem.asButton(IDs.LINK_SOURCE_ID.getId(), R.drawable.msg_info, LocaleController.getString(R.string.SourceCode), "exteraGram (GPL-3.0)"), "stgramSourceCode", this));
         items.add(UItem.asShadow(LocaleUtils.fullyFormatText(String.format("%s · **v%s**", Localization.THANKS, Main.VERSION))));
@@ -403,6 +408,9 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 break;
             case LINK_CHANGELOG_ID:
                 presentFragment(new ChangelogFragment());
+                break;
+            case LINK_ABOUT_LICENSE_ID:
+                presentFragment(new ni.shikatu.re_extera.ui.AboutLicenseRoadmapFragment());
                 break;
             case LINK_SHARE_PAGE_ID:
                 copyOrSharePageLink();

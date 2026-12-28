@@ -69,8 +69,11 @@ public class DialogsActivityHook extends XC_MethodHook {
                 }
                 lastCloseAppOptions = new WeakReference<>(io);
                 io.addGap();
-                io.add(Res.drawable("msg_cancel", R.drawable.msg_cancel), Localization.CLOSE_APP, () -> {
-                    android.os.Process.killProcess(android.os.Process.myPid());
+                io.add(Res.drawable("msg_cancel", R.drawable.msg_cancel), Localization.CLOSE_APP, new Runnable() {
+                    @Override
+                    public void run() {
+                        android.os.Process.killProcess(android.os.Process.myPid());
+                    }
                 });
             }
         }

@@ -4,11 +4,22 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.Toast;
+import androidx.annotation.NonNull;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
+import androidx.fragment.app.FragmentActivity;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.concurrent.ConcurrentHashMap;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 import ni.shikatu.re_extera.settings.Settings;
 import ni.shikatu.re_extera.settings.newui.BasePreferencesActivityExtended;
 import org.json.JSONArray;
@@ -26,34 +37,122 @@ import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 
 /**
- * Sohbet Kilidi & Gizli Kasa (Local Chat Lock with SHA-256 hashed PIN).
+ * Sohbet Kilidi & Gizli Kasa (PBKDF2WithHmacSHA256 + random salt + optional BiometricPrompt +
+ * 5-attempt 30s lockout + authenticated management actions).
  */
 public class ChatVaultFragment extends BasePreferencesActivityExtended {
     private static final int ID_HERO = 1;
     private static final int ID_TOGGLE = 2;
     private static final int ID_SET_PIN = 3;
+    private static final int ID_BIOMETRIC = 7;
     private static final int ID_AUTOLOCK = 5;
     private static final int ID_LOCK_NOW = 6;
     private static final int ID_CLEAR_ALL = 4;
     private static final int ID_ROW_BASE = 2000;
 
+    private static final String PBKDF2_PREFIX = "pbkdf2_v1:";
+    private static final int PBKDF2_ITERATIONS = 100_000;
+    private static final int MAX_FAILS = 5;
+    private static final long LOCKOUT_MS = 30_000L;
+
     private static final ConcurrentHashMap<Long, Long> SESSION_UNLOCKED_AT = new ConcurrentHashMap<>();
     private final ArrayList<Long> lockedIds = new ArrayList<>();
 
-    public static String hashPin(String pin) {
+    private static String legacySha256(String pin) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] dig = md.digest(("stgram_vault_" + pin).getBytes("UTF-8"));
+            byte[] dig = md.digest(("stgram_vault_" + pin).getBytes(StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder();
             for (byte b : dig) sb.append(String.format("%02x", b));
             return sb.toString();
         } catch (Throwable t) {
-            return pin;
+            return null;
         }
+    }
+
+    private static byte[] ensureSaltBytes() {
+        String existing = Settings.getVaultPinSalt();
+        if (!TextUtils.isEmpty(existing)) {
+            try {
+                byte[] decoded = Base64.decode(existing, Base64.NO_WRAP);
+                if (decoded != null && decoded.length >= 16) return decoded;
+            } catch (Throwable ignored) {}
+        }
+        byte[] fresh = new byte[16];
+        new SecureRandom().nextBytes(fresh);
+        Settings.setVaultPinSalt(Base64.encodeToString(fresh, Base64.NO_WRAP));
+        return fresh;
+    }
+
+    private static String pbkdf2Hash(String pin, byte[] salt) {
+        if (TextUtils.isEmpty(pin) || salt == null || salt.length < 16) return null;
+        PBEKeySpec spec = new PBEKeySpec(pin.toCharArray(), salt, PBKDF2_ITERATIONS, 256);
+        try {
+            SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+            byte[] key = skf.generateSecret(spec).getEncoded();
+            return PBKDF2_PREFIX + Base64.encodeToString(key, Base64.NO_WRAP);
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            spec.clearPassword();
+        }
+    }
+
+    /**
+     * Fail-closed PBKDF2 hash with random salt; returns null on crypto error (never plaintext).
+     */
+    public static String hashPin(String pin) {
+        if (TextUtils.isEmpty(pin)) return null;
+        byte[] freshSalt = new byte[16];
+        new SecureRandom().nextBytes(freshSalt);
+        String hashed = pbkdf2Hash(pin, freshSalt);
+        if (hashed != null) {
+            Settings.setVaultPinSalt(Base64.encodeToString(freshSalt, Base64.NO_WRAP));
+            return hashed;
+        }
+        return null;
+    }
+
+    public static boolean verifyPin(String entered) {
+        String stored = Settings.getVaultPinHash();
+        if (TextUtils.isEmpty(entered) || TextUtils.isEmpty(stored)) return false;
+        if (stored.startsWith(PBKDF2_PREFIX)) {
+            byte[] salt = ensureSaltBytes();
+            String candidate = pbkdf2Hash(entered, salt);
+            if (candidate == null) return false;
+            return MessageDigest.isEqual(
+                    candidate.getBytes(StandardCharsets.UTF_8),
+                    stored.getBytes(StandardCharsets.UTF_8)
+            );
+        }
+        // Legacy SHA-256 compatibility + silent PBKDF2 upgrade on match
+        String legacy = legacySha256(entered);
+        if (legacy != null && MessageDigest.isEqual(
+                legacy.getBytes(StandardCharsets.UTF_8),
+                stored.getBytes(StandardCharsets.UTF_8))) {
+            String upgraded = hashPin(entered);
+            if (upgraded != null) {
+                Settings.setVaultPinHash(upgraded);
+            }
+            return true;
+        }
+        return false;
     }
 
     public static boolean hasPin() {
         return !TextUtils.isEmpty(Settings.getVaultPinHash());
+    }
+
+    public static boolean isBiometricAvailable(Context ctx) {
+        if (ctx == null) return false;
+        try {
+            int res = BiometricManager.from(ctx).canAuthenticate(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.BIOMETRIC_WEAK
+            );
+            return res == BiometricManager.BIOMETRIC_SUCCESS;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public static boolean isChatLocked(long did) {
@@ -79,7 +178,7 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
     }
 
     public static void markSessionUnlocked(long did) {
-        if (Settings.getVaultAutoLockSec() != 1) {
+        if (did != 0 && Settings.getVaultAutoLockSec() != 1) {
             SESSION_UNLOCKED_AT.put(did, System.currentTimeMillis());
         }
     }
@@ -114,8 +213,64 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
         Settings.setVaultLockedChatsJson(arr.toString());
     }
 
-    public static void promptUnlock(Context ctx, final long did, final Runnable onUnlocked, final Runnable onCancel) {
-        if (ctx == null) return;
+    public static void promptUnlock(final Context ctx, final long did, final Runnable onUnlocked, final Runnable onCancel) {
+        promptUnlockInternal(ctx, did, "Kilitli Sohbet", "Bu sohbete erişmek için yerel TEStgram Kasa doğrulamasını tamamlayın.", onUnlocked, onCancel);
+    }
+
+    private static void promptUnlockInternal(final Context ctx, final long did, final String title, final String message,
+                                             final Runnable onUnlocked, final Runnable onCancel) {
+        if (ctx == null) {
+            if (onCancel != null) onCancel.run();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long lockoutUntil = Settings.getVaultLockoutUntil();
+        if (lockoutUntil > now) {
+            long secLeft = Math.max(1L, (lockoutUntil - now + 999L) / 1000L);
+            Toast.makeText(ctx, "Çok fazla hatalı deneme. " + secLeft + " sn sonra tekrar deneyin.", Toast.LENGTH_SHORT).show();
+            if (onCancel != null) onCancel.run();
+            return;
+        }
+
+        if (Settings.getVaultBiometricEnabled() && ctx instanceof FragmentActivity && isBiometricAvailable(ctx)) {
+            try {
+                BiometricPrompt prompt = new BiometricPrompt(
+                        (FragmentActivity) ctx,
+                        ContextCompat.getMainExecutor(ctx),
+                        new BiometricPrompt.AuthenticationCallback() {
+                            @Override
+                            public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                                Settings.setVaultFailCount(0);
+                                Settings.setVaultLockoutUntil(0L);
+                                if (did != 0) markSessionUnlocked(did);
+                                if (onUnlocked != null) onUnlocked.run();
+                            }
+
+                            @Override
+                            public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
+                                if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
+                                    showPinDialog(ctx, did, title, message, onUnlocked, onCancel);
+                                } else {
+                                    if (onCancel != null) onCancel.run();
+                                }
+                            }
+                        }
+                );
+                BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                        .setTitle(title)
+                        .setSubtitle(message)
+                        .setNegativeButtonText("PIN ile Aç")
+                        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                        .build();
+                prompt.authenticate(info);
+                return;
+            } catch (Throwable ignored) {}
+        }
+        showPinDialog(ctx, did, title, message, onUnlocked, onCancel);
+    }
+
+    private static void showPinDialog(final Context ctx, final long did, final String title, final String message,
+                                      final Runnable onUnlocked, final Runnable onCancel) {
         final EditTextBoldCursor input = new EditTextBoldCursor(ctx);
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
@@ -127,15 +282,26 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
         wrap.addView(input, LayoutHelper.createFrame(-1, -2, 0, 24, 12, 24, 0));
 
         AlertDialog dialog = new AlertDialog.Builder(ctx)
-                .setTitle("Kilitli Sohbet")
-                .setMessage("Bu sohbete erişmek için yerel TEStgram Kasa PIN kodunu girin.")
+                .setTitle(title)
+                .setMessage(message)
                 .setView(wrap)
                 .setPositiveButton("Kilidi Aç", (d, w) -> {
                     String entered = input.getText().toString().trim();
-                    if (hashPin(entered).equals(Settings.getVaultPinHash())) {
-                        markSessionUnlocked(did);
+                    if (verifyPin(entered)) {
+                        Settings.setVaultFailCount(0);
+                        Settings.setVaultLockoutUntil(0L);
+                        if (did != 0) markSessionUnlocked(did);
                         if (onUnlocked != null) onUnlocked.run();
                     } else {
+                        int fails = Settings.getVaultFailCount() + 1;
+                        if (fails >= MAX_FAILS) {
+                            Settings.setVaultFailCount(0);
+                            Settings.setVaultLockoutUntil(System.currentTimeMillis() + LOCKOUT_MS);
+                            Toast.makeText(ctx, "5 hatalı PIN denemesi. Kasa 30 saniye kilitlendi.", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Settings.setVaultFailCount(fails);
+                            Toast.makeText(ctx, "Hatalı PIN (" + fails + "/" + MAX_FAILS + ")", Toast.LENGTH_SHORT).show();
+                        }
                         if (onCancel != null) onCancel.run();
                     }
                 })
@@ -146,6 +312,16 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
         dialog.setCancelable(false);
         dialog.setCanceledOnTouchOutside(false);
         dialog.show();
+    }
+
+    private void verifyForManagement(final String actionTitle, final Runnable onAuthorized) {
+        if (!hasPin()) {
+            if (onAuthorized != null) onAuthorized.run();
+            return;
+        }
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        promptUnlockInternal(ctx, 0L, actionTitle, "Devam etmek için mevcut Kasa PIN/biyometrik doğrulaması gereklidir.", onAuthorized, null);
     }
 
     @Override
@@ -174,7 +350,7 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
                     ctx,
                     StgramDrawables.ICON_LOCK,
                     "Sohbet Kilidi ve Kasa",
-                    active ? (lockedIds.size() + " sohbet yerel PIN ile korunuyor") : "PIN belirleyip dilediğiniz sohbetleri koruyun",
+                    active ? (lockedIds.size() + " sohbet PBKDF2 PIN ile korunuyor") : "PIN belirleyip dilediğiniz sohbetleri koruyun",
                     active ? "KASA AKTİF" : "PASİF",
                     0,
                     0
@@ -184,9 +360,12 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asHeader("Kasa Ayarları"));
         items.add(UItem.asCheck(ID_TOGGLE, "Sohbet kilidini etkinleştir").setChecked(Settings.getVaultEnabled()));
         items.add(UItem.asButton(ID_SET_PIN, R.drawable.msg_secret, "Kasa PIN Kodu", hasPin() ? "Değiştir" : "Belirle"));
+        if (ctx != null && isBiometricAvailable(ctx)) {
+            items.add(UItem.asCheck(ID_BIOMETRIC, "Parmak İzi / Yüz ile Kilit Aç").setChecked(Settings.getVaultBiometricEnabled()));
+        }
         items.add(UItem.asButton(ID_AUTOLOCK, R.drawable.msg_recent, "Otomatik Yeniden Kilitleme", formatAutoLock(Settings.getVaultAutoLockSec())));
         items.add(UItem.asButton(ID_LOCK_NOW, R.drawable.msg_secret, "Tüm Açık Kilitleri Şimdi Kilitle"));
-        items.add(UItem.asShadow("Herhangi bir sohbette 3-nokta → STGRAM → Sohbeti Kilitle ile kilit ekleyebilirsiniz. PIN kodu yalnızca cihazda şifrelenmiş olarak tutulur."));
+        items.add(UItem.asShadow("PIN kodu rastgele tuzlu PBKDF2-HMAC-SHA256 ile saklanır, düz yedeklere dâhil edilmez; 5 hatalı denemede 30 sn bekleme uygulanır."));
 
         if (!lockedIds.isEmpty()) {
             items.add(UItem.asHeader("Kilitli Sohbetler (" + lockedIds.size() + ")"));
@@ -221,13 +400,35 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
                 showSetPinDialog(true);
                 return;
             }
-            Settings.setVaultEnabled(!Settings.getVaultEnabled());
-            clearSessionUnlocks();
-            reloadUi();
+            if (Settings.getVaultEnabled()) {
+                verifyForManagement("Kasayı Devre Dışı Bırak", () -> {
+                    Settings.setVaultEnabled(false);
+                    clearSessionUnlocks();
+                    reloadUi();
+                    showInfo("Sohbet kilidi kapatıldı.");
+                });
+            } else {
+                Settings.setVaultEnabled(true);
+                clearSessionUnlocks();
+                reloadUi();
+            }
             return;
         }
         if (item.id == ID_SET_PIN) {
-            showSetPinDialog(false);
+            if (hasPin()) {
+                verifyForManagement("Kasa PIN Değiştir", () -> showSetPinDialog(false));
+            } else {
+                showSetPinDialog(false);
+            }
+            return;
+        }
+        if (item.id == ID_BIOMETRIC) {
+            boolean next = !Settings.getVaultBiometricEnabled();
+            verifyForManagement("Biyometrik Kilit Ayarı", () -> {
+                Settings.setVaultBiometricEnabled(next);
+                reloadUi();
+                showInfo(next ? "Biyometrik kilit açma etkinleştirildi." : "Biyometrik kilit açma kapatıldı.");
+            });
             return;
         }
         if (item.id == ID_AUTOLOCK) {
@@ -240,26 +441,24 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
             return;
         }
         if (item.id == ID_CLEAR_ALL) {
-            Settings.setVaultLockedChatsJson("[]");
-            clearSessionUnlocks();
-            reloadData();
-            reloadUi();
-            showInfo("Tüm sohbet kilitleri kaldırıldı.");
+            verifyForManagement("Tüm Kilitleri Kaldır", () -> {
+                Settings.setVaultLockedChatsJson("[]");
+                clearSessionUnlocks();
+                reloadData();
+                reloadUi();
+                showInfo("Tüm sohbet kilitleri kaldırıldı.");
+            });
             return;
         }
         int idx = item.id - ID_ROW_BASE;
         if (idx >= 0 && idx < lockedIds.size()) {
             final long did = lockedIds.get(idx);
-            new AlertDialog.Builder(getParentActivity())
-                    .setTitle(resolveName(MessagesController.getInstance(currentAccount), did))
-                    .setMessage("Bu sohbetin kilidi kaldırılsın mı?")
-                    .setPositiveButton("Kilidi Kaldır", (d, w) -> {
-                        toggleLockChat(did);
-                        reloadData();
-                        reloadUi();
-                    })
-                    .setNegativeButton("İptal", null)
-                    .show();
+            verifyForManagement(resolveName(MessagesController.getInstance(currentAccount), did), () -> {
+                toggleLockChat(did);
+                reloadData();
+                reloadUi();
+                showInfo("Sohbet kilidi kaldırıldı.");
+            });
         }
     }
 
@@ -277,18 +476,25 @@ public class ChatVaultFragment extends BasePreferencesActivityExtended {
         wrap.addView(input, LayoutHelper.createFrame(-1, -2, 0, 24, 12, 24, 0));
 
         new AlertDialog.Builder(ctx)
-                .setTitle("Kasa PIN Kodu")
+                .setTitle("Yeni Kasa PIN Kodu")
                 .setView(wrap)
                 .setPositiveButton("Kaydet", (d, w) -> {
                     String pin = input.getText().toString().trim();
-                    if (pin.length() < 4) {
-                        showInfo("PIN en az 4 haneli olmalıdır.");
+                    if (pin.length() < 4 || pin.length() > 8) {
+                        showInfo("PIN 4 ile 8 hane arasında olmalıdır.");
                         return;
                     }
-                    Settings.setVaultPinHash(hashPin(pin));
+                    String hashed = hashPin(pin);
+                    if (hashed == null) {
+                        showInfo("PIN şifreleme hatası; işlem güvenlik nedeniyle iptal edildi.");
+                        return;
+                    }
+                    Settings.setVaultPinHash(hashed);
+                    Settings.setVaultFailCount(0);
+                    Settings.setVaultLockoutUntil(0L);
                     if (enableAfter) Settings.setVaultEnabled(true);
                     reloadUi();
-                    showInfo("Kasa PIN kodu kaydedildi.");
+                    showInfo("Kasa PIN kodu PBKDF2 ile güvenli şekilde kaydedildi.");
                 })
                 .setNegativeButton("İptal", null)
                 .show();

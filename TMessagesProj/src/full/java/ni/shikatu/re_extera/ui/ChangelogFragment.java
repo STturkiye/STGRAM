@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.25",
+                    "v1.0 Yayın Adayı: Güvenlik Sertleştirme, Hata Düzeltmeleri, Kelime Farkı, Biyometrik Kasa & Şifreli Yedek",
+                    "Güvenlik & Hata Paketi: PBKDF2-HMAC-SHA256 + rastgele tuzlu ve Parmak İzi/Yüz destekli Sohbet Kasası (5 hatalı denemede 30 sn bekleme + ayar koruması + kilitli sohbet açılış maskesi), PacketRingBuffer hassas alan (şifre/token/kod/telefon) maskeleme, AES-256-GCM parolalı .stgram yedekleme ve yedekte kasa anahtar koruması, CallInspectorOverlay NPE & P2P/Relay tespit düzeltmesi, ChatLogExporter arka plan I/O + kilitli sohbet engeli, DialogsActivityHook JADX lambda temizliği, Düzenleme Geçmişi Kelime Farkı (WordDiffHighlighter), Onay Kalkanı v2, Uygulama İçi Hakkında / GPL-3.0 Lisans / Yol Haritası Merkezi ve güncel README/NOTICE/SECURITY belgeleri."
+            },
+            {
                     "13.2.2.24",
                     "Geliştirici & Açık Test Müfettişi Paketi (DevInspectorSuite)",
                     "Geliştirici Araçları altına 4 canlı test modülü eklendi: (1) Arama ekranında sürüklenebilir/daraltılabilir VoIP P2P / Relay telemetri HUD'u (IP/Port, Ping, Kayıp, Bitrate, Codec, IP Kopyala ve anlık P2P Kes / Relay Zorla), (2) RAM içi 150 paketlik Canlı MTProto RPC Koklayıcısı (TL constructor hex, byte boyutu, JSON/TL döküm, kritik auth/ping/ack korumalı canlı Test Drop), (3) DC1–DC5 eşzamanlı TCP:443 Gecikme Matrisi Canvas grafiği ve 1x/4x/8x Medya Worker Çarpanı, (4) TL_initConnection Oturum İstemci Kimliği Simülatörü (Desktop 5.9 / iOS 18.2 Pro / Özel), ayrıca voip/sniffer/dcping/drop/spoof reset konsol komutları ve stgramSettings?s=dev_inspector derin bağlantısı."

@@ -26,13 +26,16 @@ import java.util.GregorianCalendar;
 import java.util.function.ToIntFunction;
 import ni.shikatu.re_extera.db.ReExteraDb;
 import ni.shikatu.re_extera.localization.Localization;
+import ni.shikatu.re_extera.settings.Settings;
 import ni.shikatu.re_extera.utils.CompatQueues;
 import ni.shikatu.re_extera.utils.MessageUtils;
 import ni.shikatu.re_extera.utils.RestrictedMessageUtils;
+import ni.shikatu.re_extera.utils.WordDiffHighlighter;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BotInlineKeyboard;
 import org.telegram.messenger.ContactsController;
+import org.telegram.messenger.Emoji;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
@@ -43,6 +46,8 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.ActionBarMenu;
+import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -67,7 +72,9 @@ import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.ThemePreviewActivity;
 
 public class MessageHistoryFragment extends BaseFragment implements ChatMessageCell.ChatMessageCellDelegate, NotificationCenter.NotificationCenterDelegate {
+    private static final int MENU_TOGGLE_WORD_DIFF = 1001;
     private HistoryAdapter adapter;
+    private ActionBarMenuItem diffToggleItem;
     private ChatAvatarContainer avatarContainer;
     private LinearLayoutManager chatLayoutManager;
     private RecyclerListView chatListView;
@@ -155,14 +162,29 @@ public class MessageHistoryFragment extends BaseFragment implements ChatMessageC
             public void onItemClick(int id) {
                 if (id == -1) {
                     MessageHistoryFragment.this.finishFragment();
+                } else if (id == MENU_TOGGLE_WORD_DIFF) {
+                    boolean next = !Settings.getEditWordDiffEnabled();
+                    Settings.setEditWordDiffEnabled(next);
+                    MessageHistoryFragment.this.updateDiffToggleAppearance();
+                    BulletinFactory.of(MessageHistoryFragment.this).createSimpleBulletin(
+                            Res.drawable("msg_edit", R.drawable.msg_edit),
+                            next ? "Kelime farkı (Diff) görünümü açıldı" : "Kelime farkı (Diff) görünümü kapatıldı"
+                    ).show();
+                    MessageHistoryFragment.this.reloadMessages();
                 }
             }
         });
+        ActionBarMenu actionMenu = this.actionBar.createMenu();
+        this.diffToggleItem = actionMenu.addItem(MENU_TOGGLE_WORD_DIFF, Res.drawable("msg_edit", R.drawable.msg_edit));
+        if (this.diffToggleItem != null) {
+            this.diffToggleItem.setContentDescription("Kelime farklarını vurgula");
+        }
+        updateDiffToggleAppearance();
         this.actionBar.setTitle("");
         this.avatarContainer = new ChatAvatarContainer(context, (BaseFragment) null, false, this.resourceProvider);
         this.avatarContainer.setOccupyStatusBar(!AndroidUtilities.isTablet());
         this.avatarContainer.setEnabled(false);
-        this.actionBar.addView(this.avatarContainer, 0, LayoutHelper.createFrame(-2, -1.0f, 51, 56.0f, 0.0f, 40.0f, 0.0f));
+        this.actionBar.addView(this.avatarContainer, 0, LayoutHelper.createFrame(-2, -1.0f, 51, 56.0f, 0.0f, 56.0f, 0.0f));
         updateHeader(0);
         this.contentView = new SizeNotifierFrameLayout(context) { // from class: ni.shikatu.re_extera.ui.MessageHistoryFragment.3
             public boolean dispatchTouchEvent(MotionEvent ev) {
@@ -399,6 +421,12 @@ public class MessageHistoryFragment extends BaseFragment implements ChatMessageC
         if (this.emptyView != null) {
             this.emptyView.setText(LocaleController.getString(Res.string("NoResult", R.string.NoResult)));
             this.emptyView.setVisibility(this.adapter.getItemCount() != 0 ? 8 : 0);
+        }
+    }
+
+    private void updateDiffToggleAppearance() {
+        if (this.diffToggleItem != null) {
+            this.diffToggleItem.setAlpha(Settings.getEditWordDiffEnabled() ? 1.0f : 0.45f);
         }
     }
 
@@ -1000,6 +1028,9 @@ public class MessageHistoryFragment extends BaseFragment implements ChatMessageC
                     return ((MessageObject) obj).messageOwner.date;
                 }
             }));
+            if (Settings.getEditWordDiffEnabled() && loadedItems.size() > 1) {
+                applyWordLevelDiffs(loadedItems);
+            }
             final ArrayList<MessageObject> loadedRows = buildRows(loadedItems);
             AndroidUtilities.runOnUIThread(new Runnable() { 
                 @Override // java.lang.Runnable
@@ -1056,12 +1087,66 @@ public class MessageHistoryFragment extends BaseFragment implements ChatMessageC
             return dateObject;
         }
 
+        private static void applyWordLevelDiffs(ArrayList<MessageObject> sortedItems) {
+            int count = sortedItems.size();
+            ArrayList<String> rawTexts = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                MessageObject mo = sortedItems.get(i);
+                String raw = (mo != null && mo.messageOwner != null && mo.messageOwner.message != null)
+                        ? mo.messageOwner.message
+                        : "";
+                rawTexts.add(raw);
+            }
+            for (int i = 1; i < count; i++) {
+                String prevText = rawTexts.get(i - 1);
+                String curText = rawTexts.get(i);
+                if (TextUtils.equals(prevText, curText)) {
+                    continue;
+                }
+                if (TextUtils.isEmpty(prevText) && TextUtils.isEmpty(curText)) {
+                    continue;
+                }
+                MessageObject curObj = sortedItems.get(i);
+                if (curObj == null || curObj.messageOwner == null) {
+                    continue;
+                }
+                CharSequence diff = WordDiffHighlighter.buildDiff(prevText, curText);
+                if (diff == null) {
+                    continue;
+                }
+                try {
+                    if (Theme.chat_msgTextPaint != null) {
+                        CharSequence replaced = Emoji.replaceEmoji(diff, Theme.chat_msgTextPaint.getFontMetricsInt(), false);
+                        if (replaced != null) {
+                            diff = replaced;
+                        }
+                    }
+                } catch (Throwable ignored) {}
+                if (curObj.messageOwner.entities != null && !curObj.messageOwner.entities.isEmpty()) {
+                    curObj.messageOwner.entities = new ArrayList<>();
+                }
+                if (curObj.type == MessageObject.TYPE_EMOJIS) {
+                    curObj.type = MessageObject.TYPE_TEXT;
+                }
+                boolean hasDistinctMedia = curObj.messageOwner.media != null
+                        && !(curObj.messageOwner.media instanceof TLRPC.TL_messageMediaEmpty)
+                        && !(curObj.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage);
+                if (curObj.type != MessageObject.TYPE_TEXT && hasDistinctMedia) {
+                    curObj.caption = diff;
+                } else {
+                    curObj.messageText = diff;
+                }
+                curObj.forceUpdate = true;
+                curObj.resetLayout();
+            }
+        }
+
         public long getItemId(int position) {
             MessageObject row = this.rows.get(position);
             if (row.isDateObject) {
                 return (-2000000000) - ((long) row.messageOwner.date);
             }
-            return row.getId();
+            return ((long) row.getId()) * 1000003L + ((long) position);
         }
 
         public int getItemCount() {

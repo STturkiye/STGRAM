@@ -208,8 +208,10 @@ public class CallInspectorOverlay extends FrameLayout {
         relayBtn.setText("Relay Zorlandı");
         Toast.makeText(
                 getContext(),
-                applied ? "P2P kesildi, Relay yönlendirmesi zorlandı." : "Relay zorlama etkinleştirildi (sonraki bağlantı yenilemede uygulanır).",
-                Toast.LENGTH_SHORT
+                applied
+                        ? "Relay zorlama aktif edildi — bağlantıda yenileme istendi, sonraki/yeniden bağlanan aramalarda kesin Relay kullanılır."
+                        : "Relay zorlama aktif edildi — sonraki/yeniden bağlanan aramalarda kesin Relay kullanılır.",
+                Toast.LENGTH_LONG
         ).show();
     }
 
@@ -296,8 +298,11 @@ public class CallInspectorOverlay extends FrameLayout {
                     lastEndpointCopy = t.copyValue;
                 });
             } catch (Throwable ignored) {}
-            if (running && pollHandler != null) {
-                pollHandler.postDelayed(this, 1000L);
+            Handler h = pollHandler;
+            if (running && h != null) {
+                try {
+                    h.postDelayed(this, 1000L);
+                } catch (Throwable ignored) {}
             }
         }
     };
@@ -316,10 +321,43 @@ public class CallInspectorOverlay extends FrameLayout {
         }
     }
 
+    private static boolean detectActiveP2p(String safe, boolean forceRelay) {
+        if (forceRelay || TextUtils.isEmpty(safe)) return false;
+        String[] lines = safe.split("\\r?\\n");
+        Boolean selectedDecision = null;
+        for (String line : lines) {
+            String l = line.toLowerCase(Locale.ROOT);
+            boolean isActiveLine = l.contains("selected")
+                    || l.contains("active")
+                    || l.contains("current")
+                    || l.contains("connected")
+                    || l.contains("best");
+            if (!isActiveLine) continue;
+            boolean hasRelay = l.contains("relay") || l.contains("reflector") || l.contains("turn");
+            boolean hasPeer = l.contains("p2p") || l.contains("peer") || l.contains("direct")
+                    || l.contains("srflx") || l.contains("prflx") || l.contains("reflexive");
+            if (hasRelay && !hasPeer) {
+                selectedDecision = Boolean.FALSE;
+            } else if (hasPeer && !hasRelay) {
+                selectedDecision = Boolean.TRUE;
+            } else if (l.contains("remote:") && hasPeer) {
+                selectedDecision = Boolean.TRUE;
+            } else if (l.contains("type: relay") || l.contains("type=relay") || l.contains("mode: relay")) {
+                selectedDecision = Boolean.FALSE;
+            } else if (l.contains("type: p2p") || l.contains("type=p2p") || l.contains("mode: p2p")) {
+                selectedDecision = Boolean.TRUE;
+            }
+        }
+        if (selectedDecision != null) return selectedDecision;
+        String lower = safe.toLowerCase(Locale.ROOT);
+        boolean mentionsRelayActive = lower.contains("relay_only") || lower.contains("using relay") || lower.contains("via relay");
+        if (mentionsRelayActive) return false;
+        return lower.contains("p2p") && !lower.contains("reflector");
+    }
+
     private static ParsedTelemetry parseDebugString(String raw, int dcId, boolean forceRelay) {
         String safe = raw != null ? raw : "";
-        String lower = safe.toLowerCase(Locale.ROOT);
-        boolean looksP2p = !forceRelay && (lower.contains("p2p") && !lower.contains("relay") && !lower.contains("reflector"));
+        boolean looksP2p = detectActiveP2p(safe, forceRelay);
 
         String ipStr = null;
         Matcher m4 = IPV4_PORT.matcher(safe);

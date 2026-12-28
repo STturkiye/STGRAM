@@ -275,39 +275,106 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
     private void exportSettingsJson() {
         android.content.Context ctx = getParentActivity();
         if (ctx == null) {
-            writeBackupWithExtension(".stgram");
+            writeBackupWithExtension(".stgram", null);
             return;
         }
-        CharSequence[] formats = {"TEStgram Paketi (.stgram)", "Standart JSON (.json)"};
-        int[] icons = {R.drawable.msg_download, R.drawable.msg_log};
+        CharSequence[] formats = {
+                "Parolalı AES-256-GCM Şifreli (.stgram)",
+                "Şifresiz TEStgram Paketi (.stgram)",
+                "Standart JSON (.json)"
+        };
+        int[] icons = {R.drawable.msg_secret, R.drawable.msg_download, R.drawable.msg_log};
         org.telegram.ui.ActionBar.BottomSheet.Builder b = new org.telegram.ui.ActionBar.BottomSheet.Builder(ctx, false, getResourceProvider());
         b.setTitle("Yedek Dosya Biçimi", true);
         b.setItems(formats, icons, new android.content.DialogInterface.OnClickListener() {
             @Override
             public void onClick(android.content.DialogInterface dialog, int which) {
-                writeBackupWithExtension(which == 0 ? ".stgram" : ".json");
+                if (which == 0) {
+                    promptEncryptedExportPassword();
+                } else {
+                    writeBackupWithExtension(which == 1 ? ".stgram" : ".json", null);
+                }
             }
         });
         showDialog(b.create());
     }
 
-    private void writeBackupWithExtension(String ext) {
-        try {
-            String json = Settings.exportAllSettingsJson();
-            if (json == null) {
-                BulletinFactory.of(this).createErrorBulletin("Yedek oluşturulamadı.").show();
-                return;
+    private void promptEncryptedExportPassword() {
+        android.content.Context ctx = getParentActivity();
+        if (ctx == null) return;
+        final org.telegram.ui.Components.EditTextBoldCursor input = new org.telegram.ui.Components.EditTextBoldCursor(ctx);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextBlack));
+        input.setHintTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextHint));
+        input.setBackground(org.telegram.ui.ActionBar.Theme.createEditTextDrawable(ctx, false));
+        input.setHint("En az 6 karakter parola");
+
+        android.widget.FrameLayout wrap = new android.widget.FrameLayout(ctx);
+        wrap.addView(input, org.telegram.ui.Components.LayoutHelper.createFrame(-1, -2, 0, 24, 12, 24, 0));
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(ctx);
+        builder.setTitle("AES-256-GCM Yedek Parolası");
+        builder.setMessage("Bu parola geri yükleme sırasında gereklidir ve hiçbir yere kaydedilmez.");
+        builder.setView(wrap);
+        builder.setPositiveButton("Şifrele ve Kaydet", new AlertDialog.OnButtonClickListener() {
+            @Override
+            public void onClick(AlertDialog dialog, int which) {
+                String pass = input.getText().toString();
+                if (pass.length() < 6) {
+                    BulletinFactory.of(AdditionalFragment.this).createErrorBulletin("Parola en az 6 karakter olmalıdır.").show();
+                    return;
+                }
+                writeBackupWithExtension(".stgram", pass.toCharArray());
             }
-            java.io.File downloads = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
-            java.io.File dest = new java.io.File(downloads, "TEStgram_backup_" + System.currentTimeMillis() + ext);
-            java.io.FileOutputStream fos = new java.io.FileOutputStream(dest);
-            fos.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            fos.flush();
-            fos.close();
-            BulletinFactory.of(this).createSuccessBulletin("Tam yedek kaydedildi: " + dest.getName()).show();
-        } catch (Exception e) {
-            BulletinFactory.of(this).createErrorBulletin("Yedekleme hatası: " + e.getMessage()).show();
-        }
+        });
+        builder.setNegativeButton("İptal", null);
+        builder.show();
+    }
+
+    private void writeBackupWithExtension(final String ext, final char[] passphrase) {
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String payload = Settings.exportAllSettingsJson();
+                    if (payload == null) {
+                        AndroidUtilities.runOnUIThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                BulletinFactory.of(AdditionalFragment.this).createErrorBulletin("Yedek oluşturulamadı.").show();
+                            }
+                        });
+                        return;
+                    }
+                    if (passphrase != null && passphrase.length > 0) {
+                        payload = ni.shikatu.re_extera.utils.BackupCryptoHelper.encrypt(payload, passphrase);
+                        java.util.Arrays.fill(passphrase, '\0');
+                    }
+                    java.io.File downloads = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                    final java.io.File dest = new java.io.File(downloads, "TEStgram_backup_" + System.currentTimeMillis() + ext);
+                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(dest)) {
+                        fos.write(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        fos.flush();
+                    }
+                    final boolean wasEncrypted = passphrase != null;
+                    AndroidUtilities.runOnUIThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            BulletinFactory.of(AdditionalFragment.this).createSuccessBulletin(
+                                    (wasEncrypted ? "Şifreli yedek kaydedildi: " : "Tam yedek kaydedildi: ") + dest.getName()
+                            ).show();
+                        }
+                    });
+                } catch (final Exception e) {
+                    AndroidUtilities.runOnUIThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            BulletinFactory.of(AdditionalFragment.this).createErrorBulletin("Yedekleme hatası: " + e.getMessage()).show();
+                        }
+                    });
+                }
+            }
+        });
     }
 
     private void importSettingsJson() {
@@ -360,32 +427,94 @@ public class AdditionalFragment extends BasePreferencesActivityExtended {
         }
     }
 
+    private void applyImportedJson(String json) {
+        int count = Settings.importAllSettingsJson(json);
+        if (count >= 0) {
+            ni.shikatu.re_extera.utils.ShadowbanCache.init();
+            ni.shikatu.re_extera.utils.MessageUtils.updatePatterns();
+            Localization.updateStrings();
+            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
+            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starBalanceUpdated);
+            BulletinFactory.of(this).createSuccessBulletin(count + " ayar ve kural geri yüklendi!").show();
+            if (listView != null && listView.adapter != null) {
+                listView.adapter.update(true);
+            }
+        } else {
+            BulletinFactory.of(this).createErrorBulletin("Geçersiz TEStgram ayar dosyası.").show();
+        }
+    }
+
+    private void promptDecryptAndImport(final String encryptedPayload) {
+        android.content.Context ctx = getParentActivity();
+        if (ctx == null) return;
+        final org.telegram.ui.Components.EditTextBoldCursor input = new org.telegram.ui.Components.EditTextBoldCursor(ctx);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextBlack));
+        input.setHintTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextHint));
+        input.setBackground(org.telegram.ui.ActionBar.Theme.createEditTextDrawable(ctx, false));
+        input.setHint("Yedek şifreleme parolası");
+
+        android.widget.FrameLayout wrap = new android.widget.FrameLayout(ctx);
+        wrap.addView(input, org.telegram.ui.Components.LayoutHelper.createFrame(-1, -2, 0, 24, 12, 24, 0));
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(ctx);
+        builder.setTitle("Şifreli TEStgram Yedeği");
+        builder.setMessage("Bu yedek AES-256-GCM ile korunuyor. Açmak için parolayı girin.");
+        builder.setView(wrap);
+        builder.setPositiveButton("Çöz ve Yükle", new AlertDialog.OnButtonClickListener() {
+            @Override
+            public void onClick(AlertDialog dialog, int which) {
+                final char[] pass = input.getText().toString().toCharArray();
+                org.telegram.messenger.Utilities.globalQueue.postRunnable(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            final String plain = ni.shikatu.re_extera.utils.BackupCryptoHelper.decrypt(encryptedPayload, pass);
+                            java.util.Arrays.fill(pass, '\0');
+                            AndroidUtilities.runOnUIThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    applyImportedJson(plain);
+                                }
+                            });
+                        } catch (final Exception e) {
+                            java.util.Arrays.fill(pass, '\0');
+                            AndroidUtilities.runOnUIThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    BulletinFactory.of(AdditionalFragment.this).createErrorBulletin("Parola hatalı veya dosya bozuk.").show();
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+        });
+        builder.setNegativeButton("İptal", null);
+        builder.show();
+    }
+
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, android.content.Intent data) {
         if (requestCode == 1338 && resultCode == android.app.Activity.RESULT_OK && data != null && data.getData() != null) {
             try {
-                java.io.InputStream is = org.telegram.messenger.ApplicationLoader.applicationContext.getContentResolver().openInputStream(data.getData());
                 java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-                byte[] buf = new byte[4096];
-                int n;
-                while ((n = is.read(buf)) > 0) {
-                    baos.write(buf, 0, n);
-                }
-                is.close();
-                String json = new String(baos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
-                int count = Settings.importAllSettingsJson(json);
-                if (count >= 0) {
-                    ni.shikatu.re_extera.utils.ShadowbanCache.init();
-                    ni.shikatu.re_extera.utils.MessageUtils.updatePatterns();
-                    Localization.updateStrings();
-                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
-                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starBalanceUpdated);
-                    BulletinFactory.of(this).createSuccessBulletin(count + " ayar ve kural geri yüklendi!").show();
-                    if (listView != null && listView.adapter != null) {
-                        listView.adapter.update(true);
+                try (java.io.InputStream is = org.telegram.messenger.ApplicationLoader.applicationContext.getContentResolver().openInputStream(data.getData())) {
+                    if (is == null) throw new java.io.IOException("Dosya okunamadı");
+                    byte[] buf = new byte[4096];
+                    int n;
+                    int total = 0;
+                    while ((n = is.read(buf)) > 0) {
+                        total += n;
+                        if (total > 768 * 1024) throw new java.io.IOException("Dosya çok büyük (>768 KB)");
+                        baos.write(buf, 0, n);
                     }
+                }
+                String raw = new String(baos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                if (ni.shikatu.re_extera.utils.BackupCryptoHelper.isEncrypted(raw)) {
+                    promptDecryptAndImport(raw);
                 } else {
-                    BulletinFactory.of(this).createErrorBulletin("Geçersiz TEStgram ayar dosyası.").show();
+                    applyImportedJson(raw);
                 }
             } catch (Exception e) {
                 BulletinFactory.of(this).createErrorBulletin("Geri yükleme hatası: " + e.getMessage()).show();

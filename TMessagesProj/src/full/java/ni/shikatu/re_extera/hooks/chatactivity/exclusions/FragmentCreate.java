@@ -109,13 +109,28 @@ public class FragmentCreate extends XC_MethodHook {
                 && thisObject.getParentActivity() != null) {
             final ChatActivity chatRef = thisObject;
             final long lockedDid = dialog_id;
+            final View lockedView = thisObject.getFragmentView();
+            if (lockedView != null) {
+                lockedView.setVisibility(View.INVISIBLE);
+            }
             org.telegram.messenger.AndroidUtilities.runOnUIThread(new Runnable() {
                 @Override
                 public void run() {
+                    if (chatRef.getParentActivity() == null || chatRef.isFinished || chatRef.getParentActivity().isFinishing()) {
+                        return;
+                    }
                     ni.shikatu.re_extera.ui.ChatVaultFragment.promptUnlock(
                             chatRef.getParentActivity(),
                             lockedDid,
-                            null,
+                            new Runnable() {
+                                @Override
+                                public void run() {
+                                    View v = lockedView != null ? lockedView : chatRef.getFragmentView();
+                                    if (v != null) {
+                                        v.setVisibility(View.VISIBLE);
+                                    }
+                                }
+                            },
                             new Runnable() {
                                 @Override
                                 public void run() {
@@ -130,11 +145,17 @@ public class FragmentCreate extends XC_MethodHook {
             return;
         }
         ActionBarPopupWindow.ActionBarPopupWindowLayout popup = headerItem.getPopupLayout();
+        if (popup == null) {
+            return;
+        }
         for (int i = 0; i < popup.getItemsCount(); i++) {
             View item = popup.getItemAt(i);
-            if (item instanceof ActionBarMenuSubItem
-                    && MENU_ITEM_TEXT.contentEquals(((ActionBarMenuSubItem) item).getTextView().getText())) {
-                return;
+            if (item instanceof ActionBarMenuSubItem) {
+                ActionBarMenuSubItem sub = (ActionBarMenuSubItem) item;
+                if (sub.getTextView() != null && sub.getTextView().getText() != null
+                        && MENU_ITEM_TEXT.contentEquals(sub.getTextView().getText())) {
+                    return;
+                }
             }
         }
         Context context = thisObject.getContext();

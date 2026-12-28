@@ -261,11 +261,39 @@ public class DevToolsFragment extends BasePreferencesActivityExtended {
         String lower = raw.toLowerCase(Locale.ROOT);
         int acc = getCurrentAccount();
         if (lower.equals("help")) {
-            setOutput("Komutlar: help | status | ghost on/off | premium on/off | accounts | sig | ping | bot <token> getMe");
+            setOutput("Komutlar: help | status | ghost on/off | lab on/off | premium on/off | db | prune | safemode | accounts | sig | ping | bot <token> getMe");
         } else if (lower.equals("status")) {
             setOutput("Hayalet=" + (Settings.getGhostModeEnabledGlobal() ? "AÇIK" : "KAPALI")
+                    + " · Lab=" + (Settings.getLabModeEnabled() ? "AÇIK" : "KAPALI")
                     + " · YerelPrem=" + (Settings.getLocalPremium() ? "AÇIK" : "KAPALI")
                     + " · Hesap=" + UserConfig.getActivatedAccountsCount() + "/" + UserConfig.getMaxAccountCount());
+        } else if (lower.equals("lab on") || lower.equals("lab off")) {
+            boolean on = lower.endsWith("on");
+            Settings.setLabModeEnabled(on);
+            NotificationCenter.getInstance(acc).postNotificationName(NotificationCenter.mainUserInfoChanged);
+            NotificationCenter.getInstance(acc).postNotificationName(NotificationCenter.starBalanceUpdated);
+            setOutput("Laboratuvar Modu -> " + (on ? "AÇIK" : "KAPALI"));
+        } else if (lower.equals("db")) {
+            ni.shikatu.re_extera.db.ReExteraDb db = ni.shikatu.re_extera.db.ReExteraDb.get();
+            long bytes = db != null ? db.getDatabaseSizeBytes() : 0L;
+            setOutput(String.format(Locale.US, "ReExteraDb: %.2f MB · Auto-Prune: %d gün", bytes / (1024.0 * 1024.0), Settings.getAutoPruneDays()));
+        } else if (lower.equals("prune")) {
+            ni.shikatu.re_extera.db.ReExteraDb db = ni.shikatu.re_extera.db.ReExteraDb.get();
+            if (db == null) {
+                setOutput("Veritabanı hazır değil.");
+            } else {
+                int days = Settings.getAutoPruneDays();
+                int eff = days > 0 ? days : 30;
+                setOutput("Auto-Prune (" + eff + " gün) çalıştırılıyor...");
+                db.pruneOldRecordsAsync(eff, true, r -> {
+                    long freed = Math.max(0L, r.bytesBefore - r.bytesAfter);
+                    setOutput(String.format(Locale.US, "Prune tamamlandı: %d kayıt silindi (%.2f MB kazanıldı)", r.totalDeleted(), freed / (1024.0 * 1024.0)));
+                });
+            }
+        } else if (lower.equals("safemode")) {
+            boolean sm = ni.shikatu.re_extera.utils.SafeModeGuard.isSafeModeActive();
+            int cc = ni.shikatu.re_extera.utils.SafeModeGuard.getConsecutiveCrashCount();
+            setOutput("Güvenli Mod: " + (sm ? "AKTİF" : "Normal") + " · Ardışık başlangıç çökmesi: " + cc);
         } else if (lower.equals("ghost on") || lower.equals("ghost off")) {
             boolean on = lower.endsWith("on");
             Settings.setGhostModeEnabledGlobal(on);

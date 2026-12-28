@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.22",
+                    "Etiket Geçmişi Arama/BottomSheet, Ziyaret Geçmişi Cilası ve Konsol DB/Prune Komutları",
+                    "Etiketleyenler Geçmişi ekranına canlı arama, tek tıkla toplu kopyalama ve ikonlu Telegram BottomSheet aksiyonları (Mesaja Atla / Gönderen DC Kartı / Metni Kopyala) eklendi; Sohbet Ziyaret Geçmişi satır menüsü tam ikonlu Telegram BottomSheet yapısına (DC Kartı ve Özel Not kısayollarıyla) yükseltildi; Geliştirici Konsolu'na prune, db, lab on/off ve safemode komutları eklendi."
+            },
+            {
                     "13.2.2.21",
                     "Hızlı Cevap Paketleri, Yer İmleri Arama & BottomSheet ve Tüm Ekranlarda Tema Cilası",
                     "Hızlı Cevaplar ekranına 3 hazır Türkçe şablon paketi (Müsait Değilim, İş/Destek, Kısa Yanıtlar) ve canlı {isim}/{saat}/{tarih}/{gun} değişken rehberi eklendi; Mesaj Yer İmleri ekranı canlı arama, tek tıkla toplu kopyalama ve ikonlu Telegram BottomSheet aksiyonlarıyla güçlendirildi; tüm TEStgram ekranlarındaki Hero Banner'lar eski sabit hex renk parametrelerinden arındırılıp %100 Telegram temasına eşitlendi."

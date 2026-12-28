@@ -354,41 +354,57 @@ public class ChatVisitHistoryFragment extends BasePreferencesActivityExtended {
     private void showRowActions(final ReExteraDb.ChatVisitEntry e) {
         Context ctx = getParentActivity();
         if (ctx == null) return;
-        ArrayList<String> opts = new ArrayList<>();
+        ArrayList<CharSequence> opts = new ArrayList<>();
+        ArrayList<Integer> iconList = new ArrayList<>();
         opts.add("Sohbeti Aç");
+        iconList.add(R.drawable.msg_discussion);
         if (e.did > 0 || e.did < 0) {
             opts.add("Profili Aç");
+            iconList.add(R.drawable.msg_openprofile);
         }
+        opts.add("Hesap / DC Bilgi Kartı");
+        iconList.add(R.drawable.msg_info);
+        opts.add("Özel Sohbet Notu");
+        iconList.add(R.drawable.msg_log);
         if (e.did > 0 && ni.shikatu.re_extera.settings.Settings.getLabModeEnabled()) {
             opts.add("Yerel Profil & Hediye Editörü");
+            iconList.add(R.drawable.msg_edit);
         }
         opts.add("Geçmişten Kaldır");
+        iconList.add(R.drawable.msg_delete);
 
-        new AlertDialog.Builder(ctx)
-                .setTitle(resolveTitle(MessagesController.getInstance(currentAccount), e))
-                .setItems(opts.toArray(new String[0]), (d, which) -> {
-                    String sel = opts.get(which);
-                    if ("Sohbeti Aç".equals(sel)) {
-                        openDialog(e.did);
-                    } else if ("Profili Aç".equals(sel)) {
-                        Bundle args = new Bundle();
-                        if (e.did > 0) args.putLong("user_id", e.did);
-                        else args.putLong("chat_id", -e.did);
-                        presentFragment(new ProfileActivity(args));
-                    } else if ("Yerel Profil & Hediye Editörü".equals(sel)) {
-                        LocalProfileEditor.showProfileEditorDialog(this, e.did);
-                    } else if ("Geçmişten Kaldır".equals(sel)) {
-                        ReExteraDb db = ReExteraDb.get();
-                        if (db != null) db.deleteChatVisitAsync(e.did);
-                        allEntries.remove(e);
-                        filteredEntries.remove(e);
-                        if (listView != null && listView.adapter != null) {
-                            listView.adapter.update(true);
-                        }
-                    }
-                })
-                .setNegativeButton(Localization.CANCEL, null)
-                .show();
+        int[] icons = new int[iconList.size()];
+        for (int i = 0; i < iconList.size(); i++) icons[i] = iconList.get(i);
+        final String resolvedTitle = resolveTitle(MessagesController.getInstance(currentAccount), e);
+
+        org.telegram.ui.ActionBar.BottomSheet.Builder sheet = new org.telegram.ui.ActionBar.BottomSheet.Builder(ctx, false, getResourceProvider());
+        sheet.setTitle(resolvedTitle, true);
+        sheet.setItems(opts.toArray(new CharSequence[0]), icons, (d, which) -> {
+            String sel = opts.get(which).toString();
+            if ("Sohbeti Aç".equals(sel)) {
+                openDialog(e.did);
+            } else if ("Profili Aç".equals(sel)) {
+                Bundle args = new Bundle();
+                if (e.did > 0) args.putLong("user_id", e.did);
+                else args.putLong("chat_id", -e.did);
+                presentFragment(new ProfileActivity(args));
+            } else if ("Hesap / DC Bilgi Kartı".equals(sel)) {
+                AccountInfoBottomSheet.showForDialog(ctx, currentAccount, e.did);
+            } else if ("Özel Sohbet Notu".equals(sel)) {
+                ChatNotesFragment.showNoteDialog(this, e.did, resolvedTitle, null);
+            } else if ("Yerel Profil & Hediye Editörü".equals(sel)) {
+                LocalProfileEditor.showProfileEditorDialog(this, e.did);
+            } else if ("Geçmişten Kaldır".equals(sel)) {
+                ReExteraDb db = ReExteraDb.get();
+                if (db != null) db.deleteChatVisitAsync(e.did);
+                allEntries.remove(e);
+                filteredEntries.remove(e);
+                if (listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
+                }
+            }
+        });
+        showDialog(sheet.create());
     }
 
     private static String resolveTitle(MessagesController mc, ReExteraDb.ChatVisitEntry e) {

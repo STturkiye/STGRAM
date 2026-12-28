@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.23",
+                    "Silinen Mesajlar v2 (Arama, Medya Filtresi & Özet) ve Sohbet İstatistikleri v2",
+                    "Silinen Mesajlar ekranına üst çubuk canlı arama, medya/metin filtresi, eskiden yeniye/yeniden eskiye sıralama, saf Telegram temalı Canvas Hero Banner, tek tıkla silinen mesaj özeti kopyalama ve HTML/TXT dışa aktarma aksiyonları eklendi (ayrıca 4 eski JADX ClassCastException hatası giderildi); Sohbet İstatistikleri ekranına tek tıkla rapor kopyalama ve yazar satırında ikonlu Telegram BottomSheet (Sohbeti Aç / Hesap DC Kartı / Özel Not / ID Kopyala) eklendi."
+            },
+            {
                     "13.2.2.22",
                     "Etiket Geçmişi Arama/BottomSheet, Ziyaret Geçmişi Cilası ve Konsol DB/Prune Komutları",
                     "Etiketleyenler Geçmişi ekranına canlı arama, tek tıkla toplu kopyalama ve ikonlu Telegram BottomSheet aksiyonları (Mesaja Atla / Gönderen DC Kartı / Metni Kopyala) eklendi; Sohbet Ziyaret Geçmişi satır menüsü tam ikonlu Telegram BottomSheet yapısına (DC Kartı ve Özel Not kısayollarıyla) yükseltildi; Geliştirici Konsolu'na prune, db, lab on/off ve safemode komutları eklendi."
@@ -182,7 +187,9 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
     }
 
     private View buildTimelineCard(Context ctx, String version, String title, String desc, final boolean isFirst, final boolean isLast) {
-        final int accent = isFirst ? 0xFF2ECC71 : Theme.getColor(Theme.key_featuredStickers_addButton);
+        final int accent = isFirst
+                ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4)
+                : Theme.getColor(Theme.key_featuredStickers_addButton);
         final int lineCol = Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 0.30f);
 
         LinearLayout row = new LinearLayout(ctx);

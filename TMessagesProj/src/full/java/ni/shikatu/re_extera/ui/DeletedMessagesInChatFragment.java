@@ -1,6 +1,7 @@
 package ni.shikatu.re_extera.ui;
 
 import android.content.Context;
+import android.content.DialogInterface;
 import ni.shikatu.re_extera.utils.Res;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -14,15 +15,21 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 import androidx.core.content.FileProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import java.io.File;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.GregorianCalendar;
+import java.util.Locale;
 import java.util.function.ToIntFunction;
 import ni.shikatu.re_extera.db.ReExteraDb;
 import ni.shikatu.re_extera.localization.Localization;
@@ -37,15 +44,19 @@ import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.ActionBarMenu;
+import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ArticleViewer;
 import org.telegram.ui.Cells.ChatActionCell;
@@ -67,6 +78,12 @@ import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.ThemePreviewActivity;
 
 public class DeletedMessagesInChatFragment extends BaseFragment implements ChatMessageCell.ChatMessageCellDelegate, NotificationCenter.NotificationCenterDelegate {
+    private static final int ID_MENU_SEARCH = 1;
+    private static final int ID_MENU_ACTIONS = 2;
+    private static final int FILTER_ALL = 0;
+    private static final int FILTER_MEDIA = 1;
+    private static final int FILTER_TEXT = 2;
+
     private DeletedAdapter adapter;
     private ChatAvatarContainer avatarContainer;
     private LinearLayoutManager chatLayoutManager;
@@ -77,6 +94,9 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
     private long did;
     private TextView emptyView;
     private boolean loadingMessages;
+    private String searchQuery = "";
+    private int mediaFilterMode = FILTER_ALL;
+    private boolean newestFirst = false;
     private final PhotoViewer.PhotoViewerProvider provider = new PhotoViewer.EmptyPhotoViewerProvider() { // from class: ni.shikatu.re_extera.ui.DeletedMessagesInChatFragment.1
         public PhotoViewer.PlaceProviderObject getPlaceForPhoto(MessageObject messageObject, TLRPC.FileLocation fileLocation, int index, boolean needPreview, boolean closing) {
             ChatMessageCell cell;
@@ -87,10 +107,10 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
             }
             int count = DeletedMessagesInChatFragment.this.chatListView.getChildCount();
             for (int i = 0; i < count; i++) {
-                ChatMessageCell cell2 = (ChatMessageCell) DeletedMessagesInChatFragment.this.chatListView.getChildAt(i);
-                if ((cell2 instanceof ChatMessageCell) && (message = (cell = cell2).getMessageObject()) != null && messageObject != null && message.getId() == messageObject.getId() && (imageReceiver = cell.getPhotoImage()) != null) {
+                View childView = DeletedMessagesInChatFragment.this.chatListView.getChildAt(i);
+                if ((childView instanceof ChatMessageCell) && (message = (cell = (ChatMessageCell) childView).getMessageObject()) != null && messageObject != null && message.getId() == messageObject.getId() && (imageReceiver = cell.getPhotoImage()) != null) {
                     int[] coords = new int[2];
-                    cell2.getLocationInWindow(coords);
+                    childView.getLocationInWindow(coords);
                     PhotoViewer.PlaceProviderObject object = new PhotoViewer.PlaceProviderObject();
                     object.viewX = coords[0];
                     object.viewY = coords[1];
@@ -151,14 +171,42 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
             public void onItemClick(int id) {
                 if (id == -1) {
                     DeletedMessagesInChatFragment.this.finishFragment();
+                } else if (id == ID_MENU_ACTIONS) {
+                    DeletedMessagesInChatFragment.this.showDeletedActionsSheet();
                 }
             }
         });
+        ActionBarMenu menu = this.actionBar.createMenu();
+        ActionBarMenuItem searchItem = menu.addItem(ID_MENU_SEARCH, R.drawable.outline_header_search).setIsSearchField(true).setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
+            @Override
+            public void onSearchExpand() {
+                if (DeletedMessagesInChatFragment.this.avatarContainer != null) {
+                    DeletedMessagesInChatFragment.this.avatarContainer.setVisibility(View.GONE);
+                }
+            }
+
+            @Override
+            public void onSearchCollapse() {
+                if (DeletedMessagesInChatFragment.this.avatarContainer != null) {
+                    DeletedMessagesInChatFragment.this.avatarContainer.setVisibility(View.VISIBLE);
+                }
+                DeletedMessagesInChatFragment.this.searchQuery = "";
+                DeletedMessagesInChatFragment.this.applyActiveFilter();
+            }
+
+            @Override
+            public void onTextChanged(EditText editText) {
+                DeletedMessagesInChatFragment.this.searchQuery = editText != null && editText.getText() != null ? editText.getText().toString() : "";
+                DeletedMessagesInChatFragment.this.applyActiveFilter();
+            }
+        });
+        searchItem.setSearchFieldHint("Silinen mesajlarda ara...");
+        menu.addItem(ID_MENU_ACTIONS, R.drawable.ic_ab_other);
         this.actionBar.setTitle("");
         this.avatarContainer = new ChatAvatarContainer(context, (BaseFragment) null, false, this.resourceProvider);
         this.avatarContainer.setOccupyStatusBar(!AndroidUtilities.isTablet());
         this.avatarContainer.setEnabled(false);
-        this.actionBar.addView(this.avatarContainer, 0, LayoutHelper.createFrame(-2, -1.0f, 51, 56.0f, 0.0f, 40.0f, 0.0f));
+        this.actionBar.addView(this.avatarContainer, 0, LayoutHelper.createFrame(-2, -1.0f, 51, 56.0f, 0.0f, 96.0f, 0.0f));
         updateHeader(0);
         this.contentView = new SizeNotifierFrameLayout(context) { // from class: ni.shikatu.re_extera.ui.DeletedMessagesInChatFragment.3
             public boolean dispatchTouchEvent(MotionEvent ev) {
@@ -250,11 +298,10 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
                             int tries2 = tries + 1;
                             if (tries < 20 && (prevHolder = findViewHolderForAdapterPosition(position2 - 1)) != null) {
                                 top = prevHolder.itemView.getTop();
-                                ChatMessageCell chatMessageCell2 = (ChatMessageCell) prevHolder.itemView;
-                                if (!(chatMessageCell2 instanceof ChatMessageCell)) {
+                                if (!(prevHolder.itemView instanceof ChatMessageCell)) {
                                     break;
                                 }
-                                ChatMessageCell prevCell = chatMessageCell2;
+                                ChatMessageCell prevCell = (ChatMessageCell) prevHolder.itemView;
                                 if (!prevCell.drawPinnedTop()) {
                                     break;
                                 }
@@ -311,7 +358,12 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
                 }
             }
         });
-        this.adapter = new DeletedAdapter(context, this, this.currentChat, this.currentUser, this.resourceProvider, getCurrentAccount());
+        this.adapter = new DeletedAdapter(context, this, this.currentChat, this.currentUser, this.resourceProvider, getCurrentAccount(), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                DeletedMessagesInChatFragment.this.showDeletedActionsSheet();
+            }
+        });
         this.chatListView.setAdapter(this.adapter);
         this.contentView.addView(this.chatListView, LayoutHelper.createFrame(-1, -1.0f));
         View textSelectionOverlay = this.textSelectionHelper.getOverlayView(context);
@@ -390,11 +442,178 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
             return;
         }
         this.loadingMessages = false;
+        applyActiveFilter();
+    }
+
+    private void applyActiveFilter() {
+        if (this.adapter == null) {
+            return;
+        }
+        this.adapter.applyFilter(this.searchQuery, this.mediaFilterMode, this.newestFirst);
         updateHeader(this.adapter.getMessageCount());
         if (this.emptyView != null) {
-            this.emptyView.setText(LocaleController.getString(Res.string("NoResult", R.string.NoResult)));
-            this.emptyView.setVisibility(this.adapter.getItemCount() != 0 ? 8 : 0);
+            if (this.adapter.getTotalMessageCount() > 0 && this.adapter.getMessageCount() == 0) {
+                this.emptyView.setText("Filtreyle eşleşen silinen mesaj yok.");
+                this.emptyView.setVisibility(0);
+            } else {
+                this.emptyView.setText(LocaleController.getString(Res.string("NoResult", R.string.NoResult)));
+                this.emptyView.setVisibility(this.adapter.getTotalMessageCount() != 0 ? 8 : 0);
+            }
         }
+    }
+
+    private String getMediaFilterLabel() {
+        if (this.mediaFilterMode == FILTER_MEDIA) {
+            return "Yalnızca Medya";
+        }
+        if (this.mediaFilterMode == FILTER_TEXT) {
+            return "Yalnızca Metin";
+        }
+        return "Tümü";
+    }
+
+    private void showDeletedActionsSheet() {
+        final Context ctx = getParentActivity();
+        if (ctx == null) {
+            return;
+        }
+        CharSequence[] opts = new CharSequence[]{
+                "Silinen Mesaj Özetini Panoya Kopyala",
+                "Medya Filtresi: " + getMediaFilterLabel(),
+                this.newestFirst ? "Sıralama: Yeniden Eskiye (Değiştir)" : "Sıralama: Eskiden Yeniye (Değiştir)",
+                "Sohbet / DC Bilgi Kartı",
+                "Sohbet Raporu Dışa Aktar (HTML / TXT)"
+        };
+        int[] icons = new int[]{
+                R.drawable.msg_copy,
+                R.drawable.msg_photos,
+                R.drawable.msg_calendar2,
+                R.drawable.msg_info,
+                R.drawable.msg_download
+        };
+        BottomSheet.Builder sheet = new BottomSheet.Builder(ctx, false, this.resourceProvider);
+        sheet.setTitle("Silinen Mesaj Araçları", true);
+        sheet.setItems(opts, icons, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                if (which == 0) {
+                    DeletedMessagesInChatFragment.this.copyDeletedSummary();
+                } else if (which == 1) {
+                    DeletedMessagesInChatFragment.this.showMediaFilterPicker();
+                } else if (which == 2) {
+                    DeletedMessagesInChatFragment.this.newestFirst = !DeletedMessagesInChatFragment.this.newestFirst;
+                    DeletedMessagesInChatFragment.this.applyActiveFilter();
+                } else if (which == 3) {
+                    AccountInfoBottomSheet.showForDialog(ctx, DeletedMessagesInChatFragment.this.getCurrentAccount(), DeletedMessagesInChatFragment.this.did);
+                } else if (which == 4) {
+                    ChatLogExporter.exportChatSummary(DeletedMessagesInChatFragment.this, DeletedMessagesInChatFragment.this.did);
+                }
+            }
+        });
+        showDialog(sheet.create());
+    }
+
+    private void showMediaFilterPicker() {
+        Context ctx = getParentActivity();
+        if (ctx == null) {
+            return;
+        }
+        CharSequence[] opts = new CharSequence[]{
+                "Tümü (Metin ve Medya)",
+                "Yalnızca Medyalı Mesajlar",
+                "Yalnızca Metin Mesajları"
+        };
+        int[] icons = new int[]{
+                R.drawable.msg_list,
+                R.drawable.msg_photos,
+                R.drawable.msg_edit
+        };
+        BottomSheet.Builder sheet = new BottomSheet.Builder(ctx, false, this.resourceProvider);
+        sheet.setTitle("Medya Filtresi", true);
+        sheet.setItems(opts, icons, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                DeletedMessagesInChatFragment.this.mediaFilterMode = which;
+                DeletedMessagesInChatFragment.this.applyActiveFilter();
+            }
+        });
+        showDialog(sheet.create());
+    }
+
+    private void copyDeletedSummary() {
+        if (this.adapter == null) {
+            return;
+        }
+        ArrayList<MessageObject> list = this.adapter.getItems();
+        if (list == null || list.isEmpty()) {
+            try {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.info, "Kopyalanacak silinen mesaj yok.").show();
+            } catch (Throwable ignored) {}
+            return;
+        }
+        SimpleDateFormat sdf = new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault());
+        MessagesController mc = MessagesController.getInstance(getCurrentAccount());
+        StringBuilder sb = new StringBuilder();
+        String chatName = this.currentChat != null ? this.currentChat.title
+                : (this.currentUser != null ? ContactsController.formatName(this.currentUser.first_name, this.currentUser.last_name) : ("ID " + this.did));
+        sb.append("TEStgram Silinen Mesaj Özeti · ").append(chatName).append(" (").append(list.size()).append(" mesaj)\n");
+        sb.append("----------------------------------------\n");
+        for (int i = 0; i < list.size(); i++) {
+            MessageObject m = list.get(i);
+            if (m == null || m.messageOwner == null) continue;
+            String ts = m.messageOwner.date > 0 ? sdf.format(new Date(((long) m.messageOwner.date) * 1000L)) : "";
+            String sender = resolveSenderForSummary(mc, m);
+            String text = extractMessageTextForFilter(m);
+            if (TextUtils.isEmpty(text)) {
+                text = hasMediaContent(m) ? "[Medya / Ek]" : "[İçerik yok]";
+            }
+            sb.append("[").append(ts).append("] ").append(sender).append(": ").append(text).append("\n");
+        }
+        AndroidUtilities.addToClipboard(sb.toString().trim());
+        try {
+            BulletinFactory.of(this).createCopyBulletin(list.size() + " silinen mesaj panoya kopyalandı.").show();
+        } catch (Throwable ignored) {}
+    }
+
+    private static String resolveSenderForSummary(MessagesController mc, MessageObject m) {
+        if (m == null) return "Bilinmeyen";
+        long fromId = m.getFromChatId();
+        try {
+            if (fromId > 0) {
+                TLRPC.User u = mc.getUser(fromId);
+                if (u != null) {
+                    String n = ContactsController.formatName(u.first_name, u.last_name);
+                    if (!TextUtils.isEmpty(n)) return n;
+                }
+            } else if (fromId < 0) {
+                TLRPC.Chat c = mc.getChat(-fromId);
+                if (c != null && !TextUtils.isEmpty(c.title)) return c.title;
+            }
+        } catch (Throwable ignored) {}
+        return m.isOutOwner() ? "Siz" : ("ID " + fromId);
+    }
+
+    private static boolean hasMediaContent(MessageObject m) {
+        return m != null && m.messageOwner != null && m.messageOwner.media != null
+                && !(m.messageOwner.media instanceof TLRPC.TL_messageMediaEmpty);
+    }
+
+    private static String extractMessageTextForFilter(MessageObject m) {
+        if (m == null) return "";
+        StringBuilder sb = new StringBuilder();
+        if (m.messageOwner != null && !TextUtils.isEmpty(m.messageOwner.message)) {
+            sb.append(m.messageOwner.message);
+        } else if (!TextUtils.isEmpty(m.caption)) {
+            sb.append(m.caption);
+        } else if (!TextUtils.isEmpty(m.messageText)) {
+            sb.append(m.messageText);
+        }
+        String docName = m.getDocumentName();
+        if (!TextUtils.isEmpty(docName)) {
+            if (sb.length() > 0) sb.append(" ");
+            sb.append("[").append(docName).append("]");
+        }
+        return sb.toString().trim();
     }
 
     private void updateHeader(int messageCount) {
@@ -505,8 +724,8 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
         }
         int count = this.chatListView.getChildCount();
         for (int i = 0; i < count; i++) {
-            ChatMessageCell cell2 = (ChatMessageCell) this.chatListView.getChildAt(i);
-            if ((cell2 instanceof ChatMessageCell) && (messageObject = (cell = cell2).getMessageObject()) != null) {
+            View childView = this.chatListView.getChildAt(i);
+            if ((childView instanceof ChatMessageCell) && (messageObject = (cell = (ChatMessageCell) childView).getMessageObject()) != null) {
                 if (messageObject.isVoice() || messageObject.isMusic()) {
                     cell.updateButtonState(false, true, false);
                 } else if (messageObject.isRoundVideo()) {
@@ -528,8 +747,8 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
         }
         int count = this.chatListView.getChildCount();
         for (int i = 0; i < count; i++) {
-            ChatMessageCell cell2 = (ChatMessageCell) this.chatListView.getChildAt(i);
-            if ((cell2 instanceof ChatMessageCell) && (playing = (cell = cell2).getMessageObject()) != null && playing.getId() == mid.intValue()) {
+            View childView = this.chatListView.getChildAt(i);
+            if ((childView instanceof ChatMessageCell) && (playing = (cell = (ChatMessageCell) childView).getMessageObject()) != null && playing.getId() == mid.intValue()) {
                 MessageObject player = MediaController.getInstance().getPlayingMessageObject();
                 if (player != null) {
                     playing.audioProgress = player.audioProgress;
@@ -941,25 +1160,36 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
     /* JADX INFO: Access modifiers changed from: private */
     static class DeletedAdapter extends RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder> {
         private static final int VIEW_TYPE_DATE = 1;
+        private static final int VIEW_TYPE_HERO = 2;
         private static final int VIEW_TYPE_MESSAGE = 0;
         private final Context context;
         private final int currentAccount;
         private final TLRPC.Chat currentChat;
         private final TLRPC.User currentUser;
         private final ChatMessageCell.ChatMessageCellDelegate delegate;
+        private final View.OnClickListener heroClickListener;
         private int loadGeneration;
         private final Theme.ResourcesProvider resourcesProvider;
+        private final ArrayList<MessageObject> allItems = new ArrayList<>();
         private final ArrayList<MessageObject> items = new ArrayList<>();
         private final ArrayList<MessageObject> rows = new ArrayList<>();
+        private String activeQuery = "";
+        private int activeMediaFilter = FILTER_ALL;
+        private boolean activeNewestFirst = false;
 
-        DeletedAdapter(Context context, ChatMessageCell.ChatMessageCellDelegate delegate, TLRPC.Chat currentChat, TLRPC.User currentUser, Theme.ResourcesProvider resourcesProvider, int currentAccount) {
+        DeletedAdapter(Context context, ChatMessageCell.ChatMessageCellDelegate delegate, TLRPC.Chat currentChat, TLRPC.User currentUser, Theme.ResourcesProvider resourcesProvider, int currentAccount, View.OnClickListener heroClickListener) {
             this.context = context;
             this.delegate = delegate;
             this.currentChat = currentChat;
             this.currentUser = currentUser;
             this.resourcesProvider = resourcesProvider;
             this.currentAccount = currentAccount;
+            this.heroClickListener = heroClickListener;
             setHasStableIds(true);
+        }
+
+        private boolean hasHero() {
+            return !this.allItems.isEmpty();
         }
 
         ArrayList<MessageObject> getItems() {
@@ -970,11 +1200,51 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
             return this.items.size();
         }
 
+        int getTotalMessageCount() {
+            return this.allItems.size();
+        }
+
+        void applyFilter(String query, int mediaFilterMode, boolean newestFirst) {
+            this.activeQuery = query != null ? query.trim() : "";
+            this.activeMediaFilter = mediaFilterMode;
+            this.activeNewestFirst = newestFirst;
+            String qLower = this.activeQuery.toLowerCase(Locale.ROOT);
+            MessagesController mc = MessagesController.getInstance(this.currentAccount);
+            ArrayList<MessageObject> filtered = new ArrayList<>();
+            for (int i = 0; i < this.allItems.size(); i++) {
+                MessageObject m = this.allItems.get(i);
+                boolean hasMedia = DeletedMessagesInChatFragment.hasMediaContent(m);
+                if (mediaFilterMode == FILTER_MEDIA && !hasMedia) {
+                    continue;
+                }
+                if (mediaFilterMode == FILTER_TEXT && hasMedia) {
+                    continue;
+                }
+                if (!qLower.isEmpty()) {
+                    String txt = DeletedMessagesInChatFragment.extractMessageTextForFilter(m).toLowerCase(Locale.ROOT);
+                    String sender = DeletedMessagesInChatFragment.resolveSenderForSummary(mc, m).toLowerCase(Locale.ROOT);
+                    if (!txt.contains(qLower) && !sender.contains(qLower)) {
+                        continue;
+                    }
+                }
+                filtered.add(m);
+            }
+            if (newestFirst) {
+                Collections.reverse(filtered);
+            }
+            this.items.clear();
+            this.items.addAll(filtered);
+            this.rows.clear();
+            this.rows.addAll(buildRows(filtered));
+            notifyDataSetChanged();
+        }
+
         int findPositionByMessageId(int messageId) {
+            int offset = hasHero() ? 1 : 0;
             for (int i = 0; i < this.rows.size(); i++) {
                 MessageObject row = this.rows.get(i);
                 if (!row.isDateObject && row.getId() == messageId) {
-                    return i;
+                    return i + offset;
                 }
             }
             return -1;
@@ -1024,6 +1294,8 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
             if (currentGeneration != this.loadGeneration) {
                 return;
             }
+            this.allItems.clear();
+            this.allItems.addAll(loadedItems);
             this.items.clear();
             this.items.addAll(loadedItems);
             this.rows.clear();
@@ -1067,7 +1339,11 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
         }
 
         public long getItemId(int position) {
-            MessageObject row = this.rows.get(position);
+            if (hasHero() && position == 0) {
+                return -2000000000L;
+            }
+            int rowIdx = hasHero() ? position - 1 : position;
+            MessageObject row = this.rows.get(rowIdx);
             if (row.isDateObject) {
                 return (-1000000000) - ((long) row.messageOwner.date);
             }
@@ -1075,14 +1351,23 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
         }
 
         public int getItemCount() {
-            return this.rows.size();
+            return this.rows.size() + (hasHero() ? 1 : 0);
         }
 
         public int getItemViewType(int i) {
-            return this.rows.get(i).isDateObject ? 1 : 0;
+            if (hasHero() && i == 0) {
+                return VIEW_TYPE_HERO;
+            }
+            int rowIdx = hasHero() ? i - 1 : i;
+            return this.rows.get(rowIdx).isDateObject ? 1 : 0;
         }
 
         public androidx.recyclerview.widget.RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+            if (viewType == VIEW_TYPE_HERO) {
+                FrameLayout heroWrap = new FrameLayout(this.context);
+                heroWrap.setLayoutParams(new RecyclerView.LayoutParams(-1, -2));
+                return new RecyclerListView.Holder(heroWrap);
+            }
             android.view.View chatMessageCell;
             if (viewType == 1) {
                 chatMessageCell = new ChatActionCell(this.context, false, this.resourcesProvider);
@@ -1096,9 +1381,44 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
         }
 
         public void onBindViewHolder(androidx.recyclerview.widget.RecyclerView.ViewHolder holder, int position) {
+            if (hasHero() && position == 0) {
+                FrameLayout heroWrap = (FrameLayout) holder.itemView;
+                heroWrap.removeAllViews();
+                int mediaCount = 0;
+                for (int i = 0; i < this.allItems.size(); i++) {
+                    if (DeletedMessagesInChatFragment.hasMediaContent(this.allItems.get(i))) {
+                        mediaCount++;
+                    }
+                }
+                boolean filtered = !this.activeQuery.isEmpty() || this.activeMediaFilter != FILTER_ALL;
+                String title = filtered
+                        ? (this.items.size() + " / " + this.allItems.size() + " Silinen Mesaj")
+                        : (this.allItems.size() + " Silinen Mesaj Korunuyor");
+                StringBuilder sub = new StringBuilder();
+                sub.append(mediaCount).append(" medya · ");
+                sub.append(this.activeNewestFirst ? "Yeniden eskiye" : "Eskiden yeniye");
+                if (!this.activeQuery.isEmpty()) {
+                    sub.append(" · Ara: \"").append(this.activeQuery).append("\"");
+                }
+                View banner = StgramDrawables.createHeroBanner(
+                        this.context,
+                        StgramDrawables.ICON_SHIELD,
+                        title,
+                        sub.toString(),
+                        "SİLİNEN ARŞİV",
+                        0,
+                        0
+                );
+                if (this.heroClickListener != null) {
+                    banner.setOnClickListener(this.heroClickListener);
+                }
+                heroWrap.addView(banner, LayoutHelper.createFrame(-1, -2));
+                return;
+            }
+            int rowIdx = hasHero() ? position - 1 : position;
             boolean pinnedBottom;
             boolean pinnedTop;
-            MessageObject current = this.rows.get(position);
+            MessageObject current = this.rows.get(rowIdx);
             if (current.isDateObject) {
                 ChatActionCell chatActionCell = (ChatActionCell) holder.itemView;
                 if (chatActionCell instanceof ChatActionCell) {
@@ -1108,20 +1428,20 @@ public class DeletedMessagesInChatFragment extends BaseFragment implements ChatM
                     return;
                 }
             }
-            if (position >= this.rows.size() - 1) {
+            if (rowIdx >= this.rows.size() - 1) {
                 pinnedBottom = false;
             } else {
-                MessageObject next = this.rows.get(position + 1);
+                MessageObject next = this.rows.get(rowIdx + 1);
                 if (next.isDateObject) {
                     next = null;
                 }
                 boolean pinnedBottom2 = isSameGroup(current, next);
                 pinnedBottom = pinnedBottom2;
             }
-            if (position <= 0) {
+            if (rowIdx <= 0) {
                 pinnedTop = false;
             } else {
-                MessageObject prev = this.rows.get(position - 1);
+                MessageObject prev = this.rows.get(rowIdx - 1);
                 if (prev.isDateObject) {
                     prev = null;
                 }

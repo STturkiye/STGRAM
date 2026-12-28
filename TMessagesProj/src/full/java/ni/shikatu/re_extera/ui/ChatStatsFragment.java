@@ -8,18 +8,23 @@ import java.util.List;
 import ni.shikatu.re_extera.db.ReExteraDb;
 import ni.shikatu.re_extera.localization.Localization;
 import ni.shikatu.re_extera.settings.newui.BasePreferencesActivityExtended;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 
 public class ChatStatsFragment extends BasePreferencesActivityExtended {
     private static final int ID_CLEAR = 100001;
+    private static final int ID_COPY_REPORT = 100002;
+    private static final int ID_EXPORT_CHAT = 100003;
     private static final int ID_DIALOG_BASE = 200000;
     private static final int ID_SENDER_BASE = 300000;
 
@@ -104,6 +109,12 @@ public class ChatStatsFragment extends BasePreferencesActivityExtended {
             }
         }
 
+        items.add(UItem.asHeader("Rapor ve İşlemler"));
+        items.add(UItem.asButton(ID_COPY_REPORT, R.drawable.msg_copy, "İstatistik Raporunu Panoya Kopyala", totalMsgs + " msj"));
+        if (dialogId != 0L) {
+            items.add(UItem.asButton(ID_EXPORT_CHAT, R.drawable.msg_download, "Sohbet Raporu Dışa Aktar (HTML / TXT)"));
+        }
+
         if (!senders.isEmpty()) {
             String header = dialogId == 0L
                     ? "En Çok Yazanlar (Genel · " + totalMsgs + " mesaj)"
@@ -123,8 +134,8 @@ public class ChatStatsFragment extends BasePreferencesActivityExtended {
                 }
             }
             items.add(UItem.asShadow(totalSpam > 0
-                    ? "Toplam " + totalSpam + " hızlı seri / tekrar spam sinyali algılandı."
-                    : "Henüz spam / tekrar sinyali algılanmadı."));
+                    ? "Toplam " + totalSpam + " hızlı seri / tekrar spam sinyali algılandı. Yazar satırına dokunarak Hesap/DC kartı veya özel not açabilirsiniz."
+                    : "Henüz spam / tekrar sinyali algılanmadı. Yazar satırına dokunarak Hesap/DC kartı veya özel not açabilirsiniz."));
         }
 
         if (dialogId == 0L && !dialogs.isEmpty()) {
@@ -181,6 +192,14 @@ public class ChatStatsFragment extends BasePreferencesActivityExtended {
 
     @Override
     public void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id == ID_COPY_REPORT) {
+            copyStatsReport();
+            return;
+        }
+        if (item.id == ID_EXPORT_CHAT && dialogId != 0L) {
+            ChatLogExporter.exportChatSummary(this, dialogId);
+            return;
+        }
         if (item.id == ID_CLEAR) {
             new AlertDialog.Builder(getParentActivity())
                     .setTitle(Localization.CLEAR_HISTORY)
@@ -207,12 +226,99 @@ public class ChatStatsFragment extends BasePreferencesActivityExtended {
         }
         int sIdx = item.id - ID_SENDER_BASE;
         if (sIdx >= 0 && sIdx < senders.size()) {
-            long sid = senders.get(sIdx).senderId;
-            if (DialogObject.isUserDialog(sid)) {
-                Bundle args = new Bundle();
-                args.putLong("user_id", sid);
-                presentFragment(new ChatActivity(args));
+            showSenderActions(senders.get(sIdx));
+        }
+    }
+
+    private void copyStatsReport() {
+        MessagesController mc = MessagesController.getInstance(currentAccount);
+        int totalMsgs = 0;
+        int totalSpam = 0;
+        for (ReExteraDb.ChatStatEntry s : senders) {
+            totalMsgs += s.msgCount;
+            totalSpam += s.spamHits;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("TEStgram Sohbet İstatistik Raporu");
+        if (dialogId != 0L) {
+            sb.append(" · ").append(resolveDialogTitle(mc, dialogId));
+        } else {
+            sb.append(" · Genel");
+        }
+        sb.append("\nToplam Mesaj: ").append(totalMsgs)
+                .append(" | Yazar: ").append(senders.size())
+                .append(" | Spam Sinyali: ").append(totalSpam).append("\n\n");
+        if (!senders.isEmpty()) {
+            sb.append("En Çok Yazanlar:\n");
+            for (int i = 0; i < senders.size(); i++) {
+                ReExteraDb.ChatStatEntry s = senders.get(i);
+                String name = resolveSenderName(mc, s);
+                int pct = totalMsgs > 0 ? Math.max(1, (s.msgCount * 100) / totalMsgs) : 0;
+                sb.append(i + 1).append(". ").append(name)
+                        .append(" — ").append(s.msgCount).append(" mesaj (%").append(pct).append(")");
+                if (s.mediaCount > 0) sb.append(", ").append(s.mediaCount).append(" medya");
+                if (s.spamHits > 0) sb.append(", ").append(s.spamHits).append(" spam");
+                sb.append("\n");
             }
         }
+        if (dialogId == 0L && !dialogs.isEmpty()) {
+            sb.append("\nEn Aktif Sohbetler:\n");
+            for (int i = 0; i < dialogs.size(); i++) {
+                ReExteraDb.DialogStatEntry d = dialogs.get(i);
+                sb.append(i + 1).append(". ").append(resolveDialogTitle(mc, d.did))
+                        .append(" — ").append(d.totalMessages).append(" msj, ")
+                        .append(d.uniqueSenders).append(" kişi");
+                if (d.totalSpam > 0) sb.append(", ").append(d.totalSpam).append(" spam");
+                sb.append("\n");
+            }
+        }
+        AndroidUtilities.addToClipboard(sb.toString().trim());
+        try {
+            BulletinFactory.of(this).createCopyBulletin("İstatistik raporu panoya kopyalandı.").show();
+        } catch (Throwable ignored) {}
+    }
+
+    private void showSenderActions(final ReExteraDb.ChatStatEntry s) {
+        final Context ctx = getParentActivity();
+        if (ctx == null || s == null) return;
+        final MessagesController mc = MessagesController.getInstance(currentAccount);
+        final String name = resolveSenderName(mc, s);
+        CharSequence[] opts = {
+                "Sohbeti Aç",
+                "Hesap / DC Bilgi Kartı",
+                "Özel Not Ekle / Düzenle",
+                "Kullanıcı ID Kopyala (" + s.senderId + ")"
+        };
+        int[] icons = {
+                R.drawable.msg_discussion,
+                R.drawable.msg_info,
+                R.drawable.msg_edit,
+                R.drawable.msg_copy
+        };
+        BottomSheet.Builder sheet = new BottomSheet.Builder(ctx, false, getResourceProvider());
+        sheet.setTitle(name + " · " + s.msgCount + " mesaj", true);
+        sheet.setItems(opts, icons, (d, which) -> {
+            if (which == 0) {
+                Bundle args = new Bundle();
+                if (DialogObject.isUserDialog(s.senderId)) {
+                    args.putLong("user_id", s.senderId);
+                } else if (DialogObject.isChatDialog(s.senderId)) {
+                    args.putLong("chat_id", -s.senderId);
+                } else {
+                    return;
+                }
+                presentFragment(new ChatActivity(args));
+            } else if (which == 1) {
+                AccountInfoBottomSheet.showForDialog(ctx, currentAccount, s.senderId);
+            } else if (which == 2) {
+                ChatNotesFragment.showNoteDialog(this, s.senderId, name, null);
+            } else if (which == 3) {
+                AndroidUtilities.addToClipboard(String.valueOf(s.senderId));
+                try {
+                    BulletinFactory.of(this).createCopyBulletin("ID kopyalandı: " + s.senderId).show();
+                } catch (Throwable ignored) {}
+            }
+        });
+        showDialog(sheet.create());
     }
 }

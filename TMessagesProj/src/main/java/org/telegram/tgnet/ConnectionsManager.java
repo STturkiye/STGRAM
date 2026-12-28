@@ -790,6 +790,17 @@ public class ConnectionsManager extends BaseController {
             packageId = "";
         }
 
+        try {
+            String[] spoof = com.exteragram.messenger.plugins.PluginsController.getDevSpoofIdentity(deviceModel, systemVersion, appVersion, langCode);
+            if (spoof != null && spoof.length >= 4) {
+                deviceModel = spoof[0];
+                systemVersion = spoof[1];
+                appVersion = spoof[2];
+                langCode = spoof[3];
+            }
+        } catch (Throwable ignore) {
+
+        }
         native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
         checkConnection();
     }

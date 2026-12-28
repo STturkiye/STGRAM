@@ -2016,6 +2016,66 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun isDevVoipHudEnabled(): Boolean {
+            return try {
+                !ni.shikatu.re_extera.utils.SafeModeGuard.isSafeModeActive() &&
+                        ni.shikatu.re_extera.settings.Settings.getDevVoipHud()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
+        fun isDevVoipForceRelay(): Boolean {
+            return try {
+                !ni.shikatu.re_extera.utils.SafeModeGuard.isSafeModeActive() &&
+                        ni.shikatu.re_extera.settings.Settings.getDevVoipForceRelay()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JvmStatic
+        fun attachVoipInspectorOverlay(context: android.content.Context?, container: android.view.ViewGroup?) {
+            try {
+                ni.shikatu.re_extera.dev.CallInspectorOverlay.attachTo(context, container)
+            } catch (_: Throwable) {
+            }
+        }
+
+        @JvmStatic
+        fun detachVoipInspectorOverlay(container: android.view.ViewGroup?) {
+            try {
+                ni.shikatu.re_extera.dev.CallInspectorOverlay.detachFrom(container)
+            } catch (_: Throwable) {
+            }
+        }
+
+        @JvmStatic
+        fun getDevDcWorkerMultiplier(): Int {
+            return try {
+                if (ni.shikatu.re_extera.utils.SafeModeGuard.isSafeModeActive()) 1
+                else ni.shikatu.re_extera.settings.Settings.getDevDcWorkerMultiplier()
+            } catch (_: Throwable) {
+                1
+            }
+        }
+
+        @JvmStatic
+        fun getDevSpoofIdentity(
+            deviceModel: String?,
+            systemVersion: String?,
+            appVersion: String?,
+            langCode: String?
+        ): Array<String>? {
+            return try {
+                ni.shikatu.re_extera.dev.ClientSpooferSheet.resolveIdentity(deviceModel, systemVersion, appVersion, langCode)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        @JvmStatic
         fun runOnPluginsQueue(runnable: Runnable) {
             if (Utilities.pluginsQueue == null || !Utilities.pluginsQueue.isAlive) {
                 synchronized(PluginsController::class.java) {

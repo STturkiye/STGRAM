@@ -399,5 +399,38 @@ class PluginsController private constructor() : PluginsHooks {
         @JvmStatic
         fun preserveOneTimeUpdates(updates: List<org.telegram.tgnet.TLRPC.Update>?) {
         }
+
+        @JvmStatic
+        fun isDevVoipHudEnabled(): Boolean {
+            return false
+        }
+
+        @JvmStatic
+        fun isDevVoipForceRelay(): Boolean {
+            return false
+        }
+
+        @JvmStatic
+        fun attachVoipInspectorOverlay(context: android.content.Context?, container: android.view.ViewGroup?) {
+        }
+
+        @JvmStatic
+        fun detachVoipInspectorOverlay(container: android.view.ViewGroup?) {
+        }
+
+        @JvmStatic
+        fun getDevDcWorkerMultiplier(): Int {
+            return 1
+        }
+
+        @JvmStatic
+        fun getDevSpoofIdentity(
+            deviceModel: String?,
+            systemVersion: String?,
+            appVersion: String?,
+            langCode: String?
+        ): Array<String>? {
+            return null
+        }
     }
 }

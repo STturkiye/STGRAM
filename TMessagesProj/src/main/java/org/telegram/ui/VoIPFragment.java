@@ -432,6 +432,9 @@ public class VoIPFragment implements
         wm.addView(windowView, layoutParams);
         View view = fragment.createView(activity);
         windowView.addView(view);
+        if (com.exteragram.messenger.plugins.PluginsController.isDevVoipHudEnabled()) {
+            com.exteragram.messenger.plugins.PluginsController.attachVoipInspectorOverlay(activity, windowView);
+        }
 
         if (transitionFromPip) {
             fragment.enterTransitionProgress = 0f;
@@ -565,6 +568,7 @@ public class VoIPFragment implements
             addPeopleSheet.dismiss();
             addPeopleSheet = null;
         }
+        com.exteragram.messenger.plugins.PluginsController.detachVoipInspectorOverlay(windowView);
     }
 
     @Override

@@ -4,6 +4,7 @@ import de.robv.android.xposed.XC_MethodHook;
 import ni.shikatu.re_extera.Defaults;
 import ni.shikatu.re_extera.Main;
 import ni.shikatu.re_extera.db.ReExteraDb;
+import ni.shikatu.re_extera.dev.PacketRingBuffer;
 import ni.shikatu.re_extera.settings.Settings;
 import ni.shikatu.re_extera.utils.AccountUtils;
 import ni.shikatu.re_extera.utils.CompatQueues;
@@ -43,6 +44,23 @@ public class SendRequest extends XC_MethodHook {
             int currentAccount = AccountUtils.getCurrentAccount(param.thisObject);
             org.telegram.tgnet.TLObject request = (org.telegram.tgnet.TLObject) param.args[0];
             if (Main.ignoredRequests.remove(request)) {
+                PacketRingBuffer.record(currentAccount, request, PacketRingBuffer.STATUS_SENT);
+                return;
+            }
+            if (PacketRingBuffer.isDropped(request)) {
+                PacketRingBuffer.record(currentAccount, request, PacketRingBuffer.STATUS_TEST_DROPPED);
+                RequestDelegate dropDelegate = param.args.length > 1 && param.args[1] instanceof RequestDelegate ? (RequestDelegate) param.args[1] : null;
+                if (dropDelegate != null) {
+                    final TLRPC.TL_error err = new TLRPC.TL_error();
+                    err.code = 400;
+                    err.text = "STGRAM_TEST_DROPPED";
+                    try {
+                        CompatQueues.postStage(() -> {
+                            try { dropDelegate.run(null, err); } catch (Throwable ignored) {}
+                        });
+                    } catch (Throwable ignored) {}
+                }
+                param.setResult((Object) null);
                 return;
             }
             if (request instanceof TL_account.updateStatus) {
@@ -52,10 +70,12 @@ public class SendRequest extends XC_MethodHook {
                 }
             }
             if (request instanceof TL_account.updateEmojiStatus && isPremium.isEnabledForAccount(currentAccount)) {
+                PacketRingBuffer.record(currentAccount, request, PacketRingBuffer.STATUS_GHOST_BLOCKED);
                 handleLocalEmojiStatus(param, currentAccount, (TL_account.updateEmojiStatus) request);
                 return;
             }
             if (request instanceof TL_account.updateColor && isPremium.isEnabledForAccount(currentAccount)) {
+                PacketRingBuffer.record(currentAccount, request, PacketRingBuffer.STATUS_GHOST_BLOCKED);
                 TL_account.updateColor colReq = (TL_account.updateColor) request;
                 isPremium.cacheLocalColor(currentAccount, colReq.for_profile, colReq.color);
                 RequestDelegate delegate = param.args.length > 1 && param.args[1] instanceof RequestDelegate ? (RequestDelegate) param.args[1] : null;
@@ -70,16 +90,21 @@ public class SendRequest extends XC_MethodHook {
                 return;
             }
             if (Settings.getReadOnInteract() && isInteractionRequest(request)) {
+                PacketRingBuffer.record(currentAccount, request, PacketRingBuffer.STATUS_SENT);
                 dispatchReadOnInteract(currentAccount, request);
                 return;
             }
             if (Defaults.readingRequests.contains(request.getClass())) {
-                applyReadingPolicy(param, currentAccount, request);
+                boolean blocked = applyReadingPolicy(param, currentAccount, request);
+                PacketRingBuffer.record(currentAccount, request, blocked ? PacketRingBuffer.STATUS_GHOST_BLOCKED : PacketRingBuffer.STATUS_SENT);
                 return;
             }
             if (Defaults.typingRequests.contains(request.getClass())) {
-                applyTypingPolicy(param, currentAccount, request);
+                boolean blocked = applyTypingPolicy(param, currentAccount, request);
+                PacketRingBuffer.record(currentAccount, request, blocked ? PacketRingBuffer.STATUS_GHOST_BLOCKED : PacketRingBuffer.STATUS_SENT);
+                return;
             } else if (Defaults.storiesRequests.contains(request.getClass()) && (Settings.getNoReadStoriesWithGhost() || ni.shikatu.re_extera.hooks.storyviewer.StoryViewerHook.isStoryGhostSession())) {
+                PacketRingBuffer.record(currentAccount, request, PacketRingBuffer.STATUS_GHOST_BLOCKED);
                 RequestDelegate onCompleteOrig = param.args.length > 1 && param.args[1] instanceof RequestDelegate ? (RequestDelegate) param.args[1] : null;
                 if (onCompleteOrig != null) {
                     try {
@@ -91,7 +116,9 @@ public class SendRequest extends XC_MethodHook {
                     } catch (Throwable ignored) {}
                 }
                 param.setResult((Object) null);
+                return;
             }
+            PacketRingBuffer.record(currentAccount, request, PacketRingBuffer.STATUS_SENT);
         } catch (Throwable t) {
             Main.log("SendRequest.beforeHookedMethod error: %s", t.getMessage());
         }
@@ -208,7 +235,7 @@ public class SendRequest extends XC_MethodHook {
         return 0;
     }
 
-    private void applyReadingPolicy(XC_MethodHook.MethodHookParam param, int currentAccount, TLObject request) {
+    private boolean applyReadingPolicy(XC_MethodHook.MethodHookParam param, int currentAccount, TLObject request) {
         long dialogId = getDialogIdFromRequest(request);
         int status = dialogId != 0 ? ReExteraDb.get().getDialogReading(dialogId) : currentReadingStatus;
         boolean shouldBlock = false;
@@ -275,9 +302,10 @@ public class SendRequest extends XC_MethodHook {
                 MessageUtils.forceUpdateAllVisibleViews(currentAccount, dialogId);
             }
         }
+        return shouldBlock;
     }
 
-    private void applyTypingPolicy(XC_MethodHook.MethodHookParam param, int currentAccount, TLObject request) {
+    private boolean applyTypingPolicy(XC_MethodHook.MethodHookParam param, int currentAccount, TLObject request) {
         long dialogId = getDialogIdFromRequest(request);
         int status = dialogId != 0 ? ReExteraDb.get().getDialogTyping(dialogId) : currentTypingStatus;
         boolean shouldBlock = false;
@@ -308,5 +336,6 @@ public class SendRequest extends XC_MethodHook {
             }
             param.setResult((Object) null);
         }
+        return shouldBlock;
     }
 }

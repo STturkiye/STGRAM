@@ -15,10 +15,15 @@ import java.net.URL;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Locale;
+import ni.shikatu.re_extera.dev.ClientSpooferSheet;
+import ni.shikatu.re_extera.dev.DcBenchmarkFragment;
+import ni.shikatu.re_extera.dev.MtprotoSnifferFragment;
+import ni.shikatu.re_extera.dev.PacketRingBuffer;
 import ni.shikatu.re_extera.hooks.userconfig.isPremium;
 import ni.shikatu.re_extera.settings.Settings;
 import ni.shikatu.re_extera.settings.newui.BasePreferencesActivityExtended;
 import ni.shikatu.re_extera.utils.GhostMenuHelper;
+import ni.shikatu.re_extera.utils.SettingsRegistryHelper;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
@@ -39,6 +44,11 @@ import org.telegram.ui.Components.UniversalAdapter;
  */
 public class DevToolsFragment extends BasePreferencesActivityExtended {
     private static final int ID_HERO = 90010;
+    private static final int ID_DEV_VOIP_HUD = 30;
+    private static final int ID_DEV_VOIP_RELAY = 31;
+    private static final int ID_DEV_SNIFFER = 32;
+    private static final int ID_DEV_DC_BENCH = 33;
+    private static final int ID_DEV_SPOOF = 34;
     private static final int ID_MINI_UTILITY = 20;
     private static final int ID_MINI_TEXT_TOOLS = 21;
     private static final int ID_SAFE_MODE_STATUS = 22;
@@ -79,6 +89,19 @@ public class DevToolsFragment extends BasePreferencesActivityExtended {
             )).setTransparent(true));
         }
 
+        items.add(UItem.asHeader("Geliştirici ve Açık Test Müfettişi"));
+        UItem voipHudItem = UItem.asCheck(ID_DEV_VOIP_HUD, "VoIP P2P Arama Müfettişi (HUD)").setChecked(Settings.getDevVoipHud());
+        SettingsRegistryHelper.addLinkAliasForOption("dev_inspector", this, voipHudItem);
+        items.add(voipHudItem);
+        items.add(UItem.asCheck(ID_DEV_VOIP_RELAY, "Aramalarda P2P Kes (Relay Zorla)").setChecked(Settings.getDevVoipForceRelay()));
+        String snifferVal = Settings.getDevSnifferEnabled()
+                ? ("AKTİF · " + PacketRingBuffer.size() + " paket")
+                : "Kapalı";
+        items.add(UItem.asButton(ID_DEV_SNIFFER, R.drawable.msg_log, "Canlı MTProto Paket Koklayıcısı", snifferVal));
+        items.add(UItem.asButton(ID_DEV_DC_BENCH, R.drawable.msg_speed, "DC Gecikme Matrisi ve Hız Testi", Settings.getDevDcWorkerMultiplier() + "x"));
+        items.add(UItem.asButton(ID_DEV_SPOOF, R.drawable.msg_settings, "Oturum İstemci Kimliği Simülatörü", ClientSpooferSheet.getActiveProfileLabel()));
+        items.add(UItem.asShadow("VoIP telemetri HUD'u, canlı RAM MTProto koklayıcı, DC1–DC5 TCP ping matrisi ve TL_initConnection kimlik testi. Güvenli Mod açıkken tüm müfettiş kancaları otomatik kapanır."));
+
         items.add(UItem.asHeader("Mini Araçlar (Tek Çatı)"));
         items.add(UItem.asButton(ID_MINI_UTILITY, R.drawable.msg_calculator, "Sohbet Araç Kutusu", "Hesap / Zaman / Parola / UUID"));
         items.add(UItem.asButton(ID_MINI_TEXT_TOOLS, R.drawable.msg_log, "Metin ve Geliştirici Araçları", "Analiz / Base64 / SHA-256"));
@@ -99,7 +122,7 @@ public class DevToolsFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(ID_BOT_TEST, R.drawable.msg_bot, "Telegram Bot API Testi (getMe)"));
         items.add(UItem.asButton(ID_PING_TEST, R.drawable.msg_stats, "Telegram Sunucu Gecikme Ölçümü (Ping)"));
         items.add(UItem.asButton(ID_COPY_DIAG, R.drawable.msg_copy, "Tam Tanı Raporunu Kopyala"));
-        items.add(UItem.asShadow("Desteklenen komutlar: help, status, ghost on/off, premium on/off, accounts, sig, ping, bot <TOKEN> getMe"));
+        items.add(UItem.asShadow("Desteklenen komutlar: help, status, voip, sniffer, dcping, drop <rpc>, spoof reset, ghost on/off, lab on/off, db, prune, safemode, ping, bot <TOKEN> getMe"));
 
         items.add(UItem.asHeader("Sistem ve İmza Bilgisi"));
         items.add(UItem.asButton(ID_INFO_DEVICE, R.drawable.msg_info, "Cihaz / Android", Build.MODEL + " (API " + Build.VERSION.SDK_INT + ")"));
@@ -112,6 +135,31 @@ public class DevToolsFragment extends BasePreferencesActivityExtended {
     @Override
     public void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
+            case ID_DEV_VOIP_HUD: {
+                boolean next = !Settings.getDevVoipHud();
+                Settings.setDevVoipHud(next);
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                showInfo(next ? "VoIP arama müfettişi HUD'u aktif." : "VoIP arama müfettişi HUD'u kapatıldı.");
+                break;
+            }
+            case ID_DEV_VOIP_RELAY: {
+                boolean next = !Settings.getDevVoipForceRelay();
+                Settings.setDevVoipForceRelay(next);
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                showInfo(next ? "Aramalarda P2P kapalı (Relay zorlanacak)." : "Normal P2P arama moduna dönüldü.");
+                break;
+            }
+            case ID_DEV_SNIFFER:
+                presentFragment(new MtprotoSnifferFragment());
+                break;
+            case ID_DEV_DC_BENCH:
+                presentFragment(new DcBenchmarkFragment());
+                break;
+            case ID_DEV_SPOOF:
+                ClientSpooferSheet.show(this, () -> {
+                    if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                });
+                break;
             case ID_MINI_UTILITY:
                 ChatUtilityBox.showStandalone(this);
                 break;
@@ -261,7 +309,53 @@ public class DevToolsFragment extends BasePreferencesActivityExtended {
         String lower = raw.toLowerCase(Locale.ROOT);
         int acc = getCurrentAccount();
         if (lower.equals("help")) {
-            setOutput("Komutlar: help | status | ghost on/off | lab on/off | premium on/off | db | prune | safemode | accounts | sig | ping | bot <token> getMe");
+            setOutput("Komutlar: help | status | voip | sniffer | dcping | drop <rpc> | spoof reset | ghost on/off | lab on/off | db | prune | safemode | ping | bot <token> getMe");
+        } else if (lower.equals("voip") || lower.equals("voip on") || lower.equals("voip off")) {
+            boolean next = lower.equals("voip") ? !Settings.getDevVoipHud() : lower.endsWith("on");
+            Settings.setDevVoipHud(next);
+            setOutput("VoIP P2P HUD -> " + (next ? "AÇIK" : "KAPALI") + " · RelayZorla=" + (Settings.getDevVoipForceRelay() ? "AÇIK" : "KAPALI"));
+        } else if (lower.equals("voip relay")) {
+            boolean next = !Settings.getDevVoipForceRelay();
+            Settings.setDevVoipForceRelay(next);
+            setOutput("VoIP P2P Kes (Relay Zorla) -> " + (next ? "AÇIK" : "KAPALI"));
+        } else if (lower.equals("sniffer") || lower.equals("sniffer on") || lower.equals("sniffer off")) {
+            if (lower.equals("sniffer")) {
+                presentFragment(new MtprotoSnifferFragment());
+                setOutput("Canlı MTProto Koklayıcı açıldı (" + PacketRingBuffer.size() + " paket).");
+            } else {
+                boolean next = lower.endsWith("on");
+                Settings.setDevSnifferEnabled(next);
+                setOutput("MTProto Koklayıcı -> " + (next ? "AKTİF" : "KAPALI"));
+            }
+        } else if (lower.equals("sniffer clear")) {
+            PacketRingBuffer.clear();
+            setOutput("MTProto RAM tamponu temizlendi.");
+        } else if (lower.equals("dcping")) {
+            setOutput("DC1–DC5 TCP ping ölçülüyor...");
+            DcBenchmarkFragment.measureAllAsync(res -> {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < res.length; i++) {
+                    if (i > 0) sb.append(" · ");
+                    sb.append("DC").append(i + 1).append(":").append(res[i] < 0 ? "TO" : (res[i] + "ms"));
+                }
+                setOutput(sb.toString());
+            });
+        } else if (lower.equals("drop clear")) {
+            PacketRingBuffer.clearDroppedRpcs();
+            setOutput("Test Drop listesi temizlendi.");
+        } else if (lower.startsWith("drop ")) {
+            String targetRpc = raw.substring(5).trim();
+            if (TextUtils.isEmpty(targetRpc)) {
+                setOutput("Kullanım: drop <rpc_adı> veya drop clear");
+            } else if (PacketRingBuffer.isCriticalRpc(targetRpc)) {
+                setOutput("Engellendi: " + targetRpc + " kritik oturum paketi olduğu için düşürülemez.");
+            } else {
+                PacketRingBuffer.addDroppedRpc(targetRpc);
+                setOutput("Drop listesine eklendi: " + targetRpc + " (Toplam: " + PacketRingBuffer.getDroppedRpcs().size() + ")");
+            }
+        } else if (lower.equals("spoof reset")) {
+            Settings.setDevSpoofProfile(ClientSpooferSheet.PROFILE_DEFAULT);
+            setOutput("İstemci kimliği varsayılana sıfırlandı (yeniden başlatınca aktif).");
         } else if (lower.equals("status")) {
             setOutput("Hayalet=" + (Settings.getGhostModeEnabledGlobal() ? "AÇIK" : "KAPALI")
                     + " · Lab=" + (Settings.getLabModeEnabled() ? "AÇIK" : "KAPALI")

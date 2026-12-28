@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.24",
+                    "Geliştirici & Açık Test Müfettişi Paketi (DevInspectorSuite)",
+                    "Geliştirici Araçları altına 4 canlı test modülü eklendi: (1) Arama ekranında sürüklenebilir/daraltılabilir VoIP P2P / Relay telemetri HUD'u (IP/Port, Ping, Kayıp, Bitrate, Codec, IP Kopyala ve anlık P2P Kes / Relay Zorla), (2) RAM içi 150 paketlik Canlı MTProto RPC Koklayıcısı (TL constructor hex, byte boyutu, JSON/TL döküm, kritik auth/ping/ack korumalı canlı Test Drop), (3) DC1–DC5 eşzamanlı TCP:443 Gecikme Matrisi Canvas grafiği ve 1x/4x/8x Medya Worker Çarpanı, (4) TL_initConnection Oturum İstemci Kimliği Simülatörü (Desktop 5.9 / iOS 18.2 Pro / Özel), ayrıca voip/sniffer/dcping/drop/spoof reset konsol komutları ve stgramSettings?s=dev_inspector derin bağlantısı."
+            },
+            {
                     "13.2.2.23",
                     "Silinen Mesajlar v2 (Arama, Medya Filtresi & Özet) ve Sohbet İstatistikleri v2",
                     "Silinen Mesajlar ekranına üst çubuk canlı arama, medya/metin filtresi, eskiden yeniye/yeniden eskiye sıralama, saf Telegram temalı Canvas Hero Banner, tek tıkla silinen mesaj özeti kopyalama ve HTML/TXT dışa aktarma aksiyonları eklendi (ayrıca 4 eski JADX ClassCastException hatası giderildi); Sohbet İstatistikleri ekranına tek tıkla rapor kopyalama ve yazar satırında ikonlu Telegram BottomSheet (Sohbeti Aç / Hesap DC Kartı / Özel Not / ID Kopyala) eklendi."

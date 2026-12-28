@@ -1095,6 +1095,89 @@ public final class Settings {
         putInt("stgram_vault_autolock_sec", Math.max(0, sec));
     }
 
+    // DevInspectorSuite (13.2.2.24)
+    public static boolean getDevVoipHud() {
+        return getBool("dev_voip_hud", false);
+    }
+
+    public static void setDevVoipHud(boolean v) {
+        putBool("dev_voip_hud", v);
+    }
+
+    public static boolean getDevVoipForceRelay() {
+        return getBool("dev_voip_force_relay", false);
+    }
+
+    public static void setDevVoipForceRelay(boolean v) {
+        putBool("dev_voip_force_relay", v);
+    }
+
+    public static boolean getDevSnifferEnabled() {
+        return getBool("dev_sniffer_enabled", false);
+    }
+
+    public static void setDevSnifferEnabled(boolean v) {
+        putBool("dev_sniffer_enabled", v);
+    }
+
+    public static String getDevSnifferDroppedRpcsJson() {
+        return getString("dev_sniffer_dropped_rpcs", "[]");
+    }
+
+    public static void setDevSnifferDroppedRpcsJson(String json) {
+        putString("dev_sniffer_dropped_rpcs", json != null ? json : "[]");
+    }
+
+    public static int getDevDcWorkerMultiplier() {
+        int m = getInt("dev_dc_worker_multiplier", 1);
+        return (m == 4 || m == 8) ? m : 1;
+    }
+
+    public static void setDevDcWorkerMultiplier(int mult) {
+        putInt("dev_dc_worker_multiplier", (mult == 4 || mult == 8) ? mult : 1);
+    }
+
+    public static int getDevSpoofProfile() {
+        int p = getInt("dev_spoof_profile", 0);
+        return (p >= 0 && p <= 3) ? p : 0;
+    }
+
+    public static void setDevSpoofProfile(int profile) {
+        putInt("dev_spoof_profile", (profile >= 0 && profile <= 3) ? profile : 0);
+    }
+
+    public static String getDevSpoofDevice() {
+        return getString("dev_spoof_device", "");
+    }
+
+    public static void setDevSpoofDevice(String v) {
+        putString("dev_spoof_device", v != null ? v : "");
+    }
+
+    public static String getDevSpoofSys() {
+        return getString("dev_spoof_sys", "");
+    }
+
+    public static void setDevSpoofSys(String v) {
+        putString("dev_spoof_sys", v != null ? v : "");
+    }
+
+    public static String getDevSpoofApp() {
+        return getString("dev_spoof_app", "");
+    }
+
+    public static void setDevSpoofApp(String v) {
+        putString("dev_spoof_app", v != null ? v : "");
+    }
+
+    public static String getDevSpoofLang() {
+        return getString("dev_spoof_lang", "");
+    }
+
+    public static void setDevSpoofLang(String v) {
+        putString("dev_spoof_lang", v != null ? v : "");
+    }
+
     public static String exportAllSettingsJson() {
         try {
             org.json.JSONObject root = new org.json.JSONObject();

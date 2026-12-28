@@ -315,6 +315,16 @@ public class FileLoadOperation {
             downloadChunkSizeBig = 1024 * 128;
             maxDownloadRequestsBig = 8;
         }
+        int devMult = com.exteragram.messenger.plugins.PluginsController.getDevDcWorkerMultiplier();
+        if (devMult == 8 && !forceSmallChunk && !isStory) {
+            downloadChunkSizeBig = 1024 * 1024;
+            maxDownloadRequests = Math.max(maxDownloadRequests, 16);
+            maxDownloadRequestsBig = Math.max(maxDownloadRequestsBig, 16);
+        } else if (devMult == 4 && !forceSmallChunk && !isStory) {
+            downloadChunkSizeBig = Math.max(downloadChunkSizeBig, 1024 * 512);
+            maxDownloadRequests = Math.max(maxDownloadRequests, 8);
+            maxDownloadRequestsBig = Math.max(maxDownloadRequestsBig, 8);
+        }
         maxCdnParts = (int) (FileLoader.DEFAULT_MAX_FILE_SIZE / downloadChunkSizeBig);
     }
 

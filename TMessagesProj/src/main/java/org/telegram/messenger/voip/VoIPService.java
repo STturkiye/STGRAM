@@ -1155,7 +1155,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 				reqCall.user_id = MessagesController.getInstance(currentAccount).getInputUser(user);
 				reqCall.protocol = new TL_phone.TL_phoneCallProtocol();
 				reqCall.video = videoCall;
-				reqCall.protocol.udp_p2p = true;
+				reqCall.protocol.udp_p2p = !com.exteragram.messenger.plugins.PluginsController.isDevVoipForceRelay();
 				reqCall.protocol.udp_reflector = true;
 				reqCall.protocol.min_layer = CALL_MIN_LAYER;
 				reqCall.protocol.max_layer = Instance.getConnectionMaxLayer();
@@ -2033,7 +2033,8 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		req.protocol = new TL_phone.TL_phoneCallProtocol();
 		req.protocol.max_layer = Instance.getConnectionMaxLayer();
 		req.protocol.min_layer = CALL_MIN_LAYER;
-		req.protocol.udp_p2p = req.protocol.udp_reflector = true;
+		req.protocol.udp_p2p = !com.exteragram.messenger.plugins.PluginsController.isDevVoipForceRelay();
+		req.protocol.udp_reflector = true;
 		Collections.addAll(req.protocol.library_versions, NativeInstance.getAllVersions());
 		ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
 			if (error != null) {
@@ -3575,7 +3576,8 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 			final boolean enableNs = !(sysNsAvailable && serverConfig.useSystemNs);
 			final String logFilePath = BuildVars.DEBUG_VERSION ? VoIPHelper.getLogFilePath("voip" + privateCall.id) : VoIPHelper.getLogFilePath("" + privateCall.id, false);
 			final String statsLogFilePath = VoIPHelper.getLogFilePath("" + privateCall.id, true);
-			final Instance.Config config = new Instance.Config(initializationTimeout, receiveTimeout, voipDataSaving, privateCall.p2p_allowed, enableAec, enableNs, true, false, serverConfig.enableStunMarking, logFilePath, statsLogFilePath, privateCall.protocol.max_layer, privateCall.custom_parameters == null ? "" : privateCall.custom_parameters.data);
+			final boolean allowP2p = privateCall.p2p_allowed && !com.exteragram.messenger.plugins.PluginsController.isDevVoipForceRelay();
+			final Instance.Config config = new Instance.Config(initializationTimeout, receiveTimeout, voipDataSaving, allowP2p, enableAec, enableNs, true, false, serverConfig.enableStunMarking, logFilePath, statsLogFilePath, privateCall.protocol.max_layer, privateCall.custom_parameters == null ? "" : privateCall.custom_parameters.data);
 			lastLogFilePath = logFilePath;
 
 			// persistent state
@@ -4109,6 +4111,20 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		return tgVoip[CAPTURE_DEVICE_CAMERA] != null ? tgVoip[CAPTURE_DEVICE_CAMERA].getDebugInfo() : "";
 	}
 
+	public boolean forceRelayForCurrentCall() {
+		try {
+			if (privateCall != null) {
+				privateCall.p2p_allowed = false;
+			}
+			if (tgVoip[CAPTURE_DEVICE_CAMERA] != null) {
+				tgVoip[CAPTURE_DEVICE_CAMERA].setNetworkType(getNetworkType());
+				return true;
+			}
+		} catch (Throwable ignored) {
+		}
+		return false;
+	}
+
 	public long getCallDuration() {
 		if (callStartTime == 0) {
 			return 0;
@@ -4517,7 +4533,8 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 				req1.peer.id = privateCall.id;
 				req1.peer.access_hash = privateCall.access_hash;
 				req1.protocol = new TL_phone.TL_phoneCallProtocol();
-				req1.protocol.udp_p2p = req1.protocol.udp_reflector = true;
+				req1.protocol.udp_p2p = !com.exteragram.messenger.plugins.PluginsController.isDevVoipForceRelay();
+				req1.protocol.udp_reflector = true;
 				req1.protocol.min_layer = CALL_MIN_LAYER;
 				req1.protocol.max_layer = Instance.getConnectionMaxLayer();
 				Collections.addAll(req1.protocol.library_versions, NativeInstance.getAllVersions());

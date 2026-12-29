@@ -13,8 +13,8 @@ import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.text.SimpleDateFormat;
@@ -33,27 +33,37 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
+import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Components.AvatarDrawable;
+import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.ProfileActivity;
 
 /**
- * In-chat floating quick navigation buttons (zero raw Unicode emojis, 100% Telegram Theme.key_*):
- *  1. "@" button positioned above the scroll-down button: lists everyone mentioned in this chat;
- *     tap jumps straight to the message, long-press saves it to Quick Saved.
- *  2. Canvas-drawn ">" chevron button right below the channel/group header: opens a compact
- *     popup with Quick Saved items (pinned via long-press), Recent Channels & Live Broadcasts,
- *     Recent Groups & Chats, and last visited messages (works seamlessly on Premium & regular accounts).
+ * Non-blocking in-chat floating quick navigation popups (zero raw emojis, 100% Telegram Theme.key_*):
+ *  1. "@" floating button (above scroll-down): opens a compact floating 3-row mini-card right over
+ *     the chat showing ONLY messages that mention/reply to the current logged-in user (no random
+ *     third-party @bot/@channel tags, deduplicated by message ID). If >3 exist, shows a "Digerleri"
+ *     button opening the full MentionHistoryFragment for this chat.
+ *  2. Canvas-drawn ">" chevron button (below channel/group header): opens a compact floating
+ *     5-logo channel/group dock with real Telegram avatars (BackupImageView). Tap = instant jump;
+ *     Long-press = Sabitle / Hakkinda (Profil & ID) / ID & DC Karti / TEStgram Ayarlari / Gizle.
  */
 public final class ChatQuickNavOverlay {
     private static final String TAG_AT_BTN = "stgram_chat_at_btn";
     private static final String TAG_CHEVRON_BTN = "stgram_chat_chevron_btn";
+    private static final String TAG_FLOATING_POPUP = "stgram_chat_floating_popup";
     private static final int MAX_RECENT = 30;
     private static final int MAX_SAVED = 40;
+    private static final int DOCK_LOGO_LIMIT = 5;
+    private static final int MENTION_PREVIEW_LIMIT = 3;
 
     private ChatQuickNavOverlay() {}
 
@@ -67,49 +77,60 @@ public final class ChatQuickNavOverlay {
         final Context ctx = chat.getParentActivity() != null ? chat.getParentActivity() : container.getContext();
         if (ctx == null) return;
 
-        // 1. "@" Mentions Floating Button (above scroll-down button on bottom-right)
+        // 1. "@" Self-Mentions Floating Button (above scroll-down button on bottom-right)
         if (container.findViewWithTag(TAG_AT_BTN) == null) {
             View atBtn = createFloatingCircle(ctx, true);
             atBtn.setTag(TAG_AT_BTN);
-            atBtn.setContentDescription("Sohbette Etiketlenenler");
+            atBtn.setContentDescription("Beni Etiketleyenler");
             atBtn.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    showMentionsSheet(chat, account, dialogId);
+                    toggleMentionsMiniPopup(chat, container, account, dialogId);
                 }
             });
             FrameLayout.LayoutParams atLp = LayoutHelper.createFrame(
-                    42, 42, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 14, 146
+                    40, 40, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 14, 148
             );
             container.addView(atBtn, atLp);
         }
 
-        // 2. Canvas-drawn ">" Quick Recent Channels/Groups/Live & Saved Switcher (below channel/group header)
+        // 2. Canvas-drawn ">" Quick 5-Logo Channel/Group Mini-Dock (below header & pinned bar)
         if (container.findViewWithTag(TAG_CHEVRON_BTN) == null) {
             View chevronBtn = createFloatingCircle(ctx, false);
             chevronBtn.setTag(TAG_CHEVRON_BTN);
-            chevronBtn.setContentDescription("Son Kanallar, Gruplar ve Kayıtlılar");
+            chevronBtn.setContentDescription("Son Kanallar ve Gruplar");
             chevronBtn.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    showQuickSwitcherSheet(chat, account, dialogId);
+                    toggleRecentLogosMiniPanel(chat, container, account, dialogId);
                 }
             });
             chevronBtn.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override
                 public boolean onLongClick(View v) {
                     v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                    toggleSaveCurrentChat(chat, account, dialogId);
+                    togglePinDialog(chat, account, dialogId);
                     return true;
                 }
             });
-            int topPx = ActionBar.getCurrentActionBarHeight() + AndroidUtilities.statusBarHeight + AndroidUtilities.dp(10);
-            int topDp = Math.max(66, (int) (topPx / Math.max(1f, AndroidUtilities.density)));
+            int topPx = ActionBar.getCurrentActionBarHeight() + AndroidUtilities.statusBarHeight + AndroidUtilities.dp(56);
+            int topDp = Math.max(114, (int) (topPx / Math.max(1f, AndroidUtilities.density)));
             FrameLayout.LayoutParams chevLp = LayoutHelper.createFrame(
-                    38, 38, Gravity.TOP | Gravity.RIGHT, 0, topDp, 12, 0
+                    36, 36, Gravity.TOP | Gravity.RIGHT, 0, topDp, 10, 0
             );
             container.addView(chevronBtn, chevLp);
         }
+    }
+
+    private static boolean dismissFloatingPopup(ViewGroup container, String expectedSubtype) {
+        if (container == null) return false;
+        View existing = container.findViewWithTag(TAG_FLOATING_POPUP);
+        if (existing != null) {
+            Object sub = existing.getTag(R.id.fit_width_tag);
+            container.removeView(existing);
+            return expectedSubtype != null && expectedSubtype.equals(sub);
+        }
+        return false;
     }
 
     private static View createFloatingCircle(Context ctx, final boolean isAtSymbol) {
@@ -150,12 +171,12 @@ public final class ChatQuickNavOverlay {
                 c.drawCircle(cx, cy, r, strokePaint);
 
                 if (isAtSymbol) {
-                    textPaint.setTextSize(AndroidUtilities.dp(18f));
+                    textPaint.setTextSize(AndroidUtilities.dp(17f));
                     Paint.FontMetrics fm = textPaint.getFontMetrics();
                     float ty = cy - (fm.ascent + fm.descent) * 0.5f;
                     c.drawText("@", cx, ty, textPaint);
                 } else {
-                    float d = AndroidUtilities.dp(5.2f);
+                    float d = AndroidUtilities.dp(4.8f);
                     chevronPath.reset();
                     chevronPath.moveTo(cx - d * 0.55f, cy - d);
                     chevronPath.lineTo(cx + d * 0.65f, cy);
@@ -164,10 +185,511 @@ public final class ChatQuickNavOverlay {
                 }
             }
         };
-        v.setElevation(AndroidUtilities.dp(3));
+        v.setElevation(AndroidUtilities.dp(4));
         v.setClickable(true);
         v.setFocusable(true);
         return v;
+    }
+
+    // ===================== "@" COMPACT 3-ROW SELF-MENTIONS MINI-CARD =====================
+
+    private static void toggleMentionsMiniPopup(final ChatActivity chat, final ViewGroup container,
+                                                final int account, final long dialogId) {
+        if (dismissFloatingPopup(container, "mentions")) {
+            return;
+        }
+        final Context ctx = chat.getParentActivity() != null ? chat.getParentActivity() : container.getContext();
+        if (ctx == null) return;
+
+        final ArrayList<ReExteraDb.MentionEntry> hits = collectSelfMentionsInChat(chat, account, dialogId);
+
+        FrameLayout overlay = new FrameLayout(ctx);
+        overlay.setTag(TAG_FLOATING_POPUP);
+        overlay.setTag(R.id.fit_width_tag, "mentions");
+        overlay.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dismissFloatingPopup(container, null);
+            }
+        });
+
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setClickable(true);
+        card.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+        card.setElevation(AndroidUtilities.dp(8));
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setCornerRadius(AndroidUtilities.dp(16));
+        cardBg.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite), 0.97f));
+        cardBg.setStroke(Math.max(1, AndroidUtilities.dp(0.8f)), Theme.getColor(Theme.key_divider));
+        card.setBackground(cardBg);
+
+        LinearLayout header = new LinearLayout(ctx);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView titleTv = new TextView(ctx);
+        titleTv.setText("Sizi Etiketleyenler (" + hits.size() + ")");
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
+        titleTv.setTypeface(AndroidUtilities.bold());
+        titleTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        header.addView(titleTv, LayoutHelper.createLinear(0, -2, 1f));
+
+        TextView closeTv = new TextView(ctx);
+        closeTv.setText("Kapat");
+        closeTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+        closeTv.setTypeface(AndroidUtilities.bold());
+        closeTv.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        closeTv.setPadding(AndroidUtilities.dp(6), AndroidUtilities.dp(2), AndroidUtilities.dp(2), AndroidUtilities.dp(2));
+        closeTv.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dismissFloatingPopup(container, null);
+            }
+        });
+        header.addView(closeTv, LayoutHelper.createLinear(-2, -2));
+        card.addView(header, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 6));
+
+        if (hits.isEmpty()) {
+            TextView empty = new TextView(ctx);
+            empty.setText("Bu sohbette sizi etiketleyen veya yanıtlayan mesaj bulunamadı.");
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+            empty.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            empty.setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4));
+            card.addView(empty, LayoutHelper.createLinear(-1, -2));
+        } else {
+            SimpleDateFormat sdf = new SimpleDateFormat("dd.MM HH:mm", Locale.getDefault());
+            int showCount = Math.min(MENTION_PREVIEW_LIMIT, hits.size());
+            for (int i = 0; i < showCount; i++) {
+                final ReExteraDb.MentionEntry item = hits.get(i);
+                LinearLayout row = new LinearLayout(ctx);
+                row.setOrientation(LinearLayout.VERTICAL);
+                row.setPadding(AndroidUtilities.dp(9), AndroidUtilities.dp(7), AndroidUtilities.dp(9), AndroidUtilities.dp(7));
+                GradientDrawable rowBg = new GradientDrawable();
+                rowBg.setCornerRadius(AndroidUtilities.dp(10));
+                rowBg.setColor(Theme.getColor(Theme.key_windowBackgroundGray));
+                row.setBackground(rowBg);
+                row.setForeground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 10, 10));
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dismissFloatingPopup(container, null);
+                        if (item.mid > 0) {
+                            try {
+                                chat.scrollToMessageId(item.mid, 0, true, 0, true, 0);
+                            } catch (Throwable ignored) {}
+                        }
+                    }
+                });
+
+                LinearLayout topLine = new LinearLayout(ctx);
+                topLine.setOrientation(LinearLayout.HORIZONTAL);
+                TextView whoTv = new TextView(ctx);
+                whoTv.setText(!TextUtils.isEmpty(item.senderName) ? item.senderName : ("ID " + item.senderId));
+                whoTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+                whoTv.setTypeface(AndroidUtilities.bold());
+                whoTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                whoTv.setSingleLine(true);
+                whoTv.setEllipsize(TextUtils.TruncateAt.END);
+                topLine.addView(whoTv, LayoutHelper.createLinear(0, -2, 1f));
+
+                if (item.date > 0) {
+                    TextView timeTv = new TextView(ctx);
+                    timeTv.setText(sdf.format(new Date(item.date * 1000L)));
+                    timeTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
+                    timeTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+                    topLine.addView(timeTv, LayoutHelper.createLinear(-2, -2, 0, 6, 0, 0, 0));
+                }
+                row.addView(topLine, LayoutHelper.createLinear(-1, -2));
+
+                TextView msgTv = new TextView(ctx);
+                msgTv.setText(!TextUtils.isEmpty(item.msgText) ? item.msgText : "Etiket mesajı");
+                msgTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+                msgTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+                msgTv.setSingleLine(true);
+                msgTv.setEllipsize(TextUtils.TruncateAt.END);
+                row.addView(msgTv, LayoutHelper.createLinear(-1, -2, 0, 0, 2, 0, 0));
+
+                card.addView(row, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, i == showCount - 1 ? 0 : 5));
+            }
+
+            if (hits.size() > MENTION_PREVIEW_LIMIT) {
+                int more = hits.size() - MENTION_PREVIEW_LIMIT;
+                TextView moreBtn = new TextView(ctx);
+                moreBtn.setText("Diğerleri (+" + more + " etiket daha)");
+                moreBtn.setGravity(Gravity.CENTER);
+                moreBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+                moreBtn.setTypeface(AndroidUtilities.bold());
+                int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+                moreBtn.setTextColor(accent);
+                moreBtn.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(7), AndroidUtilities.dp(10), AndroidUtilities.dp(7));
+                GradientDrawable mBg = new GradientDrawable();
+                mBg.setCornerRadius(AndroidUtilities.dp(10));
+                mBg.setColor(Theme.multAlpha(accent, 0.14f));
+                moreBtn.setBackground(mBg);
+                moreBtn.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dismissFloatingPopup(container, null);
+                        String chatTitle = resolveDialogTitle(MessagesController.getInstance(account), dialogId);
+                        chat.presentFragment(MentionHistoryFragment.forDialog(dialogId, chatTitle, hits));
+                    }
+                });
+                card.addView(moreBtn, LayoutHelper.createLinear(-1, -2, 0, 0, 7, 0, 0));
+            }
+        }
+
+        card.setAlpha(0f);
+        card.setScaleX(0.92f);
+        card.setScaleY(0.92f);
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150).start();
+
+        overlay.addView(card, LayoutHelper.createFrame(266, -2, Gravity.BOTTOM | Gravity.RIGHT, 14, 0, 14, 194));
+        container.addView(overlay, LayoutHelper.createFrame(-1, -1));
+    }
+
+    /**
+     * Strictly collects ONLY messages in this chat that mention or reply to the logged-in user,
+     * deduplicated by message ID so third-party @bot/@channel tags never pollute the popup.
+     */
+    private static ArrayList<ReExteraDb.MentionEntry> collectSelfMentionsInChat(ChatActivity chat, int account, long dialogId) {
+        ArrayList<ReExteraDb.MentionEntry> out = new ArrayList<>();
+        ArrayList<Integer> seenMids = new ArrayList<>();
+        MessagesController mc = MessagesController.getInstance(account);
+        TLRPC.User self = UserConfig.getInstance(account).getCurrentUser();
+        long selfId = self != null ? self.id : UserConfig.getInstance(account).getClientUserId();
+        String selfUsername = (self != null && !TextUtils.isEmpty(self.username))
+                ? ("@" + self.username.toLowerCase(Locale.ROOT))
+                : null;
+        String chatTitle = resolveDialogTitle(mc, dialogId);
+
+        // 1. Loaded messages in current chat
+        try {
+            if (chat.messages != null) {
+                for (int i = 0; i < chat.messages.size(); i++) {
+                    MessageObject m = chat.messages.get(i);
+                    if (m == null || m.messageOwner == null || m.getId() <= 0 || m.isOutOwner()) continue;
+                    if (seenMids.contains(m.getId())) continue;
+                    if (!mentionsSelf(m.messageOwner, selfId, selfUsername)) continue;
+
+                    seenMids.add(m.getId());
+                    long fromId = m.getFromChatId();
+                    String sender = resolveDialogTitle(mc, fromId);
+                    String txt = !TextUtils.isEmpty(m.messageOwner.message)
+                            ? m.messageOwner.message.replace('\n', ' ').trim()
+                            : (!TextUtils.isEmpty(m.caption) ? m.caption.toString().replace('\n', ' ').trim() : "Sizi etiketledi");
+                    if (txt.length() > 72) txt = txt.substring(0, 69) + "...";
+
+                    ReExteraDb.MentionEntry e = new ReExteraDb.MentionEntry();
+                    e.did = dialogId;
+                    e.mid = m.getId();
+                    e.senderId = fromId;
+                    e.senderName = sender;
+                    e.chatTitle = chatTitle;
+                    e.msgText = txt;
+                    e.date = m.messageOwner.date;
+                    out.add(e);
+                }
+            }
+        } catch (Throwable ignored) {}
+
+        // 2. Stored DB self-mention logs strictly for this dialogId
+        try {
+            ReExteraDb db = ReExteraDb.get();
+            if (db != null) {
+                for (ReExteraDb.MentionEntry e : db.getMentionsSync(200)) {
+                    if (e == null || e.did != dialogId || e.mid <= 0) continue;
+                    if (seenMids.contains(e.mid)) continue;
+                    seenMids.add(e.mid);
+                    out.add(e);
+                }
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    private static boolean mentionsSelf(TLRPC.Message msg, long selfId, String selfAtLower) {
+        if (msg == null) return false;
+        if (msg.mentioned) return true;
+        String text = msg.message;
+        if (msg.entities != null && !TextUtils.isEmpty(text)) {
+            for (int i = 0; i < msg.entities.size(); i++) {
+                TLRPC.MessageEntity ent = msg.entities.get(i);
+                if (ent instanceof TLRPC.TL_messageEntityMentionName) {
+                    if (((TLRPC.TL_messageEntityMentionName) ent).user_id == selfId) {
+                        return true;
+                    }
+                } else if (ent instanceof TLRPC.TL_messageEntityMention && selfAtLower != null) {
+                    int st = Math.max(0, ent.offset);
+                    int en = Math.min(text.length(), ent.offset + ent.length);
+                    if (en > st && text.substring(st, en).toLowerCase(Locale.ROOT).equals(selfAtLower)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        if (selfAtLower != null && !TextUtils.isEmpty(text) && text.toLowerCase(Locale.ROOT).contains(selfAtLower)) {
+            return true;
+        }
+        return false;
+    }
+
+    // ===================== ">" COMPACT 5-LOGO RECENT CHANNELS / GROUPS PANEL =====================
+
+    private static final class DockEntry {
+        final long did;
+        final int mid;
+        final String title;
+        final String kind;
+        final boolean pinned;
+
+        DockEntry(long did, int mid, String title, String kind, boolean pinned) {
+            this.did = did;
+            this.mid = mid;
+            this.title = title;
+            this.kind = kind;
+            this.pinned = pinned;
+        }
+    }
+
+    private static void toggleRecentLogosMiniPanel(final ChatActivity chat, final ViewGroup container,
+                                                   final int account, final long currentDid) {
+        if (dismissFloatingPopup(container, "logos")) {
+            return;
+        }
+        final Context ctx = chat.getParentActivity() != null ? chat.getParentActivity() : container.getContext();
+        if (ctx == null) return;
+
+        final ArrayList<DockEntry> dockItems = buildTopFiveDockEntries(account, currentDid);
+
+        FrameLayout overlay = new FrameLayout(ctx);
+        overlay.setTag(TAG_FLOATING_POPUP);
+        overlay.setTag(R.id.fit_width_tag, "logos");
+        overlay.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dismissFloatingPopup(container, null);
+            }
+        });
+
+        LinearLayout panel = new LinearLayout(ctx);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setClickable(true);
+        panel.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+        panel.setElevation(AndroidUtilities.dp(8));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(AndroidUtilities.dp(18));
+        bg.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite), 0.96f));
+        bg.setStroke(Math.max(1, AndroidUtilities.dp(0.8f)), Theme.getColor(Theme.key_divider));
+        panel.setBackground(bg);
+
+        LinearLayout topBar = new LinearLayout(ctx);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView headTv = new TextView(ctx);
+        headTv.setText("Son Kanallar ve Gruplar");
+        headTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+        headTv.setTypeface(AndroidUtilities.bold());
+        headTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        topBar.addView(headTv, LayoutHelper.createLinear(0, -2, 1f, 0, 0, 10, 0));
+
+        TextView pinThisTv = new TextView(ctx);
+        boolean curPinned = isDialogPinned(currentDid);
+        pinThisTv.setText(curPinned ? "Sabitli" : "+ Sabitle");
+        pinThisTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f);
+        pinThisTv.setTypeface(AndroidUtilities.bold());
+        pinThisTv.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        pinThisTv.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                togglePinDialog(chat, account, currentDid);
+                dismissFloatingPopup(container, null);
+                toggleRecentLogosMiniPanel(chat, container, account, currentDid);
+            }
+        });
+        topBar.addView(pinThisTv, LayoutHelper.createLinear(-2, -2));
+        panel.addView(topBar, LayoutHelper.createLinear(-1, -2, 0, 2, 0, 2, 8));
+
+        if (dockItems.isEmpty()) {
+            TextView empty = new TextView(ctx);
+            empty.setText("Başka kanal veya gruba girdiğinizde son 5 logo burada görünür.");
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+            empty.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            panel.addView(empty, LayoutHelper.createLinear(230, -2));
+        } else {
+            HorizontalScrollView hScroll = new HorizontalScrollView(ctx);
+            hScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout row = new LinearLayout(ctx);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+
+            MessagesController mc = MessagesController.getInstance(account);
+            for (int i = 0; i < dockItems.size(); i++) {
+                final DockEntry entry = dockItems.get(i);
+                View logoCell = buildLogoCell(ctx, mc, account, entry, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dismissFloatingPopup(container, null);
+                        openTarget(chat, entry.did, entry.mid);
+                    }
+                }, new View.OnLongClickListener() {
+                    @Override
+                    public boolean onLongClick(View v) {
+                        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                        dismissFloatingPopup(container, null);
+                        showLogoContextOptions(chat, account, entry);
+                        return true;
+                    }
+                });
+                row.addView(logoCell, LayoutHelper.createLinear(56, -2, 0, i == 0 ? 0 : 4, 0, 0, 0));
+            }
+            hScroll.addView(row);
+            panel.addView(hScroll, LayoutHelper.createLinear(-2, -2));
+        }
+
+        panel.setAlpha(0f);
+        panel.setScaleX(0.92f);
+        panel.setScaleY(0.92f);
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(145).start();
+
+        int topPx = ActionBar.getCurrentActionBarHeight() + AndroidUtilities.statusBarHeight + AndroidUtilities.dp(56);
+        int topDp = Math.max(114, (int) (topPx / Math.max(1f, AndroidUtilities.density)));
+        overlay.addView(panel, LayoutHelper.createFrame(-2, -2, Gravity.TOP | Gravity.RIGHT, 12, topDp, 50, 0));
+        container.addView(overlay, LayoutHelper.createFrame(-1, -1));
+    }
+
+    private static View buildLogoCell(Context ctx, MessagesController mc, int account, DockEntry entry,
+                                      View.OnClickListener onTap, View.OnLongClickListener onLong) {
+        LinearLayout cell = new LinearLayout(ctx);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        cell.setPadding(AndroidUtilities.dp(3), AndroidUtilities.dp(4), AndroidUtilities.dp(3), AndroidUtilities.dp(4));
+        cell.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 12, 12));
+        cell.setOnClickListener(onTap);
+        cell.setOnLongClickListener(onLong);
+
+        FrameLayout avatarWrap = new FrameLayout(ctx);
+        if (entry.pinned) {
+            GradientDrawable ring = new GradientDrawable();
+            ring.setShape(GradientDrawable.OVAL);
+            ring.setStroke(AndroidUtilities.dp(2f), Theme.getColor(Theme.key_featuredStickers_addButton));
+            avatarWrap.setBackground(ring);
+        }
+        avatarWrap.setPadding(AndroidUtilities.dp(2.5f), AndroidUtilities.dp(2.5f), AndroidUtilities.dp(2.5f), AndroidUtilities.dp(2.5f));
+
+        BackupImageView avatarView = new BackupImageView(ctx);
+        avatarView.setRoundRadius(AndroidUtilities.dp(21));
+        AvatarDrawable avatarDrawable = new AvatarDrawable();
+        TLObject peerObj = null;
+        if (entry.did > 0) {
+            TLRPC.User u = mc.getUser(entry.did);
+            peerObj = u;
+            if (u != null) avatarDrawable.setInfo(account, u);
+            else avatarDrawable.setInfo(entry.did, entry.title, "");
+        } else {
+            TLRPC.Chat c = mc.getChat(-entry.did);
+            peerObj = c;
+            if (c != null) avatarDrawable.setInfo(account, c);
+            else avatarDrawable.setInfo(entry.did, entry.title, "");
+        }
+        avatarView.setForUserOrChat(peerObj, avatarDrawable);
+        avatarWrap.addView(avatarView, LayoutHelper.createFrame(42, 42, Gravity.CENTER));
+        cell.addView(avatarWrap, LayoutHelper.createLinear(47, 47));
+
+        TextView label = new TextView(ctx);
+        label.setText(entry.title);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
+        label.setTextColor(entry.pinned
+                ? Theme.getColor(Theme.key_featuredStickers_addButton)
+                : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        if (entry.pinned) label.setTypeface(AndroidUtilities.bold());
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        label.setGravity(Gravity.CENTER);
+        cell.addView(label, LayoutHelper.createLinear(52, -2, 0, 0, 3, 0, 0));
+        return cell;
+    }
+
+    private static void showLogoContextOptions(final ChatActivity chat, final int account, final DockEntry entry) {
+        final Context ctx = chat.getParentActivity();
+        if (ctx == null) return;
+        final boolean pinned = isDialogPinned(entry.did);
+        CharSequence[] opts = {
+                pinned ? "Sabitlemeyi Kaldır" : "Hızlı Panele Sabitle",
+                "Hakkında (Profil ve Bilgiler)",
+                "ID ve DC Bilgi Kartı",
+                "TEStgram Sohbet Ayarları",
+                "Son Listeden Kaldır"
+        };
+        int[] icons = {
+                pinned ? R.drawable.msg_unpin : R.drawable.msg_pin,
+                R.drawable.msg_openprofile,
+                R.drawable.msg_info,
+                R.drawable.msg_settings,
+                R.drawable.msg_delete
+        };
+        BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, chat.getResourceProvider());
+        b.setTitle(entry.title, true);
+        b.setItems(opts, icons, (d, which) -> {
+            if (which == 0) {
+                togglePinDialog(chat, account, entry.did);
+            } else if (which == 1) {
+                Bundle args = new Bundle();
+                if (entry.did > 0) {
+                    args.putLong("user_id", entry.did);
+                } else {
+                    args.putLong("chat_id", -entry.did);
+                }
+                chat.presentFragment(new ProfileActivity(args));
+            } else if (which == 2) {
+                AccountInfoBottomSheet.showForDialog(ctx, account, entry.did);
+            } else if (which == 3) {
+                chat.presentFragment(CategoryHubFragment.newInstance(CategoryHubFragment.CAT_CHATS));
+            } else if (which == 4) {
+                removeDialogFromRecentAndSaved(entry.did);
+                Toast.makeText(ctx, entry.title + " listeden kaldırıldı", Toast.LENGTH_SHORT).show();
+            }
+        });
+        chat.showDialog(b.create());
+    }
+
+    private static ArrayList<DockEntry> buildTopFiveDockEntries(int account, long currentDid) {
+        ArrayList<DockEntry> result = new ArrayList<>();
+        ArrayList<Long> addedDids = new ArrayList<>();
+        MessagesController mc = MessagesController.getInstance(account);
+
+        JSONArray savedArr = loadJsonArray(Settings.getQuickSavedItemsJson());
+        for (int i = 0; i < savedArr.length() && result.size() < DOCK_LOGO_LIMIT; i++) {
+            JSONObject o = savedArr.optJSONObject(i);
+            if (o == null) continue;
+            long did = o.optLong("did", 0L);
+            if (did == 0L || did == currentDid || addedDids.contains(did)) continue;
+            addedDids.add(did);
+            String title = resolveDialogTitle(mc, did);
+            if (title.startsWith("Sohbet ")) title = o.optString("title", title);
+            result.add(new DockEntry(did, o.optInt("mid", 0), title, o.optString("kind", resolveDialogKind(mc, did)), true));
+        }
+
+        // Prioritize channels, live broadcasts, and groups first, then private chats
+        JSONArray recentArr = loadJsonArray(Settings.getQuickRecentChatsJson());
+        for (int pass = 0; pass < 2 && result.size() < DOCK_LOGO_LIMIT; pass++) {
+            for (int i = 0; i < recentArr.length() && result.size() < DOCK_LOGO_LIMIT; i++) {
+                JSONObject o = recentArr.optJSONObject(i);
+                if (o == null) continue;
+                long did = o.optLong("did", 0L);
+                if (did == 0L || did == currentDid || addedDids.contains(did)) continue;
+                String kind = o.optString("kind", resolveDialogKind(mc, did));
+                boolean isChannelOrGroup = "channel".equals(kind) || "live".equals(kind) || "group".equals(kind);
+                if (pass == 0 && !isChannelOrGroup) continue;
+                if (pass == 1 && isChannelOrGroup) continue;
+                addedDids.add(did);
+                String title = resolveDialogTitle(mc, did);
+                if (title.startsWith("Sohbet ")) title = o.optString("title", title);
+                result.add(new DockEntry(did, o.optInt("mid", 0), title, kind, false));
+            }
+        }
+        return result;
     }
 
     public static void recordVisit(ChatActivity chat, int account, long dialogId) {
@@ -207,6 +729,74 @@ public final class ChatQuickNavOverlay {
         } catch (Throwable ignored) {}
     }
 
+    private static boolean isDialogPinned(long did) {
+        JSONArray arr = loadJsonArray(Settings.getQuickSavedItemsJson());
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o != null && o.optLong("did", 0L) == did) return true;
+        }
+        return false;
+    }
+
+    private static void togglePinDialog(ChatActivity chat, int account, long dialogId) {
+        MessagesController mc = MessagesController.getInstance(account);
+        String title = resolveDialogTitle(mc, dialogId);
+        String kind = resolveDialogKind(mc, dialogId);
+        JSONArray arr = loadJsonArray(Settings.getQuickSavedItemsJson());
+        JSONArray out = new JSONArray();
+        boolean removed = false;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o == null) continue;
+            if (o.optLong("did", 0L) == dialogId) {
+                removed = true;
+                continue;
+            }
+            out.put(o);
+        }
+        if (!removed) {
+            try {
+                JSONObject item = new JSONObject();
+                item.put("did", dialogId);
+                item.put("mid", 0);
+                item.put("title", title);
+                item.put("kind", kind);
+                item.put("ts", System.currentTimeMillis());
+                JSONArray prepended = new JSONArray();
+                prepended.put(item);
+                for (int i = 0; i < out.length() && prepended.length() < MAX_SAVED; i++) {
+                    prepended.put(out.optJSONObject(i));
+                }
+                out = prepended;
+            } catch (Throwable ignored) {}
+        }
+        Settings.setQuickSavedItemsJson(out.toString());
+        try {
+            BulletinFactory.of(chat).createSimpleBulletin(
+                    R.raw.info,
+                    !removed ? (title + " hızlı panele sabitlendi.") : (title + " sabitlemesi kaldırıldı.")
+            ).show();
+        } catch (Throwable ignored) {}
+    }
+
+    private static void removeDialogFromRecentAndSaved(long did) {
+        JSONArray rec = loadJsonArray(Settings.getQuickRecentChatsJson());
+        JSONArray outRec = new JSONArray();
+        for (int i = 0; i < rec.length(); i++) {
+            JSONObject o = rec.optJSONObject(i);
+            if (o != null && o.optLong("did", 0L) != did) outRec.put(o);
+        }
+        Settings.setQuickRecentChatsJson(outRec.toString());
+
+        JSONArray sav = loadJsonArray(Settings.getQuickSavedItemsJson());
+        JSONArray outSav = new JSONArray();
+        for (int i = 0; i < sav.length(); i++) {
+            JSONObject o = sav.optJSONObject(i);
+            if (o != null && o.optLong("did", 0L) != did) outSav.put(o);
+        }
+        Settings.setQuickSavedItemsJson(outSav.toString());
+    }
+
     private static String resolveDialogKind(MessagesController mc, long did) {
         try {
             if (did > 0) {
@@ -221,14 +811,6 @@ public final class ChatQuickNavOverlay {
             }
         } catch (Throwable ignored) {}
         return did > 0 ? "user" : "group";
-    }
-
-    private static String kindLabel(String kind) {
-        if ("live".equals(kind)) return "CANLI YAYIN";
-        if ("channel".equals(kind)) return "Kanal / Yayın";
-        if ("group".equals(kind)) return "Grup";
-        if ("bot".equals(kind)) return "Bot";
-        return "Sohbet";
     }
 
     private static String resolveDialogTitle(MessagesController mc, long did) {
@@ -252,435 +834,6 @@ public final class ChatQuickNavOverlay {
             if (!TextUtils.isEmpty(raw)) return new JSONArray(raw);
         } catch (Throwable ignored) {}
         return new JSONArray();
-    }
-
-    private static boolean isSavedItem(long did, int mid) {
-        JSONArray arr = loadJsonArray(Settings.getQuickSavedItemsJson());
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject o = arr.optJSONObject(i);
-            if (o != null && o.optLong("did", 0L) == did && o.optInt("mid", 0) == mid) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean toggleSaveItem(long did, int mid, String title, String subtitle, String kind) {
-        JSONArray arr = loadJsonArray(Settings.getQuickSavedItemsJson());
-        JSONArray out = new JSONArray();
-        boolean removed = false;
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject o = arr.optJSONObject(i);
-            if (o == null) continue;
-            if (o.optLong("did", 0L) == did && o.optInt("mid", 0) == mid) {
-                removed = true;
-                continue;
-            }
-            out.put(o);
-        }
-        if (!removed) {
-            try {
-                JSONObject item = new JSONObject();
-                item.put("did", did);
-                item.put("mid", mid);
-                item.put("title", title != null ? title : ("Sohbet " + did));
-                item.put("sub", subtitle != null ? subtitle : "");
-                item.put("kind", kind != null ? kind : "chat");
-                item.put("ts", System.currentTimeMillis());
-                JSONArray prepended = new JSONArray();
-                prepended.put(item);
-                for (int i = 0; i < out.length() && prepended.length() < MAX_SAVED; i++) {
-                    prepended.put(out.optJSONObject(i));
-                }
-                out = prepended;
-            } catch (Throwable ignored) {}
-        }
-        Settings.setQuickSavedItemsJson(out.toString());
-        return !removed;
-    }
-
-    private static void toggleSaveCurrentChat(ChatActivity chat, int account, long dialogId) {
-        MessagesController mc = MessagesController.getInstance(account);
-        String title = resolveDialogTitle(mc, dialogId);
-        String kind = resolveDialogKind(mc, dialogId);
-        boolean added = toggleSaveItem(dialogId, 0, title, kindLabel(kind), kind);
-        try {
-            BulletinFactory.of(chat).createSimpleBulletin(
-                    R.raw.info,
-                    added ? (title + " kayıt edilenlere eklendi.") : (title + " kayıt edilenlerden çıkarıldı.")
-            ).show();
-        } catch (Throwable ignored) {}
-    }
-
-    private static final class MentionHit {
-        final int msgId;
-        final String target;
-        final String sender;
-        final String preview;
-        final long dateSec;
-
-        MentionHit(int msgId, String target, String sender, String preview, long dateSec) {
-            this.msgId = msgId;
-            this.target = target;
-            this.sender = sender;
-            this.preview = preview;
-            this.dateSec = dateSec;
-        }
-    }
-
-    private static void showMentionsSheet(final ChatActivity chat, final int account, final long dialogId) {
-        final Context ctx = chat.getParentActivity();
-        if (ctx == null) return;
-
-        final ArrayList<MentionHit> hits = collectMentionsInChat(chat, account, dialogId);
-        final BottomSheet sheet = new BottomSheet(ctx, false, chat.getResourceProvider());
-
-        LinearLayout root = new LinearLayout(ctx);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(14), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
-
-        TextView titleTv = new TextView(ctx);
-        titleTv.setText("Bu Sohbette Etiketlenenler (" + hits.size() + ")");
-        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f);
-        titleTv.setTypeface(AndroidUtilities.bold());
-        titleTv.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        root.addView(titleTv, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 4));
-
-        TextView hintTv = new TextView(ctx);
-        hintTv.setText("Dokun: mesaja atla · Basılı tut: kayıt edilenlere ekle");
-        hintTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
-        hintTv.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
-        root.addView(hintTv, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
-
-        ScrollView scroll = new ScrollView(ctx);
-        LinearLayout list = new LinearLayout(ctx);
-        list.setOrientation(LinearLayout.VERTICAL);
-
-        if (hits.isEmpty()) {
-            TextView empty = new TextView(ctx);
-            empty.setText("Bu sohbette yüklenen mesajlarda henüz @ etiketi bulunamadı.");
-            empty.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
-            empty.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
-            empty.setPadding(0, AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12));
-            list.addView(empty);
-        } else {
-            SimpleDateFormat sdf = new SimpleDateFormat("dd.MM HH:mm", Locale.getDefault());
-            for (int i = 0; i < hits.size(); i++) {
-                final MentionHit h = hits.get(i);
-                String time = h.dateSec > 0 ? sdf.format(new Date(h.dateSec * 1000L)) : "";
-                String top = h.target + (TextUtils.isEmpty(h.sender) ? "" : (" · " + h.sender));
-                String sub = (time.isEmpty() ? "" : (time + " · ")) + h.preview;
-                boolean saved = isSavedItem(dialogId, h.msgId);
-                View row = buildSheetRow(ctx, top, sub, saved ? "KAYITLI" : "MESAJ", new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        sheet.dismiss();
-                        if (h.msgId > 0) {
-                            try {
-                                chat.scrollToMessageId(h.msgId, 0, true, 0, true, 0);
-                            } catch (Throwable ignored) {}
-                        }
-                    }
-                }, new View.OnLongClickListener() {
-                    @Override
-                    public boolean onLongClick(View v) {
-                        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                        boolean added = toggleSaveItem(dialogId, h.msgId, h.target + " (" + resolveDialogTitle(MessagesController.getInstance(account), dialogId) + ")", h.preview, "mention");
-                        Toast.makeText(ctx, added ? "Kayıt edilenlere eklendi" : "Kayıt edilenlerden çıkarıldı", Toast.LENGTH_SHORT).show();
-                        return true;
-                    }
-                });
-                list.addView(row, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 6));
-            }
-        }
-        scroll.addView(list);
-        root.addView(scroll, LayoutHelper.createLinear(-1, AndroidUtilities.dp(340)));
-
-        sheet.setCustomView(root);
-        chat.showDialog(sheet);
-    }
-
-    private static ArrayList<MentionHit> collectMentionsInChat(ChatActivity chat, int account, long dialogId) {
-        ArrayList<MentionHit> out = new ArrayList<>();
-        ArrayList<Integer> seenIds = new ArrayList<>();
-        MessagesController mc = MessagesController.getInstance(account);
-
-        // 1. Scan loaded messages in ChatActivity
-        try {
-            if (chat.messages != null) {
-                for (int i = 0; i < chat.messages.size() && out.size() < 60; i++) {
-                    MessageObject m = chat.messages.get(i);
-                    if (m == null || m.messageOwner == null || m.getId() <= 0) continue;
-                    String text = m.messageOwner.message;
-                    if (TextUtils.isEmpty(text)) continue;
-                    ArrayList<String> mentions = extractMentionTargets(mc, m.messageOwner);
-                    if (mentions.isEmpty()) continue;
-                    if (seenIds.contains(m.getId())) continue;
-                    seenIds.add(m.getId());
-                    String sender = resolveDialogTitle(mc, m.getFromChatId());
-                    String clean = text.replace('\n', ' ').trim();
-                    if (clean.length() > 64) clean = clean.substring(0, 61) + "...";
-                    out.add(new MentionHit(m.getId(), TextUtils.join(", ", mentions), sender, clean, m.messageOwner.date));
-                }
-            }
-        } catch (Throwable ignored) {}
-
-        // 2. Also merge stored DB mention logs for this dialog
-        try {
-            ReExteraDb db = ReExteraDb.get();
-            if (db != null) {
-                java.util.List<ReExteraDb.MentionEntry> dbEntries = db.getMentionsSync(150);
-                for (ReExteraDb.MentionEntry e : dbEntries) {
-                    if (e.did != dialogId || e.mid <= 0 || seenIds.contains(e.mid)) continue;
-                    seenIds.add(e.mid);
-                    String clean = e.msgText != null ? e.msgText.replace('\n', ' ').trim() : "";
-                    if (clean.length() > 64) clean = clean.substring(0, 61) + "...";
-                    out.add(new MentionHit(e.mid, "@siz", e.senderName != null ? e.senderName : "", clean, e.date));
-                }
-            }
-        } catch (Throwable ignored) {}
-        return out;
-    }
-
-    private static ArrayList<String> extractMentionTargets(MessagesController mc, TLRPC.Message msg) {
-        ArrayList<String> found = new ArrayList<>();
-        if (msg == null || msg.entities == null || TextUtils.isEmpty(msg.message)) return found;
-        String txt = msg.message;
-        for (int i = 0; i < msg.entities.size(); i++) {
-            TLRPC.MessageEntity e = msg.entities.get(i);
-            if (e instanceof TLRPC.TL_messageEntityMention) {
-                int start = Math.max(0, e.offset);
-                int end = Math.min(txt.length(), e.offset + e.length);
-                if (end > start) {
-                    String tag = txt.substring(start, end);
-                    if (!found.contains(tag)) found.add(tag);
-                }
-            } else if (e instanceof TLRPC.TL_messageEntityMentionName) {
-                long uid = ((TLRPC.TL_messageEntityMentionName) e).user_id;
-                String name = "@" + resolveDialogTitle(mc, uid);
-                if (!found.contains(name)) found.add(name);
-            }
-        }
-        return found;
-    }
-
-    private static void showQuickSwitcherSheet(final ChatActivity chat, final int account, final long currentDid) {
-        final Context ctx = chat.getParentActivity();
-        if (ctx == null) return;
-
-        final BottomSheet sheet = new BottomSheet(ctx, false, chat.getResourceProvider());
-        LinearLayout root = new LinearLayout(ctx);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(14), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
-
-        TextView titleTv = new TextView(ctx);
-        titleTv.setText("Hızlı Geçiş · Son Sohbetler ve Kayıtlılar");
-        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16.5f);
-        titleTv.setTypeface(AndroidUtilities.bold());
-        titleTv.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        root.addView(titleTv, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 4));
-
-        TextView hintTv = new TextView(ctx);
-        hintTv.setText("Dokun: sohbete / mesaja git · Basılı tut: Kayıt Edilenlere ekle / çıkar");
-        hintTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
-        hintTv.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
-        root.addView(hintTv, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
-
-        ScrollView scroll = new ScrollView(ctx);
-        final LinearLayout list = new LinearLayout(ctx);
-        list.setOrientation(LinearLayout.VERTICAL);
-
-        final MessagesController mc = MessagesController.getInstance(account);
-        JSONArray savedArr = loadJsonArray(Settings.getQuickSavedItemsJson());
-        JSONArray recentArr = loadJsonArray(Settings.getQuickRecentChatsJson());
-
-        // Section 1: Quick Saved (Pinned by long-press)
-        if (savedArr.length() > 0) {
-            list.addView(buildSectionHeader(ctx, "Kayıt Edilenler (" + savedArr.length() + ")"));
-            for (int i = 0; i < savedArr.length(); i++) {
-                final JSONObject o = savedArr.optJSONObject(i);
-                if (o == null) continue;
-                final long did = o.optLong("did", 0L);
-                final int mid = o.optInt("mid", 0);
-                final String title = o.optString("title", resolveDialogTitle(mc, did));
-                final String sub = o.optString("sub", kindLabel(o.optString("kind", "")));
-                final String kind = o.optString("kind", "chat");
-                String badge = mid > 0 ? ("#" + mid) : kindLabel(kind);
-                list.addView(buildSheetRow(ctx, title, sub, badge, new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        sheet.dismiss();
-                        openTarget(chat, did, mid);
-                    }
-                }, new View.OnLongClickListener() {
-                    @Override
-                    public boolean onLongClick(View v) {
-                        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                        toggleSaveItem(did, mid, title, sub, kind);
-                        Toast.makeText(ctx, title + " kayıt edilenlerden çıkarıldı", Toast.LENGTH_SHORT).show();
-                        sheet.dismiss();
-                        showQuickSwitcherSheet(chat, account, currentDid);
-                        return true;
-                    }
-                }), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 6));
-            }
-        }
-
-        // Section 2: Recent Channels & Live Broadcasts
-        ArrayList<JSONObject> channels = new ArrayList<>();
-        ArrayList<JSONObject> groupsAndUsers = new ArrayList<>();
-        for (int i = 0; i < recentArr.length(); i++) {
-            JSONObject o = recentArr.optJSONObject(i);
-            if (o == null) continue;
-            String kind = o.optString("kind", "");
-            if ("channel".equals(kind) || "live".equals(kind)) {
-                channels.add(o);
-            } else {
-                groupsAndUsers.add(o);
-            }
-        }
-
-        SimpleDateFormat sdf = new SimpleDateFormat("HH:mm", Locale.getDefault());
-        if (!channels.isEmpty()) {
-            list.addView(buildSectionHeader(ctx, "Son Kanallar ve Yayınlar (" + channels.size() + ")"));
-            for (int i = 0; i < channels.size(); i++) {
-                final JSONObject o = channels.get(i);
-                final long did = o.optLong("did", 0L);
-                final int mid = o.optInt("mid", 0);
-                final String kind = o.optString("kind", "channel");
-                final String title = o.optString("title", resolveDialogTitle(mc, did));
-                long ts = o.optLong("ts", 0L);
-                final String sub = kindLabel(kind) + (mid > 0 ? (" · Son mesaj #" + mid) : "") + (ts > 0 ? (" · " + sdf.format(new Date(ts))) : "");
-                list.addView(buildSheetRow(ctx, title, sub, isSavedItem(did, mid) ? "KAYITLI" : ("live".equals(kind) ? "CANLI" : "KANAL"), new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        sheet.dismiss();
-                        openTarget(chat, did, mid);
-                    }
-                }, new View.OnLongClickListener() {
-                    @Override
-                    public boolean onLongClick(View v) {
-                        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                        boolean added = toggleSaveItem(did, mid, title, sub, kind);
-                        Toast.makeText(ctx, added ? (title + " kayıt edilenlere eklendi") : (title + " kayıt edilenlerden çıkarıldı"), Toast.LENGTH_SHORT).show();
-                        sheet.dismiss();
-                        showQuickSwitcherSheet(chat, account, currentDid);
-                        return true;
-                    }
-                }), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 6));
-            }
-        }
-
-        // Section 3: Recent Groups & Private Chats
-        if (!groupsAndUsers.isEmpty()) {
-            list.addView(buildSectionHeader(ctx, "Son Gruplar ve Sohbetler (" + groupsAndUsers.size() + ")"));
-            for (int i = 0; i < groupsAndUsers.size(); i++) {
-                final JSONObject o = groupsAndUsers.get(i);
-                final long did = o.optLong("did", 0L);
-                final int mid = o.optInt("mid", 0);
-                final String kind = o.optString("kind", "group");
-                final String title = o.optString("title", resolveDialogTitle(mc, did));
-                long ts = o.optLong("ts", 0L);
-                final String sub = kindLabel(kind) + (mid > 0 ? (" · Son mesaj #" + mid) : "") + (ts > 0 ? (" · " + sdf.format(new Date(ts))) : "");
-                list.addView(buildSheetRow(ctx, title, sub, isSavedItem(did, mid) ? "KAYITLI" : kindLabel(kind).toUpperCase(Locale.ROOT), new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        sheet.dismiss();
-                        openTarget(chat, did, mid);
-                    }
-                }, new View.OnLongClickListener() {
-                    @Override
-                    public boolean onLongClick(View v) {
-                        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                        boolean added = toggleSaveItem(did, mid, title, sub, kind);
-                        Toast.makeText(ctx, added ? (title + " kayıt edilenlere eklendi") : (title + " kayıt edilenlerden çıkarıldı"), Toast.LENGTH_SHORT).show();
-                        sheet.dismiss();
-                        showQuickSwitcherSheet(chat, account, currentDid);
-                        return true;
-                    }
-                }), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 6));
-            }
-        }
-
-        if (savedArr.length() == 0 && recentArr.length() == 0) {
-            TextView empty = new TextView(ctx);
-            empty.setText("Henüz son girilen sohbet veya kayıtlı öğe yok.");
-            empty.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
-            empty.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
-            list.addView(empty);
-        }
-
-        scroll.addView(list);
-        root.addView(scroll, LayoutHelper.createLinear(-1, AndroidUtilities.dp(370)));
-
-        sheet.setCustomView(root);
-        chat.showDialog(sheet);
-    }
-
-    private static TextView buildSectionHeader(Context ctx, String text) {
-        TextView tv = new TextView(ctx);
-        tv.setText(text);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
-        tv.setTypeface(AndroidUtilities.bold());
-        tv.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
-        tv.setPadding(AndroidUtilities.dp(2), AndroidUtilities.dp(8), 0, AndroidUtilities.dp(6));
-        return tv;
-    }
-
-    private static View buildSheetRow(Context ctx, String title, String sub, String badgeText,
-                                      View.OnClickListener onClick, View.OnLongClickListener onLongClick) {
-        LinearLayout card = new LinearLayout(ctx);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(AndroidUtilities.dp(12));
-        bg.setColor(Theme.getColor(Theme.key_windowBackgroundGray));
-        card.setBackground(bg);
-        card.setClickable(true);
-        card.setForeground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 12, 12));
-        card.setOnClickListener(onClick);
-        card.setOnLongClickListener(onLongClick);
-
-        LinearLayout col = new LinearLayout(ctx);
-        col.setOrientation(LinearLayout.VERTICAL);
-
-        TextView t = new TextView(ctx);
-        t.setText(title);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
-        t.setTypeface(AndroidUtilities.bold());
-        t.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        col.addView(t);
-
-        if (!TextUtils.isEmpty(sub)) {
-            TextView s = new TextView(ctx);
-            s.setText(sub);
-            s.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
-            s.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
-            s.setSingleLine(true);
-            s.setEllipsize(TextUtils.TruncateAt.END);
-            col.addView(s, LayoutHelper.createLinear(-1, -2, 0, 0, 2, 0, 0));
-        }
-
-        card.addView(col, LayoutHelper.createLinear(0, -2, 1f, 0, 0, 8, 0));
-
-        if (!TextUtils.isEmpty(badgeText)) {
-            TextView badge = new TextView(ctx);
-            badge.setText(badgeText);
-            badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10f);
-            badge.setTypeface(AndroidUtilities.bold());
-            int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
-            badge.setTextColor(accent);
-            badge.setPadding(AndroidUtilities.dp(7), AndroidUtilities.dp(3), AndroidUtilities.dp(7), AndroidUtilities.dp(3));
-            GradientDrawable bBg = new GradientDrawable();
-            bBg.setCornerRadius(AndroidUtilities.dp(8));
-            bBg.setColor(Theme.multAlpha(accent, 0.14f));
-            badge.setBackground(bBg);
-            card.addView(badge, LayoutHelper.createLinear(-2, -2));
-        }
-        return card;
     }
 
     private static void openTarget(ChatActivity current, long dialogId, int msgId) {

@@ -45,6 +45,22 @@ public class SnowflakesEffect {
 
     private long lastAnimationTime;
 
+    private static volatile float reactiveSpeedFactor = 1.0f;
+    private static volatile float reactiveDensityBoost = 0.0f;
+    private static volatile float reactiveWindX = 0.0f;
+
+    public static void setReactivePhysics(float speedFactor, float densityBoost, float windX) {
+        reactiveSpeedFactor = Utilities.clamp(speedFactor, 2.85f, 0.32f);
+        reactiveDensityBoost = Utilities.clamp(densityBoost, 0.90f, 0.0f);
+        reactiveWindX = Utilities.clamp(windX, 42.0f, -42.0f);
+    }
+
+    public static void resetReactivePhysics() {
+        reactiveSpeedFactor = 1.0f;
+        reactiveDensityBoost = 0.0f;
+        reactiveWindX = 0.0f;
+    }
+
     private class Particle {
         float x;
         float y;
@@ -146,14 +162,20 @@ public class SnowflakesEffect {
         }
     }
 
-    private void updateParticles(long dt, int maxHeight) {
+    private void updateParticles(long dt, int maxWidth, int maxHeight) {
         int count = particles.size();
         final int speedPreset = com.exteragram.messenger.plugins.PluginsController.getSnowSpeed();
-        final float speedMul = speedPreset == 0 ? 0.65f : (speedPreset == 2 ? 1.45f : 1.0f);
+        final float baseSpeedMul = speedPreset == 0 ? 0.65f : (speedPreset == 2 ? 1.45f : 1.0f);
+        final float liveSpeedFactor = viewType == 1 ? reactiveSpeedFactor : (1.0f + (reactiveSpeedFactor - 1.0f) * 0.45f);
+        final float speedMul = baseSpeedMul * liveSpeedFactor;
+        final float liveWindX = viewType == 1 ? reactiveWindX : (reactiveWindX * 0.55f);
         final float dpiNorm = Math.max(0.75f, Math.min(1.55f, AndroidUtilities.density * 0.42f));
         final float stepScale = dt * speedMul * dpiNorm / 500.0f;
+        final float windStep = (dt / 1000.0f) * dp(18.0f);
         final float dtSec = (dt / 1000.0f) * speedMul;
         final float maxY = maxHeight > 0 ? (maxHeight + dp(16)) : Float.MAX_VALUE;
+        final float wrapW = maxWidth > 0 ? maxWidth : 0f;
+        final float margin = dp(14);
         for (int a = 0; a < count; a++) {
             Particle particle = particles.get(a);
             if (particle.currentTime >= particle.lifeTime || particle.y > maxY) {
@@ -182,8 +204,16 @@ public class SnowflakesEffect {
             }
             particle.swayPhase += particle.swaySpeed * dtSec;
             float swayDx = (float) Math.sin(particle.swayPhase) * particle.swayAmp;
-            particle.x += (particle.vx * particle.velocity + swayDx) * stepScale;
+            float depthWind = liveWindX * (0.55f + particle.scale * 0.45f);
+            particle.x += (particle.vx * particle.velocity + swayDx) * stepScale + depthWind * windStep * 0.08f;
             particle.y += particle.vy * particle.velocity * stepScale;
+            if (wrapW > 0f) {
+                if (particle.x < -margin) {
+                    particle.x += wrapW + margin * 2f;
+                } else if (particle.x > wrapW + margin) {
+                    particle.x -= wrapW + margin * 2f;
+                }
+            }
             particle.currentTime += dt;
         }
     }
@@ -206,12 +236,14 @@ public class SnowflakesEffect {
 
         final boolean heavySnow = com.exteragram.messenger.plugins.PluginsController.getSnowMode() == 1;
         final int densityPreset = com.exteragram.messenger.plugins.PluginsController.getSnowDensity();
-        final float densityScale = heavySnow ? 1.0f : (densityPreset == 0 ? 0.42f : (densityPreset == 2 ? 1.0f : 0.72f));
+        final float baseDensity = heavySnow ? 1.0f : (densityPreset == 0 ? 0.42f : (densityPreset == 2 ? 1.0f : 0.72f));
+        final float densityScale = Math.min(1.0f, baseDensity + (viewType == 1 ? reactiveDensityBoost * 0.45f : 0f));
         final float parentArea = Math.max(1, parent.getMeasuredWidth() * parent.getMeasuredHeight());
         final float screenArea = Math.max(1, AndroidUtilities.displaySize.x * AndroidUtilities.displaySize.y);
         final float areaScale = viewType == 1 ? Math.max(0.20f, Math.min(1.0f, parentArea / screenArea)) : 1.0f;
         final int targetMaxCount = Math.min(maxCount, Math.max(1, Math.round(maxCount * areaScale * densityScale)));
-        final int createPerFrame = Math.max(1, Math.round((viewType == 0 ? (heavySnow ? 3 : 2) : (heavySnow ? 14 : 8)) * areaScale * Math.max(0.55f, densityScale)));
+        final float surgeSpawnMul = 1.0f + (viewType == 1 ? reactiveDensityBoost * 1.15f : 0f);
+        final int createPerFrame = Math.max(1, Math.round((viewType == 0 ? (heavySnow ? 3 : 2) : (heavySnow ? 14 : 8)) * areaScale * Math.max(0.55f, densityScale) * surgeSpawnMul));
 
         if (batchParticlesBuffer != null) {
             final int count = Math.min(targetMaxCount, particles.size());
@@ -305,7 +337,7 @@ public class SnowflakesEffect {
 
         long newTime = SystemClock.elapsedRealtime();
         long dt = Utilities.clamp(newTime - lastAnimationTime, 33, 0);
-        updateParticles(dt, parent.getMeasuredHeight());
+        updateParticles(dt, parent.getMeasuredWidth(), parent.getMeasuredHeight());
         lastAnimationTime = newTime;
         parent.invalidate();
     }

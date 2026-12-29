@@ -80,6 +80,8 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_APP_TOP_MENTIONS = 404;
     private static final int ID_APP_WELCOME_ENABLED = 405;
     private static final int ID_APP_WELCOME_PREVIEW = 406;
+    private static final int ID_APP_WINTER_SCENE = 407;
+    private static final int ID_APP_GYRO_SNOW = 408;
 
     // CAT_SYSTEM
     private static final int ID_SYS_PREMIUM_STUDIO = 501;
@@ -291,6 +293,8 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
 
         items.add(UItem.asHeader("Tema, Efekt ve İkonlar"));
         items.add(UItem.asButton(ID_APP_CUSTOMIZATION, R.drawable.msg_theme, "Kar, Parçacıklar ve Tema Paleti"));
+        items.add(UItem.asCheck(ID_APP_WINTER_SCENE, "Kış Sahnesi: Mesaj Üstü Kar ve Canlı Kardan Adam").setChecked(Settings.getWinterChatSceneEnabled()));
+        items.add(UItem.asCheck(ID_APP_GYRO_SNOW, "Jiroskop / Eğim Etkileşimli Kar Yönü").setChecked(Settings.getGyroSnowEnabled()));
         items.add(UItem.asButton(ID_APP_ICONS, R.drawable.msg_photos, "Uygulama İkon Koleksiyonu", "STGRAM & exteraGram"));
         items.add(UItem.asShadow("STGRAM kalkan+uçak ikonları dahil tüm uygulama ikonlarını buradan veya Ayarlar > Görünüm menüsünden değiştirebilirsiniz."));
 
@@ -441,6 +445,14 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
             // CAT_APPEARANCE
             case ID_APP_CUSTOMIZATION:
                 presentFragment(new CustomizationFragment());
+                break;
+            case ID_APP_WINTER_SCENE:
+                Settings.setWinterChatSceneEnabled(!Settings.getWinterChatSceneEnabled());
+                refreshCheckBox(item, position, Settings.getWinterChatSceneEnabled(), false);
+                break;
+            case ID_APP_GYRO_SNOW:
+                Settings.setGyroSnowEnabled(!Settings.getGyroSnowEnabled());
+                refreshCheckBox(item, position, Settings.getGyroSnowEnabled(), false);
                 break;
             case ID_APP_ICONS:
                 try {

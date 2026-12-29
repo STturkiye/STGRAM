@@ -142,6 +142,9 @@ public class FragmentCreate extends XC_MethodHook {
             }, 120);
         }
         try {
+            ni.shikatu.re_extera.ui.WinterChatSceneOverlay.attach(thisObject);
+        } catch (Throwable ignored) {}
+        try {
             ni.shikatu.re_extera.ui.ChatQuickNavOverlay.attachAndRecord(thisObject, currentAccount, dialog_id);
         } catch (Throwable ignored) {}
         if (HEADER_ITEM_FIELD == null || (headerItem = (ActionBarMenuItem) ReflectionUtils.get(HEADER_ITEM_FIELD, thisObject)) == null) {

@@ -35,9 +35,23 @@ public class MentionHistoryFragment extends BasePreferencesActivityExtended {
     private final List<ReExteraDb.MentionEntry> entries = new ArrayList<>();
     private final SimpleDateFormat fmt = new SimpleDateFormat("dd.MM HH:mm", Locale.getDefault());
     private String searchQuery = "";
+    private long filterDialogId = 0L;
+    private String filterChatTitle = "";
+    private List<ReExteraDb.MentionEntry> injectedEntries = null;
+
+    public static MentionHistoryFragment forDialog(long dialogId, String chatTitle, List<ReExteraDb.MentionEntry> preloaded) {
+        MentionHistoryFragment f = new MentionHistoryFragment();
+        f.filterDialogId = dialogId;
+        f.filterChatTitle = chatTitle != null ? chatTitle : "";
+        f.injectedEntries = preloaded;
+        return f;
+    }
 
     @Override
     public String getTitle() {
+        if (filterDialogId != 0L && !TextUtils.isEmpty(filterChatTitle)) {
+            return "Etiketler · " + filterChatTitle;
+        }
         return Localization.MENTION_HISTORY;
     }
 
@@ -50,9 +64,23 @@ public class MentionHistoryFragment extends BasePreferencesActivityExtended {
 
     private void reloadData() {
         entries.clear();
+        ArrayList<Integer> seenMids = new ArrayList<>();
+        if (injectedEntries != null) {
+            for (ReExteraDb.MentionEntry e : injectedEntries) {
+                if (e == null) continue;
+                if (e.mid > 0 && seenMids.contains(e.mid)) continue;
+                if (e.mid > 0) seenMids.add(e.mid);
+                entries.add(e);
+            }
+        }
         ReExteraDb db = ReExteraDb.get();
         if (db != null) {
-            entries.addAll(db.getMentionsSync(150));
+            for (ReExteraDb.MentionEntry e : db.getMentionsSync(200)) {
+                if (filterDialogId != 0L && e.did != filterDialogId) continue;
+                if (e.mid > 0 && seenMids.contains(e.mid)) continue;
+                if (e.mid > 0) seenMids.add(e.mid);
+                entries.add(e);
+            }
         }
     }
 

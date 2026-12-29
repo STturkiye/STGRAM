@@ -65,6 +65,8 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         SNOW_DENSITY_ID,
         SNOW_CHAT_BG_ID,
         SNOW_ACTION_BAR_ID,
+        SNOW_WINTER_SCENE_ID,
+        SNOW_GYRO_ID,
         CARD_PALETTE_ID,
         HD_PHOTO_DEFAULT_ID;
 
@@ -558,6 +560,8 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
             items.add(UItem.asButton(CustomizationIds.SNOW_DENSITY_ID.getId(), "Parçacık Yoğunluğu", denLabel));
             items.add(UItem.asCheck(CustomizationIds.SNOW_CHAT_BG_ID.getId(), "Sohbet arka planında yağış efekti").setChecked(Settings.getSnowInChatBg()));
             items.add(UItem.asCheck(CustomizationIds.SNOW_ACTION_BAR_ID.getId(), "Üst çubukta kar ve yılbaşı ikonu").setChecked(Settings.getSnowInActionBar()));
+            items.add(UItem.asCheck(CustomizationIds.SNOW_WINTER_SCENE_ID.getId(), "Sohbette mesaj üstü kar ve canlı kardan adam").setChecked(Settings.getWinterChatSceneEnabled()));
+            items.add(UItem.asCheck(CustomizationIds.SNOW_GYRO_ID.getId(), "Jiroskop ve kaydırma etkileşimli kar yönü").setChecked(Settings.getGyroSnowEnabled()));
         }
         items.add(UItem.asShadow("Tüm parçacıklar ham emoji değil, Android Canvas ile gerçek vektör geometrisi olarak çizilir; açık ve koyu temada net görünür."));
         
@@ -679,6 +683,14 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
             case SNOW_ACTION_BAR_ID:
                 Settings.setSnowInActionBar(!Settings.getSnowInActionBar());
                 refreshCheckBox(item, position, Settings.getSnowInActionBar(), false);
+                break;
+            case SNOW_WINTER_SCENE_ID:
+                Settings.setWinterChatSceneEnabled(!Settings.getWinterChatSceneEnabled());
+                refreshCheckBox(item, position, Settings.getWinterChatSceneEnabled(), false);
+                break;
+            case SNOW_GYRO_ID:
+                Settings.setGyroSnowEnabled(!Settings.getGyroSnowEnabled());
+                refreshCheckBox(item, position, Settings.getGyroSnowEnabled(), false);
                 break;
             case HD_PHOTO_DEFAULT_ID:
                 boolean nextHd = !org.telegram.messenger.SharedConfig.photoHighQualityDefault;

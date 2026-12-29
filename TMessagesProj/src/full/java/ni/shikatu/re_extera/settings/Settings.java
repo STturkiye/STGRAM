@@ -1317,6 +1317,22 @@ public final class Settings {
         putString("stgram_quick_saved_json", json != null ? json : "[]");
     }
 
+    public static boolean getWinterChatSceneEnabled() {
+        return getBool("stgram_winter_chat_scene", true);
+    }
+
+    public static void setWinterChatSceneEnabled(boolean v) {
+        putBool("stgram_winter_chat_scene", v);
+    }
+
+    public static boolean getGyroSnowEnabled() {
+        return getBool("stgram_gyro_snow", true);
+    }
+
+    public static void setGyroSnowEnabled(boolean v) {
+        putBool("stgram_gyro_snow", v);
+    }
+
     private static boolean isProtectedVaultKey(String key) {
         return key != null && (key.startsWith("stgram_vault_") || key.startsWith("vault_"));
     }

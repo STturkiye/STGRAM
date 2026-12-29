@@ -380,14 +380,15 @@ public final class ChatQuickNavOverlay {
                             : (!TextUtils.isEmpty(m.caption) ? m.caption.toString().replace('\n', ' ').trim() : "Sizi etiketledi");
                     if (txt.length() > 72) txt = txt.substring(0, 69) + "...";
 
-                    ReExteraDb.MentionEntry e = new ReExteraDb.MentionEntry();
-                    e.did = dialogId;
-                    e.mid = m.getId();
-                    e.senderId = fromId;
-                    e.senderName = sender;
-                    e.chatTitle = chatTitle;
-                    e.msgText = txt;
-                    e.date = m.messageOwner.date;
+                    ReExteraDb.MentionEntry e = new ReExteraDb.MentionEntry(
+                            dialogId,
+                            m.getId(),
+                            fromId,
+                            sender,
+                            chatTitle,
+                            txt,
+                            m.messageOwner.date
+                    );
                     out.add(e);
                 }
             }

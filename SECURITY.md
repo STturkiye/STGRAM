@@ -10,8 +10,8 @@ Güvenlik yamaları aktif geliştirme serisi üzerindeki en güncel yayın aday�
 
 | Sürüm Serisi | Paket Kimliği | Durum |
 |---|---|---|
-| **`13.2.2.25+` (`v1.0` serisi)** | `testgram.com` | **Aktif Güvenlik Desteği** |
-| `< 13.2.2.25` (Eski test yapıları) | `testgram.com` / eski test paketleri | Desteklenmiyor (Güncellenmesi önerilir) |
+| **`13.2.2.27+` (`v1.0` serisi)** | `testgram.com` | **Aktif Güvenlik Desteği** |
+| `< 13.2.2.27` (Eski test yapıları) | `testgram.com` / eski test paketleri | Desteklenmiyor (Güncellenmesi önerilir) |
 
 ---
 
@@ -19,7 +19,8 @@ Güvenlik yamaları aktif geliştirme serisi üzerindeki en güncel yayın aday�
 
 ### A. Kalıcı İmza ve Güncelleme Bütünlüğü
 - Resmi TEStgram APK paketleri kalıcı anahtar deposu (`CN=TEStgram, OU=STturkiye`, `APK Sig Block 42`) ile imzalanır.
-- Android paket yöneticisi, farklı bir anahtarla imzalanmış değiştirilmiş APK'ların mevcut kurulumun üzerine yüklenmesini işletim sistemi düzeyinde reddeder.
+- **Resmi İmza Sertifikası Parmak İzi (SHA-256):** `70:3C:92:64:2A:E1:59:28:7E:B3:DE:63:05:C7:4D:81:B3:7C:00:69:14:D4:DE:BB:3D:24:4A:48:9D:68:F4:35`
+- Android paket yöneticisi, farklı bir anahtarla imzalanmış değiştirilmiş APK'ların mevcut kurulumun üzerine yüklenmesini işletim sistemi düzeyinde reddeder (`keytool -printcert -jarfile TEStgram.apk` komutuyla doğrulanabilir).
 
 ### B. Sohbet Kasası (`ChatVaultFragment`) ve Yerel Kilit İzolasyonu
 - **PIN ve Kaba Kuvvet Koruması:** Kasa PIN doğrulaması rastgele salt destekli kriptografik özetleme ve ardışık hatalı girişlerde geçici kilitleme (lockout) mekanizmasıyla korunur.

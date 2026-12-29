@@ -12,6 +12,15 @@ API_KEYS
 
 *.hprof
 *.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+release_notes.md
+SHA256SUMS.txt
 *.iml
 *.apk
 TMessagesProj/.cxx/

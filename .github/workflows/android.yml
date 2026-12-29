@@ -1,4 +1,4 @@
-name: Android CI (TEStgram Full Test)
+name: Android CI (TEStgram Full ARM64)
 
 on:
   push:
@@ -7,15 +7,24 @@ on:
   workflow_dispatch:
     inputs:
       create_release:
-        description: 'Otomatik GitHub Release aç ve APK + ChangelogFragment özetini ekle'
+        description: 'GitHub Release oluştur ve imzalı APK + SHA256SUMS.txt yükle'
         required: false
         default: false
+        type: boolean
+      draft_release:
+        description: 'Release taslak (Draft) olarak açılsın (yayınlamadan önce incelemek için)'
+        required: false
+        default: true
         type: boolean
       release_tag:
         description: 'Opsiyonel etiket (boş bırakılırsa v<APP_VERSION_NAME>)'
         required: false
         default: ''
         type: string
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
   build:
@@ -90,11 +99,17 @@ jobs:
           APP_ID: ${{ secrets.APP_ID }}
           APP_HASH: ${{ secrets.APP_HASH }}
           STGRAM_KEYSTORE_B64: ${{ secrets.STGRAM_KEYSTORE_B64 }}
+          STGRAM_KEYSTORE_PASS: ${{ secrets.STGRAM_KEYSTORE_PASS }}
+          STGRAM_KEY_ALIAS: ${{ secrets.STGRAM_KEY_ALIAS }}
+          STGRAM_KEY_PASS: ${{ secrets.STGRAM_KEY_PASS }}
         run: |
           if [ -z "$APP_ID" ] || [ -z "$APP_HASH" ]; then
             echo "ERROR: APP_ID or APP_HASH secret is missing!"
             exit 1
           fi
+          STORE_PW="${STGRAM_KEYSTORE_PASS:-android}"
+          KEY_ALIAS="${STGRAM_KEY_ALIAS:-stgram}"
+          KEY_PW="${STGRAM_KEY_PASS:-$STORE_PW}"
           PYTHON_BIN=$(which python3.11 || which python3)
           echo "Python binary: $PYTHON_BIN"
           cat <<EOF > local.properties
@@ -105,9 +120,9 @@ jobs:
           APP_ID = ${APP_ID}
           APP_HASH = "${APP_HASH}"
           MAPS_V2_API = dummy
-          SIGNING_KEY_PASSWORD = android
-          SIGNING_KEY_ALIAS = stgram
-          SIGNING_KEY_STORE_PASSWORD = android
+          SIGNING_KEY_PASSWORD = ${KEY_PW}
+          SIGNING_KEY_ALIAS = ${KEY_ALIAS}
+          SIGNING_KEY_STORE_PASSWORD = ${STORE_PW}
           EOF
           mkdir -p TMessagesProj/config
           if [ -n "$STGRAM_KEYSTORE_B64" ]; then
@@ -115,9 +130,9 @@ jobs:
             echo "Decoded persistent TEStgram keystore from GitHub Secrets."
           else
             keytool -genkeypair -v -keystore TMessagesProj/config/exteraGram.jks \
-              -storepass android -alias stgram -keypass android \
+              -storepass "$STORE_PW" -alias "$KEY_ALIAS" -keypass "$KEY_PW" \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=TEStgram,O=TEStgram,C=TR"
+              -dname "CN=TEStgram,OU=STturkiye,O=TEStgram,C=TR"
           fi
 
       - name: Grant execute permission for gradlew
@@ -129,6 +144,11 @@ jobs:
         run: |
           export BUILD_PYTHON=$(which python3.11 || which python3)
           ./gradlew :TMessagesProj:assembleFullArm64Release --no-daemon --max-workers=2 --stacktrace
+
+      - name: Shred temporary API_KEYS and decoded keystore from workspace
+        if: always()
+        run: |
+          rm -f API_KEYS local.properties TMessagesProj/config/exteraGram.jks
 
       - name: List built APKs
         run: |
@@ -146,38 +166,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_TAG: ${{ inputs.release_tag }}
+          IS_DRAFT: ${{ inputs.draft_release }}
         run: |
           python3 - <<'PY'
-          import os, re, subprocess
+          import hashlib, os, re, shutil, subprocess
 
           props = open("gradle.properties", encoding="utf-8").read()
           m_ver = re.search(r'^APP_VERSION_NAME=(.+)$', props, re.M)
           m_code = re.search(r'^APP_VERSION_CODE=(.+)$', props, re.M)
           ver = m_ver.group(1).strip() if m_ver else "unknown"
           code = m_code.group(1).strip() if m_code else "0"
-
-          changelog = open("TMessagesProj/src/full/java/ni/shikatu/re_extera/ui/ChangelogFragment.java", encoding="utf-8").read()
-          blocks = re.findall(r'\{\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\s*\}', changelog)
-          matched = next((b for b in blocks if b[0] == ver), blocks[0] if blocks else None)
-
-          notes = [f"## TEStgram v{ver} (code {code})", ""]
-          if matched:
-              notes.append(f"### {matched[1]}")
-              notes.append("")
-              notes.append(matched[2])
-              notes.append("")
-          notes.append("- Paket: `testgram.com` (Full ARM64, kalıcı imza)")
-          notes.append("- Topluluk: https://t.me/SMETPLHB")
-          open("release_notes.md", "w", encoding="utf-8").write("\n".join(notes))
-
-          ref = os.environ.get("GITHUB_REF", "")
-          input_tag = os.environ.get("INPUT_TAG", "").strip()
-          if ref.startswith("refs/tags/"):
-              tag = ref[len("refs/tags/"):]
-          elif input_tag:
-              tag = input_tag
-          else:
-              tag = f"v{ver}"
 
           apk = None
           for dp, _, fns in os.walk("TMessagesProj/build/outputs/apk"):
@@ -190,10 +188,54 @@ jobs:
           if not apk:
               raise SystemExit("No APK found for release")
 
+          clean_apk = f"TEStgram-v{ver}-arm64.apk"
+          shutil.copy2(apk, clean_apk)
+          h = hashlib.sha256()
+          with open(clean_apk, "rb") as af:
+              for chunk in iter(lambda: af.read(1024 * 1024), b""):
+                  h.update(chunk)
+          sha256_hex = h.hexdigest()
+          sums_file = "SHA256SUMS.txt"
+          open(sums_file, "w", encoding="utf-8").write(f"{sha256_hex}  {clean_apk}\n")
+
+          changelog = open("TMessagesProj/src/full/java/ni/shikatu/re_extera/ui/ChangelogFragment.java", encoding="utf-8").read()
+          blocks = re.findall(r'\{\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\s*\}', changelog)
+          matched = next((b for b in blocks if b[0] == ver), blocks[0] if blocks else None)
+
+          notes = [f"## TEStgram v{ver} (build {code})", ""]
+          if matched:
+              notes.append(f"### {matched[1]}")
+              notes.append("")
+              notes.append(matched[2])
+              notes.append("")
+          notes.extend([
+              "### Kurulum ve Bütünlük Doğrulaması",
+              "- **Paket Kimliği:** `testgram.com` (resmi Telegram ve exteraGram ile yan yana kurulur)",
+              "- **Mimari:** `arm64-v8a` (`Full` — yerleşik çekirdek + Python 3.11 eklenti motoru)",
+              f"- **APK SHA-256:** `{sha256_hex}`",
+              "- **Kalıcı İmza Sertifikası (SHA-256):** `70:3C:92:64:2A:E1:59:28:7E:B3:DE:63:05:C7:4D:81:B3:7C:00:69:14:D4:DE:BB:3D:24:4A:48:9D:68:F4:35`",
+              "- **Resmi Topluluk ve Duyuru Kanalı:** [@SMETPLHB](https://t.me/SMETPLHB)",
+              "- **Lisans:** [GNU GPL v3.0](LICENSE) + [ADDITIONAL_TERMS.md](ADDITIONAL_TERMS.md) (`exteraGram` ve `Telegram for Android` açık kaynak çekirdeği temel alınarak geliştirilen bağımsız topluluk sürümüdür).",
+          ])
+          open("release_notes.md", "w", encoding="utf-8").write("\n".join(notes))
+
+          ref = os.environ.get("GITHUB_REF", "")
+          input_tag = os.environ.get("INPUT_TAG", "").strip()
+          if ref.startswith("refs/tags/"):
+              tag = ref[len("refs/tags/"):]
+          elif input_tag:
+              tag = input_tag
+          else:
+              tag = f"v{ver}"
+
+          is_draft = os.environ.get("IS_DRAFT", "false").lower() == "true" and not ref.startswith("refs/tags/")
           exists = subprocess.run(["gh", "release", "view", tag], capture_output=True).returncode == 0
           if exists:
-              subprocess.check_call(["gh", "release", "upload", tag, apk, "--clobber"])
+              subprocess.check_call(["gh", "release", "upload", tag, clean_apk, sums_file, "--clobber"])
               subprocess.check_call(["gh", "release", "edit", tag, "--title", f"TEStgram v{ver}", "--notes-file", "release_notes.md"])
           else:
-              subprocess.check_call(["gh", "release", "create", tag, apk, "--title", f"TEStgram v{ver}", "--notes-file", "release_notes.md"])
+              cmd = ["gh", "release", "create", tag, clean_apk, sums_file, "--title", f"TEStgram v{ver}", "--notes-file", "release_notes.md"]
+              if is_draft:
+                  cmd.append("--draft")
+              subprocess.check_call(cmd)
           PY

@@ -1,32 +1,26 @@
 ---
-name: Bug report
-about: Create a report to help us improve
-title: ''
-labels: ''
+name: Hata Bildirimi (Bug Report)
+about: TEStgram'da karşılaştığınız bir hatayı bildirin
+title: '[Hata] '
+labels: 'bug'
 assignees: ''
-
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**Hatanın Özeti**
+Karşılaştığınız sorunu kısa ve net biçimde açıklayın.
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**Yeniden Üretme Adımları**
+1. `'...'` ekranına gidin
+2. `'...'` seçeneğine dokunun
+3. Görülen hata: `'...'`
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+**Beklenen Davranış**
+Normalde ne olması gerekiyordu?
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+**Cihaz ve Sürüm Bilgisi**
+- TEStgram Sürümü: `[ör. 13.2.2.27 — Ayarlar > TEStgram > Hakkında > Tanı Özeti Kopyala]`
+- Cihaz Modeli: `[ör. Xiaomi / Samsung / Pixel]`
+- Android Sürümü: `[ör. Android 14 / 15]`
 
-**Smartphone (please complete the following information):**
- - Device: [e.g. Google Pixel 6]
- - OS: [e.g. Android 12L]
- - Version [e.g. 8.7.2]
-
-**Additional context**
-Add any other context about the problem here.
+**Ekran Görüntüsü veya Ek Notlar**
+Varsa kişisel verilerinizi gizleyerek ekran görüntüsü veya çökme kaydı (`SafeModeGuard`) ekleyin.

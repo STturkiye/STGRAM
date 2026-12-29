@@ -1,20 +1,16 @@
 ---
-name: Feature request
-about: Suggest an idea for this project
-title: ''
-labels: ''
+name: Özellik Önerisi (Feature Request)
+about: TEStgram için yeni bir özellik veya iyileştirme önerin
+title: '[Öneri] '
+labels: 'enhancement'
 assignees: ''
-
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+**Önerilen Özellik**
+Eklenmesini istediğiniz özelliği veya iyileştirmeyi açıkça tarif edin.
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
+**Çözdüğü Sorun / Kullanım Senaryosu**
+Bu özellik günlük kullanımda neyi kolaylaştıracak?
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
-
-**Additional context**
-Add any other context or screenshots about the feature request here.
+**Ek Notlar veya Örnek Görseller**
+Varsa başka açık kaynak istemcilerden örnek veya arayüz fikrinizi paylaşabilirsiniz.

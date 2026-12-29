@@ -10,7 +10,9 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -62,8 +64,14 @@ public final class ChatQuickNavOverlay {
     private static final String TAG_FLOATING_POPUP = "stgram_chat_floating_popup";
     private static final int MAX_RECENT = 30;
     private static final int MAX_SAVED = 40;
-    private static final int DOCK_LOGO_LIMIT = 5;
+    private static final int DOCK_LOGO_LIMIT = 15;
     private static final int MENTION_PREVIEW_LIMIT = 3;
+
+    private static final int FILTER_ALL = 0;
+    private static final int FILTER_PINNED = 1;
+    private static final int FILTER_CHANNELS = 2;
+    private static final int FILTER_GROUPS = 3;
+    private static final int FILTER_USERS = 4;
 
     private ChatQuickNavOverlay() {}
 
@@ -77,49 +85,208 @@ public final class ChatQuickNavOverlay {
         final Context ctx = chat.getParentActivity() != null ? chat.getParentActivity() : container.getContext();
         if (ctx == null) return;
 
-        // 1. "@" Self-Mentions Floating Button (above scroll-down button on bottom-right)
+        // 1. "@" Self-Mentions Floating Button (freely hand-draggable & saved across chats)
         if (container.findViewWithTag(TAG_AT_BTN) == null) {
-            View atBtn = createFloatingCircle(ctx, true);
+            final View atBtn = createFloatingCircle(ctx, true);
             atBtn.setTag(TAG_AT_BTN);
             atBtn.setContentDescription("Beni Etiketleyenler");
-            atBtn.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    toggleMentionsMiniPopup(chat, container, account, dialogId);
-                }
-            });
             FrameLayout.LayoutParams atLp = LayoutHelper.createFrame(
                     40, 40, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 14, 148
             );
             container.addView(atBtn, atLp);
+            attachDraggableButton(atBtn, container, false, new Runnable() {
+                @Override
+                public void run() {
+                    toggleMentionsMiniPopup(chat, container, account, dialogId);
+                }
+            }, new Runnable() {
+                @Override
+                public void run() {
+                    showButtonPositionMenu(chat, container, account, dialogId, false);
+                }
+            });
+            applySavedPosition(atBtn, container, false);
         }
 
-        // 2. Canvas-drawn ">" Quick 5-Logo Channel/Group Mini-Dock (below header & pinned bar)
+        // 2. Canvas-drawn ">" Quick Chat History & 5-Logo Mini-Dock (freely hand-draggable & saved)
         if (container.findViewWithTag(TAG_CHEVRON_BTN) == null) {
-            View chevronBtn = createFloatingCircle(ctx, false);
+            final View chevronBtn = createFloatingCircle(ctx, false);
             chevronBtn.setTag(TAG_CHEVRON_BTN);
-            chevronBtn.setContentDescription("Son Kanallar ve Gruplar");
-            chevronBtn.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    toggleRecentLogosMiniPanel(chat, container, account, dialogId);
-                }
-            });
-            chevronBtn.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override
-                public boolean onLongClick(View v) {
-                    v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                    togglePinDialog(chat, account, dialogId);
-                    return true;
-                }
-            });
+            chevronBtn.setContentDescription("Sohbet Geçmişi ve Kanallar");
             int topPx = ActionBar.getCurrentActionBarHeight() + AndroidUtilities.statusBarHeight + AndroidUtilities.dp(56);
             int topDp = Math.max(114, (int) (topPx / Math.max(1f, AndroidUtilities.density)));
             FrameLayout.LayoutParams chevLp = LayoutHelper.createFrame(
-                    36, 36, Gravity.TOP | Gravity.RIGHT, 0, topDp, 10, 0
+                    38, 38, Gravity.TOP | Gravity.RIGHT, 0, topDp, 10, 0
             );
             container.addView(chevronBtn, chevLp);
+            attachDraggableButton(chevronBtn, container, true, new Runnable() {
+                @Override
+                public void run() {
+                    toggleRecentLogosMiniPanel(chat, container, account, dialogId, FILTER_ALL);
+                }
+            }, new Runnable() {
+                @Override
+                public void run() {
+                    showButtonPositionMenu(chat, container, account, dialogId, true);
+                }
+            });
+            applySavedPosition(chevronBtn, container, true);
         }
+    }
+
+    private static void applySavedPosition(final View btn, final ViewGroup container, final boolean isChevron) {
+        final float nx = isChevron ? Settings.getChevronPosX() : Settings.getAtBtnPosX();
+        final float ny = isChevron ? Settings.getChevronPosY() : Settings.getAtBtnPosY();
+        if (nx < 0f || ny < 0f) {
+            return;
+        }
+        container.post(new Runnable() {
+            @Override
+            public void run() {
+                int cw = container.getWidth();
+                int ch = container.getHeight();
+                int bw = btn.getWidth() > 0 ? btn.getWidth() : AndroidUtilities.dp(38);
+                int bh = btn.getHeight() > 0 ? btn.getHeight() : AndroidUtilities.dp(38);
+                if (cw <= 0 || ch <= 0) return;
+                float minX = AndroidUtilities.dp(6);
+                float maxX = Math.max(minX, cw - bw - AndroidUtilities.dp(6));
+                float minY = AndroidUtilities.statusBarHeight + AndroidUtilities.dp(8);
+                float maxY = Math.max(minY, ch - bh - AndroidUtilities.dp(12));
+                float targetX = Math.max(minX, Math.min(maxX, nx * cw - bw * 0.5f));
+                float targetY = Math.max(minY, Math.min(maxY, ny * ch - bh * 0.5f));
+                btn.setX(targetX);
+                btn.setY(targetY);
+            }
+        });
+    }
+
+    private static void attachDraggableButton(final View btn, final ViewGroup container, final boolean isChevron,
+                                              final Runnable onTap, final Runnable onLongPress) {
+        final int touchSlop = Math.max(AndroidUtilities.dp(8), ViewConfiguration.get(btn.getContext()).getScaledTouchSlop());
+        final float[] downRaw = new float[2];
+        final float[] startPos = new float[2];
+        final boolean[] dragging = new boolean[1];
+        final boolean[] longPressed = new boolean[1];
+        final Runnable longPressTask = new Runnable() {
+            @Override
+            public void run() {
+                if (!dragging[0]) {
+                    longPressed[0] = true;
+                    try {
+                        btn.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                    } catch (Throwable ignored) {}
+                    if (onLongPress != null) {
+                        onLongPress.run();
+                    }
+                }
+            }
+        };
+
+        btn.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                if (event == null) return false;
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downRaw[0] = event.getRawX();
+                        downRaw[1] = event.getRawY();
+                        startPos[0] = v.getX();
+                        startPos[1] = v.getY();
+                        dragging[0] = false;
+                        longPressed[0] = false;
+                        v.removeCallbacks(longPressTask);
+                        v.postDelayed(longPressTask, 520L);
+                        v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).start();
+                        return true;
+
+                    case MotionEvent.ACTION_MOVE: {
+                        float dx = event.getRawX() - downRaw[0];
+                        float dy = event.getRawY() - downRaw[1];
+                        if (!dragging[0] && Math.hypot(dx, dy) > touchSlop) {
+                            dragging[0] = true;
+                            v.removeCallbacks(longPressTask);
+                            if (v.getParent() != null) {
+                                v.getParent().requestDisallowInterceptTouchEvent(true);
+                            }
+                        }
+                        if (dragging[0]) {
+                            int cw = container.getWidth();
+                            int ch = container.getHeight();
+                            float minX = AndroidUtilities.dp(6);
+                            float maxX = Math.max(minX, cw - v.getWidth() - AndroidUtilities.dp(6));
+                            float minY = AndroidUtilities.statusBarHeight + AndroidUtilities.dp(8);
+                            float maxY = Math.max(minY, ch - v.getHeight() - AndroidUtilities.dp(12));
+                            v.setX(Math.max(minX, Math.min(maxX, startPos[0] + dx)));
+                            v.setY(Math.max(minY, Math.min(maxY, startPos[1] + dy)));
+                        }
+                        return true;
+                    }
+
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        v.removeCallbacks(longPressTask);
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(110).start();
+                        if (dragging[0]) {
+                            int cw = container.getWidth();
+                            int ch = container.getHeight();
+                            if (cw > 0 && ch > 0) {
+                                float nx = (v.getX() + v.getWidth() * 0.5f) / (float) cw;
+                                float ny = (v.getY() + v.getHeight() * 0.5f) / (float) ch;
+                                if (isChevron) {
+                                    Settings.setChevronPos(nx, ny);
+                                } else {
+                                    Settings.setAtBtnPos(nx, ny);
+                                }
+                            }
+                        } else if (!longPressed[0] && event.getActionMasked() == MotionEvent.ACTION_UP) {
+                            if (onTap != null) {
+                                onTap.run();
+                            }
+                        }
+                        return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    private static void showButtonPositionMenu(final ChatActivity chat, final ViewGroup container,
+                                               final int account, final long dialogId, final boolean isChevron) {
+        final Context ctx = chat.getParentActivity();
+        if (ctx == null) return;
+        boolean curPinned = isDialogPinned(dialogId);
+        CharSequence[] opts = {
+                curPinned ? "Bu Sohbetin Sabitlemesini Kaldır" : "Bu Sohbeti Hızlı Panele Sabitle",
+                "Tam Sohbet Ziyaret Geçmişini Aç",
+                "Buton Konumunu Varsayılana Sıfırla"
+        };
+        int[] icons = {
+                curPinned ? R.drawable.msg_unpin : R.drawable.msg_pin,
+                R.drawable.msg_recent,
+                R.drawable.msg_reset
+        };
+        BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, chat.getResourceProvider());
+        b.setTitle(isChevron ? "Hızlı Geçmiş Butonu (>)" : "Etiket Butonu (@)", true);
+        b.setItems(opts, icons, (d, which) -> {
+            if (which == 0) {
+                togglePinDialog(chat, account, dialogId);
+            } else if (which == 1) {
+                chat.presentFragment(new ChatVisitHistoryFragment());
+            } else if (which == 2) {
+                if (isChevron) {
+                    Settings.setChevronPos(-1f, -1f);
+                } else {
+                    Settings.setAtBtnPos(-1f, -1f);
+                }
+                View existing = container.findViewWithTag(isChevron ? TAG_CHEVRON_BTN : TAG_AT_BTN);
+                if (existing != null) {
+                    existing.setTranslationX(0f);
+                    existing.setTranslationY(0f);
+                }
+                BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_reset, "Buton konumu varsayılana sıfırlandı").show();
+            }
+        });
+        chat.showDialog(b.create());
     }
 
     private static boolean dismissFloatingPopup(ViewGroup container, String expectedSubtype) {
@@ -454,14 +621,16 @@ public final class ChatQuickNavOverlay {
     }
 
     private static void toggleRecentLogosMiniPanel(final ChatActivity chat, final ViewGroup container,
-                                                   final int account, final long currentDid) {
-        if (dismissFloatingPopup(container, "logos")) {
+                                                   final int account, final long currentDid, final int activeFilter) {
+        if (activeFilter == FILTER_ALL && dismissFloatingPopup(container, "logos")) {
             return;
         }
+        dismissFloatingPopup(container, null);
         final Context ctx = chat.getParentActivity() != null ? chat.getParentActivity() : container.getContext();
         if (ctx == null) return;
 
-        final ArrayList<DockEntry> dockItems = buildTopFiveDockEntries(account, currentDid);
+        final ArrayList<DockEntry> allItems = buildDockEntries(account, currentDid, FILTER_ALL);
+        final ArrayList<DockEntry> dockItems = buildDockEntries(account, currentDid, activeFilter);
 
         FrameLayout overlay = new FrameLayout(ctx);
         overlay.setTag(TAG_FLOATING_POPUP);
@@ -480,20 +649,21 @@ public final class ChatQuickNavOverlay {
         panel.setElevation(AndroidUtilities.dp(8));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(AndroidUtilities.dp(18));
-        bg.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite), 0.96f));
+        bg.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite), 0.97f));
         bg.setStroke(Math.max(1, AndroidUtilities.dp(0.8f)), Theme.getColor(Theme.key_divider));
         panel.setBackground(bg);
 
+        // Top header bar: Title + Pin current + Full History shortcut
         LinearLayout topBar = new LinearLayout(ctx);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView headTv = new TextView(ctx);
-        headTv.setText("Son Kanallar ve Gruplar");
-        headTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+        headTv.setText("Sohbet Geçmişi (" + allItems.size() + ")");
+        headTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
         headTv.setTypeface(AndroidUtilities.bold());
         headTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        topBar.addView(headTv, LayoutHelper.createLinear(0, -2, 1f, 0, 0, 10, 0));
+        topBar.addView(headTv, LayoutHelper.createLinear(0, -2, 1f, 0, 0, 8, 0));
 
         TextView pinThisTv = new TextView(ctx);
         boolean curPinned = isDialogPinned(currentDid);
@@ -501,23 +671,74 @@ public final class ChatQuickNavOverlay {
         pinThisTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f);
         pinThisTv.setTypeface(AndroidUtilities.bold());
         pinThisTv.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        pinThisTv.setPadding(AndroidUtilities.dp(6), AndroidUtilities.dp(3), AndroidUtilities.dp(6), AndroidUtilities.dp(3));
         pinThisTv.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 togglePinDialog(chat, account, currentDid);
-                dismissFloatingPopup(container, null);
-                toggleRecentLogosMiniPanel(chat, container, account, currentDid);
+                toggleRecentLogosMiniPanel(chat, container, account, currentDid, activeFilter);
             }
         });
-        topBar.addView(pinThisTv, LayoutHelper.createLinear(-2, -2));
-        panel.addView(topBar, LayoutHelper.createLinear(-1, -2, 0, 2, 0, 2, 8));
+        topBar.addView(pinThisTv, LayoutHelper.createLinear(-2, -2, 0, 0, 0, 4, 0));
+
+        TextView fullHistTv = new TextView(ctx);
+        fullHistTv.setText("Tümü >");
+        fullHistTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f);
+        fullHistTv.setTypeface(AndroidUtilities.bold());
+        fullHistTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        fullHistTv.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(3), AndroidUtilities.dp(2), AndroidUtilities.dp(3));
+        fullHistTv.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dismissFloatingPopup(container, null);
+                chat.presentFragment(new ChatVisitHistoryFragment());
+            }
+        });
+        topBar.addView(fullHistTv, LayoutHelper.createLinear(-2, -2));
+        panel.addView(topBar, LayoutHelper.createLinear(-1, -2, 0, 2, 0, 2, 6));
+
+        // Category Filter Chips (Tümü / Sabitli / Kanallar / Gruplar / Kişiler)
+        HorizontalScrollView filterScroll = new HorizontalScrollView(ctx);
+        filterScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout filterRow = new LinearLayout(ctx);
+        filterRow.setOrientation(LinearLayout.HORIZONTAL);
+        String[] chipLabels = {"Tümü", "Sabitli", "Kanallar", "Gruplar", "Kişiler"};
+        for (int f = 0; f < chipLabels.length; f++) {
+            final int filterIdx = f;
+            TextView chip = new TextView(ctx);
+            chip.setText(chipLabels[f]);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
+            boolean sel = (f == activeFilter);
+            chip.setTypeface(sel ? AndroidUtilities.bold() : null);
+            chip.setTextColor(sel
+                    ? Theme.getColor(Theme.key_featuredStickers_buttonText)
+                    : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            chip.setPadding(AndroidUtilities.dp(9), AndroidUtilities.dp(4), AndroidUtilities.dp(9), AndroidUtilities.dp(4));
+            GradientDrawable cbg = new GradientDrawable();
+            cbg.setCornerRadius(AndroidUtilities.dp(11));
+            cbg.setColor(sel
+                    ? Theme.getColor(Theme.key_featuredStickers_addButton)
+                    : Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 0.14f));
+            chip.setBackground(cbg);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    toggleRecentLogosMiniPanel(chat, container, account, currentDid, filterIdx);
+                }
+            });
+            filterRow.addView(chip, LayoutHelper.createLinear(-2, -2, 0, f == 0 ? 0 : 5, 0, 0, 0));
+        }
+        filterScroll.addView(filterRow);
+        panel.addView(filterScroll, LayoutHelper.createLinear(288, -2, 0, 0, 0, 0, 8));
 
         if (dockItems.isEmpty()) {
             TextView empty = new TextView(ctx);
-            empty.setText("Başka kanal veya gruba girdiğinizde son 5 logo burada görünür.");
+            empty.setText(activeFilter == FILTER_PINNED
+                    ? "Sabitli sohbet yok. Bir logoya basılı tutup sabitleyebilir veya + Sabitle kullanabilirsiniz."
+                    : "Bu kategoride henüz yakın sohbet kaydı bulunmuyor.");
             empty.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
             empty.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-            panel.addView(empty, LayoutHelper.createLinear(230, -2));
+            panel.addView(empty, LayoutHelper.createLinear(280, -2));
         } else {
             HorizontalScrollView hScroll = new HorizontalScrollView(ctx);
             hScroll.setHorizontalScrollBarEnabled(false);
@@ -543,20 +764,57 @@ public final class ChatQuickNavOverlay {
                         return true;
                     }
                 });
-                row.addView(logoCell, LayoutHelper.createLinear(56, -2, 0, i == 0 ? 0 : 4, 0, 0, 0));
+                row.addView(logoCell, LayoutHelper.createLinear(58, -2, 0, i == 0 ? 0 : 4, 0, 0, 0));
             }
             hScroll.addView(row);
-            panel.addView(hScroll, LayoutHelper.createLinear(-2, -2));
+            panel.addView(hScroll, LayoutHelper.createLinear(294, -2));
         }
+
+        // Subtle hint about drag & long-press
+        TextView hintTv = new TextView(ctx);
+        hintTv.setText("Dokun: git · Basılı tut: sabitle/profil · > butonunu sürükleyerek taşı");
+        hintTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9.5f);
+        hintTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        hintTv.setSingleLine(true);
+        hintTv.setEllipsize(TextUtils.TruncateAt.END);
+        panel.addView(hintTv, LayoutHelper.createLinear(288, -2, 0, 2, 6, 2, 0));
 
         panel.setAlpha(0f);
         panel.setScaleX(0.92f);
         panel.setScaleY(0.92f);
         panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(145).start();
 
-        int topPx = ActionBar.getCurrentActionBarHeight() + AndroidUtilities.statusBarHeight + AndroidUtilities.dp(56);
-        int topDp = Math.max(114, (int) (topPx / Math.max(1f, AndroidUtilities.density)));
-        overlay.addView(panel, LayoutHelper.createFrame(-2, -2, Gravity.TOP | Gravity.RIGHT, 12, topDp, 50, 0));
+        // Smart anchor relative to wherever the user placed the ">" button!
+        View chev = container.findViewWithTag(TAG_CHEVRON_BTN);
+        int cw = container.getWidth();
+        int ch = container.getHeight();
+        int anchorTopDp = Math.max(114, (int) ((ActionBar.getCurrentActionBarHeight() + AndroidUtilities.statusBarHeight + AndroidUtilities.dp(56)) / Math.max(1f, AndroidUtilities.density)));
+        int grav = Gravity.TOP | Gravity.RIGHT;
+        int leftM = 12, topM = anchorTopDp, rightM = 52, botM = 12;
+        if (chev != null && cw > 0 && ch > 0) {
+            float cx = chev.getX() + chev.getWidth() * 0.5f;
+            float cy = chev.getY() + chev.getHeight() * 0.5f;
+            boolean onLeft = cx < cw * 0.48f;
+            boolean onBottom = cy > ch * 0.58f;
+            grav = (onBottom ? Gravity.BOTTOM : Gravity.TOP) | (onLeft ? Gravity.LEFT : Gravity.RIGHT);
+            if (onLeft) {
+                leftM = Math.max(10, (int) ((chev.getX() + chev.getWidth() + AndroidUtilities.dp(8)) / Math.max(1f, AndroidUtilities.density)));
+                if (leftM > 70) leftM = 12;
+                rightM = 12;
+            } else {
+                rightM = Math.max(10, (int) (((cw - chev.getX()) + AndroidUtilities.dp(8)) / Math.max(1f, AndroidUtilities.density)));
+                if (rightM > 70) rightM = 12;
+                leftM = 12;
+            }
+            if (onBottom) {
+                botM = Math.max(66, (int) ((ch - chev.getY()) / Math.max(1f, AndroidUtilities.density)));
+                topM = 12;
+            } else {
+                topM = Math.max(64, (int) (chev.getY() / Math.max(1f, AndroidUtilities.density)));
+                botM = 12;
+            }
+        }
+        overlay.addView(panel, LayoutHelper.createFrame(-2, -2, grav, leftM, topM, rightM, botM));
         container.addView(overlay, LayoutHelper.createFrame(-1, -1));
     }
 
@@ -596,7 +854,27 @@ public final class ChatQuickNavOverlay {
         }
         avatarView.setForUserOrChat(peerObj, avatarDrawable);
         avatarWrap.addView(avatarView, LayoutHelper.createFrame(42, 42, Gravity.CENTER));
-        cell.addView(avatarWrap, LayoutHelper.createLinear(47, 47));
+
+        // Live unread count badge pill on top-right of avatar
+        try {
+            TLRPC.Dialog dlg = mc.getDialog(entry.did);
+            if (dlg != null && dlg.unread_count > 0) {
+                TextView badge = new TextView(ctx);
+                badge.setText(dlg.unread_count > 99 ? "99+" : String.valueOf(dlg.unread_count));
+                badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 8.5f);
+                badge.setTypeface(AndroidUtilities.bold());
+                badge.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
+                badge.setGravity(Gravity.CENTER);
+                badge.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(1), AndroidUtilities.dp(4), AndroidUtilities.dp(1));
+                GradientDrawable bbg = new GradientDrawable();
+                bbg.setCornerRadius(AndroidUtilities.dp(8));
+                bbg.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+                badge.setBackground(bbg);
+                avatarWrap.addView(badge, LayoutHelper.createFrame(-2, -2, Gravity.TOP | Gravity.RIGHT));
+            }
+        } catch (Throwable ignored) {}
+
+        cell.addView(avatarWrap, LayoutHelper.createLinear(48, 48));
 
         TextView label = new TextView(ctx);
         label.setText(entry.title);
@@ -608,7 +886,18 @@ public final class ChatQuickNavOverlay {
         label.setSingleLine(true);
         label.setEllipsize(TextUtils.TruncateAt.END);
         label.setGravity(Gravity.CENTER);
-        cell.addView(label, LayoutHelper.createLinear(52, -2, 0, 0, 3, 0, 0));
+        cell.addView(label, LayoutHelper.createLinear(54, -2, 0, 0, 3, 0, 0));
+
+        TextView kindTv = new TextView(ctx);
+        String kindLabel = "channel".equals(entry.kind) ? "Kanal"
+                : ("live".equals(entry.kind) ? "Canlı"
+                : ("group".equals(entry.kind) ? "Grup" : "Kişi"));
+        kindTv.setText(entry.pinned ? (kindLabel + " · S") : kindLabel);
+        kindTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 8.5f);
+        kindTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        kindTv.setSingleLine(true);
+        kindTv.setGravity(Gravity.CENTER);
+        cell.addView(kindTv, LayoutHelper.createLinear(54, -2));
         return cell;
     }
 
@@ -655,7 +944,16 @@ public final class ChatQuickNavOverlay {
         chat.showDialog(b.create());
     }
 
-    private static ArrayList<DockEntry> buildTopFiveDockEntries(int account, long currentDid) {
+    private static boolean matchesFilter(DockEntry entry, int filter) {
+        if (filter == FILTER_ALL) return true;
+        if (filter == FILTER_PINNED) return entry.pinned;
+        if (filter == FILTER_CHANNELS) return "channel".equals(entry.kind) || "live".equals(entry.kind);
+        if (filter == FILTER_GROUPS) return "group".equals(entry.kind);
+        if (filter == FILTER_USERS) return "user".equals(entry.kind);
+        return true;
+    }
+
+    private static ArrayList<DockEntry> buildDockEntries(int account, long currentDid, int filter) {
         ArrayList<DockEntry> result = new ArrayList<>();
         ArrayList<Long> addedDids = new ArrayList<>();
         MessagesController mc = MessagesController.getInstance(account);
@@ -666,13 +964,18 @@ public final class ChatQuickNavOverlay {
             if (o == null) continue;
             long did = o.optLong("did", 0L);
             if (did == 0L || did == currentDid || addedDids.contains(did)) continue;
-            addedDids.add(did);
             String title = resolveDialogTitle(mc, did);
             if (title.startsWith("Sohbet ")) title = o.optString("title", title);
-            result.add(new DockEntry(did, o.optInt("mid", 0), title, o.optString("kind", resolveDialogKind(mc, did)), true));
+            DockEntry cand = new DockEntry(did, o.optInt("mid", 0), title, o.optString("kind", resolveDialogKind(mc, did)), true);
+            if (!matchesFilter(cand, filter)) continue;
+            addedDids.add(did);
+            result.add(cand);
         }
 
-        // Prioritize channels, live broadcasts, and groups first, then private chats
+        if (filter == FILTER_PINNED) {
+            return result;
+        }
+
         JSONArray recentArr = loadJsonArray(Settings.getQuickRecentChatsJson());
         for (int pass = 0; pass < 2 && result.size() < DOCK_LOGO_LIMIT; pass++) {
             for (int i = 0; i < recentArr.length() && result.size() < DOCK_LOGO_LIMIT; i++) {
@@ -684,10 +987,12 @@ public final class ChatQuickNavOverlay {
                 boolean isChannelOrGroup = "channel".equals(kind) || "live".equals(kind) || "group".equals(kind);
                 if (pass == 0 && !isChannelOrGroup) continue;
                 if (pass == 1 && isChannelOrGroup) continue;
-                addedDids.add(did);
                 String title = resolveDialogTitle(mc, did);
                 if (title.startsWith("Sohbet ")) title = o.optString("title", title);
-                result.add(new DockEntry(did, o.optInt("mid", 0), title, kind, false));
+                DockEntry cand = new DockEntry(did, o.optInt("mid", 0), title, kind, false);
+                if (!matchesFilter(cand, filter)) continue;
+                addedDids.add(did);
+                result.add(cand);
             }
         }
         return result;

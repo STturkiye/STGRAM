@@ -143,6 +143,15 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private long snowmanRespawnAtMs = 0L;
     private float snowmanSpawnScale = 0.08f;
 
+    // Real snow landing directly ON the snowman's hat & shoulders
+    private float snowmanHatSnow = 0.0f;
+    private float snowmanShoulderSnow = 0.0f;
+
+    // User-placed custom snowman position (normalized 0..1; < 0 means default Send button dock)
+    private float customSnowmanNormX = -1.0f;
+    private float customSnowmanNormY = -1.0f;
+    private boolean customPosLoaded = false;
+
     private float composerLeftX = 0.0f;
     private float composerRightX = 0.0f;
     private float composerTopY = 0.0f;
@@ -154,6 +163,11 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private float flingVy = 0.0f;
     private float snowmanRotationDeg = 0.0f;
     private float flingSpinDegPerSec = 0.0f;
+
+    // Finger snow shoveling state
+    private boolean shovelingSnow = false;
+    private float lastShovelX = 0.0f;
+    private float lastShovelY = 0.0f;
 
     private int behaviorState = BEHAVIOR_IDLE_SWAY;
     private float behaviorTimerSec = 2.6f;
@@ -424,8 +438,77 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         }
         bubbleSnowMap.clear();
         globalSnowMaturity = 0.0f;
+        snowmanHatSnow = 0.0f;
+        snowmanShoulderSnow = 0.0f;
         for (int i = 0; i < MAX_SPLATS; i++) {
             splatLife[i] = 0.0f;
+        }
+    }
+
+    private boolean isTouchOnShovelableSnow(float x, float y) {
+        // 1. Check accumulated snowbank on the "Mesaj yazin" composer bar
+        if (x >= composerLeftX - AndroidUtilities.dp(10) && x <= composerRightX + AndroidUtilities.dp(10)) {
+            float snowH = sampleComposerSnowHeightPx(x);
+            if (snowH > AndroidUtilities.dpf2(2.2f)
+                    && y >= composerTopY - snowH - AndroidUtilities.dp(18)
+                    && y <= composerTopY + AndroidUtilities.dp(12)) {
+                return true;
+            }
+        }
+        // 2. Check snowy top rims of visible message bubbles
+        for (int i = 0; i < visBubbleCount; i++) {
+            Float depthObj = bubbleSnowMap.get(visMsgId[i]);
+            if (depthObj != null && depthObj.floatValue() > 0.08f) {
+                float snowH = AndroidUtilities.dpf2(1.4f + 12.6f * depthObj.floatValue());
+                if (x >= visLeft[i] - AndroidUtilities.dp(8) && x <= visRight[i] + AndroidUtilities.dp(8)
+                        && y >= visTop[i] - snowH - AndroidUtilities.dp(14) && y <= visTop[i] + AndroidUtilities.dp(10)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void shovelSnowAt(float x, float y, float dx) {
+        // 1. Carve composer snowbank & push displaced snow softly to the sides!
+        if (x >= composerLeftX - AndroidUtilities.dp(16) && x <= composerRightX + AndroidUtilities.dp(16)
+                && y >= composerTopY - AndroidUtilities.dp(44) && y <= composerTopY + AndroidUtilities.dp(22)) {
+            float span = Math.max(1.0f, composerRightX - composerLeftX);
+            float t = Utilities.clamp((x - composerLeftX) / span, 0.999f, 0.0f);
+            int centerBin = Math.round(t * (COMPOSER_BINS - 1));
+            float removedTotal = 0.0f;
+            for (int b = Math.max(0, centerBin - 2); b <= Math.min(COMPOSER_BINS - 1, centerBin + 2); b++) {
+                float factor = (b == centerBin) ? 0.55f : (Math.abs(b - centerBin) == 1 ? 0.35f : 0.18f);
+                float cut = composerBins[b] * factor;
+                if (cut > 0.005f) {
+                    composerBins[b] = Math.max(0.0f, composerBins[b] - cut);
+                    removedTotal += cut;
+                }
+            }
+            if (removedTotal > 0.01f) {
+                // Push a little bit of snow in the direction of finger motion like a real shovel!
+                int pushDir = dx >= 0 ? 3 : -3;
+                int pileBin = Utilities.clamp(centerBin + pushDir, COMPOSER_BINS - 1, 0);
+                composerBins[pileBin] = Math.min(1.0f, composerBins[pileBin] + removedTotal * 0.22f);
+                spawnSnowBurst(x, composerTopY - AndroidUtilities.dp(6), 6, 0.62f);
+            }
+        }
+
+        // 2. Brush snow off any snowy message bubble rim touched by the finger
+        for (int i = 0; i < visBubbleCount; i++) {
+            Float depthObj = bubbleSnowMap.get(visMsgId[i]);
+            if (depthObj != null && depthObj.floatValue() > 0.03f) {
+                if (x >= visLeft[i] - AndroidUtilities.dp(12) && x <= visRight[i] + AndroidUtilities.dp(12)
+                        && y >= visTop[i] - AndroidUtilities.dp(24) && y <= visTop[i] + AndroidUtilities.dp(14)) {
+                    float next = Math.max(0.0f, depthObj.floatValue() - 0.35f);
+                    if (next <= 0.02f) {
+                        bubbleSnowMap.remove(visMsgId[i]);
+                    } else {
+                        bubbleSnowMap.put(visMsgId[i], next);
+                    }
+                    spawnSnowBurst(x, visTop[i] - AndroidUtilities.dp(3), 7, 0.58f);
+                }
+            }
         }
     }
 
@@ -557,25 +640,54 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         float y = event.getY();
 
         if (action == MotionEvent.ACTION_DOWN) {
-            if (!hitTestSnowmanOrBar(x, y)) {
-                return false;
+            if (hitTestSnowmanOrBar(x, y)) {
+                draggingSnowman = true;
+                movedBeyondTapSlop = false;
+                dragDownX = x;
+                dragDownY = y;
+                dragOffsetX = snowmanX - x;
+                dragOffsetY = snowmanY - y;
+                recycleVelocityTracker();
+                velocityTracker = VelocityTracker.obtain();
+                velocityTracker.addMovement(event);
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                try {
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                } catch (Throwable ignored) {}
+                invalidate();
+                return true;
             }
-            draggingSnowman = true;
-            movedBeyondTapSlop = false;
-            dragDownX = x;
-            dragDownY = y;
-            dragOffsetX = snowmanX - x;
-            dragOffsetY = snowmanY - y;
-            recycleVelocityTracker();
-            velocityTracker = VelocityTracker.obtain();
-            velocityTracker.addMovement(event);
-            if (getParent() != null) {
-                getParent().requestDisallowInterceptTouchEvent(true);
+            if (isTouchOnShovelableSnow(x, y)) {
+                shovelingSnow = true;
+                lastShovelX = x;
+                lastShovelY = y;
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                shovelSnowAt(x, y, 0.0f);
+                invalidate();
+                return true;
             }
-            try {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            } catch (Throwable ignored) {}
-            invalidate();
+            return false;
+        }
+
+        if (shovelingSnow) {
+            if (action == MotionEvent.ACTION_MOVE) {
+                float dx = x - lastShovelX;
+                if (Math.hypot(dx, y - lastShovelY) > AndroidUtilities.dp(3)) {
+                    shovelSnowAt(x, y, dx);
+                    lastShovelX = x;
+                    lastShovelY = y;
+                    invalidate();
+                }
+                return true;
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                shovelingSnow = false;
+                return true;
+            }
             return true;
         }
 
@@ -592,11 +704,23 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             float dy = y - dragDownY;
             if (!movedBeyondTapSlop && Math.hypot(dx, dy) > AndroidUtilities.dp(8)) {
                 movedBeyondTapSlop = true;
+                // Shake loose snow off hat & shoulders when picked up!
+                if (snowmanHatSnow > 0.15f || snowmanShoulderSnow > 0.15f) {
+                    spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(62), 10, 0.5f);
+                    snowmanHatSnow *= 0.45f;
+                    snowmanShoulderSnow *= 0.45f;
+                }
             }
             if (movedBeyondTapSlop) {
-                snowmanX = x + dragOffsetX;
-                snowmanY = y + dragOffsetY;
-                snowmanRotationDeg = Utilities.clamp(dx * 0.14f, 30.0f, -30.0f);
+                int w = getWidth();
+                int h = getHeight();
+                float minX = AndroidUtilities.dp(26);
+                float maxX = Math.max(minX, w - AndroidUtilities.dp(26));
+                float minY = AndroidUtilities.dp(88);
+                float maxY = Math.max(minY, h - AndroidUtilities.dp(18));
+                snowmanX = Utilities.clamp(x + dragOffsetX, maxX, minX);
+                snowmanY = Utilities.clamp(y + dragOffsetY, maxY, minY);
+                snowmanRotationDeg = Utilities.clamp(dx * 0.12f, 24.0f, -24.0f);
             }
             invalidate();
             return true;
@@ -616,24 +740,19 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             int w = getWidth();
             int h = getHeight();
             float speed = (float) Math.hypot(vx, vy);
-            boolean nearOuterEdge = snowmanX < AndroidUtilities.dp(44)
-                    || snowmanX > w - AndroidUtilities.dp(44)
-                    || snowmanY < AndroidUtilities.dp(72)
-                    || snowmanY > h - AndroidUtilities.dp(24);
 
             if (!movedBeyondTapSlop) {
-                // Tap snowman -> hops happily, locks eyes on user, and throws a snowball!
+                // Tap snowman -> hops happily, shakes a little hat snow, locks eyes on user & throws a snowball!
                 hopVelocityPx = -AndroidUtilities.dp(140);
+                if (snowmanHatSnow > 0.12f) {
+                    spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(64), 8, 0.45f);
+                    snowmanHatSnow *= 0.6f;
+                }
                 startSnowballThrow(rng.nextInt(100) < 68);
                 spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(20), 10, 0.55f);
-            } else if (speed > AndroidUtilities.dp(320) || nearOuterEdge) {
-                // Fling off the phone screen and sweep all accumulated snow clean!
+            } else if (speed > AndroidUtilities.dp(1150)) {
+                // Only an explicit VERY FAST flick flings it off-screen — bringing it near edges NEVER makes it vanish!
                 snowmanFlung = true;
-                if (speed < AndroidUtilities.dp(320)) {
-                    float dirX = snowmanX < w * 0.5f ? -1.0f : 1.0f;
-                    vx = dirX * AndroidUtilities.dp(680);
-                    vy = -AndroidUtilities.dp(240);
-                }
                 flingVx = vx * 1.12f;
                 flingVy = vy * 1.05f - AndroidUtilities.dp(95);
                 flingSpinDegPerSec = (vx >= 0 ? 1.0f : -1.0f) * (360.0f + Math.min(540.0f, speed * 0.25f));
@@ -644,9 +763,21 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                     performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 } catch (Throwable ignored) {}
             } else {
-                // Soft release inside chat -> bounce gently back onto composer bar
+                // Drop ANYWHERE on screen -> stays right where the user placed it and remembers across chats!
                 snowmanRotationDeg = 0.0f;
-                hopVelocityPx = -AndroidUtilities.dp(90);
+                hopVelocityPx = -AndroidUtilities.dp(75);
+                if (w > 0 && h > 0) {
+                    // If placed very close to the Send button default spot, snap cleanly to auto-dock
+                    float defaultX = w - AndroidUtilities.dp(44);
+                    if (Math.hypot(snowmanX - defaultX, snowmanY - composerTopY) < AndroidUtilities.dp(34)) {
+                        customSnowmanNormX = -1.0f;
+                        customSnowmanNormY = -1.0f;
+                    } else {
+                        customSnowmanNormX = Utilities.clamp(snowmanX / (float) w, 0.94f, 0.06f);
+                        customSnowmanNormY = Utilities.clamp(snowmanY / (float) h, 0.95f, 0.14f);
+                    }
+                    Settings.setSnowmanPos(customSnowmanNormX, customSnowmanNormY);
+                }
             }
             invalidate();
             return true;
@@ -780,9 +911,31 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             }
         } catch (Throwable ignored) {}
 
-        // Lift snowman base smoothly on top of whatever snowbank has piled up right under its feet!
-        float localSnowHeight = sampleComposerSnowHeightPx(anchorX);
-        anchorY = composerTopY - localSnowHeight * 0.72f + AndroidUtilities.dp(2);
+        if (!customPosLoaded) {
+            customSnowmanNormX = Settings.getSnowmanPosX();
+            customSnowmanNormY = Settings.getSnowmanPosY();
+            customPosLoaded = true;
+        }
+
+        // Lift snowman base smoothly on top of composer snowbank when docked, or honor user's custom position anywhere on screen!
+        if (customSnowmanNormX >= 0.0f && customSnowmanNormY >= 0.0f) {
+            float minX = AndroidUtilities.dp(28);
+            float maxX = Math.max(minX, viewW - AndroidUtilities.dp(28));
+            float minY = Math.max(topClip + AndroidUtilities.dp(74), AndroidUtilities.dp(88));
+            float maxY = Math.max(minY, composerTopY + AndroidUtilities.dp(2));
+            anchorX = Utilities.clamp(customSnowmanNormX * viewW, maxX, minX);
+            float desiredY = Utilities.clamp(customSnowmanNormY * viewH, maxY, minY);
+            // If placed right along the composer bar, still rise with the snowbank!
+            if (Math.abs(desiredY - composerTopY) < AndroidUtilities.dp(20)) {
+                float localSnowHeight = sampleComposerSnowHeightPx(anchorX);
+                anchorY = composerTopY - localSnowHeight * 0.72f + AndroidUtilities.dp(2);
+            } else {
+                anchorY = desiredY;
+            }
+        } else {
+            float localSnowHeight = sampleComposerSnowHeightPx(anchorX);
+            anchorY = composerTopY - localSnowHeight * 0.72f + AndroidUtilities.dp(2);
+        }
     }
 
     private void collectVisibleBubbles(float topClip) {
@@ -1187,6 +1340,23 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                 }
             }
 
+            // 1.5 Check flake-by-flake landing directly ON TOP of the Snowman's hat & shoulders ("karlar uzerine konsun")!
+            if (!landed && snowmanPresent && !snowmanFlung) {
+                float hatTopY = snowmanY + hopOffsetPx - AndroidUtilities.dp(72);
+                float shoulderY = snowmanY + hopOffsetPx - AndroidUtilities.dp(42);
+                if (Math.abs(flakeX[i] - snowmanX) < AndroidUtilities.dp(15)
+                        && prevY <= hatTopY + AndroidUtilities.dp(4) && flakeY[i] >= hatTopY - AndroidUtilities.dp(2)) {
+                    snowmanHatSnow = Math.min(1.0f, snowmanHatSnow + 0.055f);
+                    spawnSnowBurst(flakeX[i], hatTopY, 2, 0.25f);
+                    landed = true;
+                } else if (Math.abs(flakeX[i] - snowmanX) < AndroidUtilities.dp(22)
+                        && prevY <= shoulderY + AndroidUtilities.dp(4) && flakeY[i] >= shoulderY - AndroidUtilities.dp(2)) {
+                    snowmanShoulderSnow = Math.min(1.0f, snowmanShoulderSnow + 0.045f);
+                    spawnSnowBurst(flakeX[i], shoulderY, 2, 0.22f);
+                    landed = true;
+                }
+            }
+
             // 2. Check flake-by-flake landing directly onto the "Mesaj yazin" composer bar!
             if (!landed && flakeX[i] >= composerLeftX && flakeX[i] <= composerRightX) {
                 float surfaceY = composerTopY - sampleComposerSnowHeightPx(flakeX[i]);
@@ -1291,8 +1461,17 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         tmpRect.set(cxMid - rMid * 0.78f, cyMid + rMid * 0.52f, cxMid + rMid * 0.78f, cyMid + rMid * 1.15f);
         canvas.drawOval(tmpRect, snowShadowPaint);
 
-        // 3. Torso snow sphere + 2.5D rotating coal buttons with tiny specular dots
+        // 3. Torso snow sphere + real snow resting on shoulders + 2.5D rotating coal buttons
         drawShadedSnowSphere(canvas, cxMid, cyMid, rMid, snowBright, snowMid, snowShade);
+        if (snowmanShoulderSnow > 0.04f) {
+            int sAlpha = (int) (245 * Math.min(1.0f, snowmanShoulderSnow * 1.4f));
+            float sThick = AndroidUtilities.dpf2(1.4f + 3.8f * snowmanShoulderSnow);
+            snowFillPaint.setColor(ColorUtils.setAlphaComponent(snowBright, sAlpha));
+            tmpRect.set(cxMid - rMid * 0.96f, cyMid - rMid * 0.56f - sThick * 0.5f, cxMid - rMid * 0.34f, cyMid - rMid * 0.14f + sThick * 0.5f);
+            canvas.drawOval(tmpRect, snowFillPaint);
+            tmpRect.set(cxMid + rMid * 0.34f, cyMid - rMid * 0.56f - sThick * 0.5f, cxMid + rMid * 0.96f, cyMid - rMid * 0.14f + sThick * 0.5f);
+            canvas.drawOval(tmpRect, snowFillPaint);
+        }
         float torsoShiftX = (float) Math.sin(bodyYaw * 0.92f) * (rMid * 0.52f);
         drawCoalButton(canvas, cxMid + torsoShiftX, cyMid - AndroidUtilities.dpf2(3.0f), AndroidUtilities.dpf2(1.85f), coalColor);
         drawCoalButton(canvas, cxMid + torsoShiftX * 0.92f, cyMid + AndroidUtilities.dpf2(3.2f), AndroidUtilities.dpf2(1.85f), coalColor);
@@ -1424,10 +1603,17 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         scarfPaint.setColor(accentColor);
         tmpRect.set(-rHead * 0.68f, hatBaseY - AndroidUtilities.dpf2(4.2f), rHead * 0.68f, hatBaseY - AndroidUtilities.dpf2(1.4f));
         canvas.drawRect(tmpRect, scarfPaint);
-        // Delicate snow puff resting on top of the hat!
-        if (globalSnowMaturity > 0.05f) {
-            snowFillPaint.setColor(ColorUtils.setAlphaComponent(snowBright, (int) (240 * Math.min(1.0f, globalSnowMaturity * 2.5f))));
-            tmpRect.set(-rHead * 0.62f, hatBaseY - AndroidUtilities.dpf2(12.8f), rHead * 0.56f, hatBaseY - AndroidUtilities.dpf2(9.2f));
+        // Real flake-accumulated plush snow crest resting on top of the hat & brim!
+        if (snowmanHatSnow > 0.03f) {
+            int hatAlpha = (int) (248 * Math.min(1.0f, snowmanHatSnow * 1.6f));
+            float crestH = AndroidUtilities.dpf2(1.8f + 5.8f * snowmanHatSnow);
+            snowFillPaint.setColor(ColorUtils.setAlphaComponent(snowBright, hatAlpha));
+            tmpRect.set(-rHead * 0.68f, hatBaseY - AndroidUtilities.dpf2(11.4f) - crestH, rHead * 0.66f, hatBaseY - AndroidUtilities.dpf2(9.2f));
+            canvas.drawOval(tmpRect, snowFillPaint);
+            // Tiny snow puffs on hat brim edges
+            tmpRect.set(-rHead * 1.00f, hatBaseY - AndroidUtilities.dpf2(2.6f) - crestH * 0.35f, -rHead * 0.52f, hatBaseY - AndroidUtilities.dpf2(0.8f));
+            canvas.drawOval(tmpRect, snowFillPaint);
+            tmpRect.set(rHead * 0.52f, hatBaseY - AndroidUtilities.dpf2(2.6f) - crestH * 0.35f, rHead * 1.00f, hatBaseY - AndroidUtilities.dpf2(0.8f));
             canvas.drawOval(tmpRect, snowFillPaint);
         }
 

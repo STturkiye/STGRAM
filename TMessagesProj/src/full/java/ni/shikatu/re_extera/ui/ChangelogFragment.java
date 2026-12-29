@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.29",
+                    "Elle Kar Küreme, Serbest Taşınabilir Kardan Adam (Üstüne Kar Konar) & Sürüklenebilir Gelişmiş > Sohbet Geçmişi Paneli",
+                    "Mesaj yazın barında ve mesaj balonlarının üstünde biriken karı parmakla gerçek zamanlı küreyip yana itebilme özelliği eklendi; kardan adam artık kenarlara yaklaşınca kaybolmadan ekranın herhangi bir yerine elle taşınıp bırakılabiliyor ve konumu hatırlanıyor; düşen kar taneleri artık doğrudan kardan adamın şapkasına ve omuzlarına konarak birikiyor (tıklayınca/taşıyınca silkeleniyor); > sohbet geçmişi paneli Tümü/Sabitli/Kanallar/Gruplar/Kişiler filtre sekmeleri, canlı okunmamış sayaç rozetleri, tür etiketi ve Tam Geçmiş kısayoluyla geliştirildi; hem > hem @ butonları elle sürüklenerek ekranın istenen konumuna taşınabilir ve kaydedilir hâle getirildi."
+            },
+            {
                     "13.2.2.28",
                     "Kış Sahnesi v2: Mesaj/Bar Üstü Piksel Hizalama, 1-3 Dk Gerçek Kar Birikimi, Kartopu Atan Stüdyo Kardan Adam & Kaydırma Yönü Düzeltmesi",
                     "Sohbete girildiğinde sıfır karla başlayıp düşen her kar tanesinin mesaj balonlarının tam üst kenarına (metni kapatmadan) ve Mesaj Yazın barının üzerine 1–3 dakika içinde kocaman bir kar yığını oluşturacak şekilde birikmesi sağlandı; kardan adam doğrudan Mesaj Gönder butonunun üzerine taşındı ve çok katmanlı 2.5B stüdyo çizimiyle (çift tonlu dal kollar, şapka karı, hareketli kaşlar, parıltılı gözler) yenilendi; kardan adama dokununca veya kendiliğinden kar topu yoğurup ekrana (camda eriyen kar iziyle) ya da mesaj balonlarının üzerine fırlatması eklendi; yukarıdan aşağıya kaydırırken karın yavaşlaması ve aşağıdan yukarıya kaydırırken hızlanması düzeltildi."

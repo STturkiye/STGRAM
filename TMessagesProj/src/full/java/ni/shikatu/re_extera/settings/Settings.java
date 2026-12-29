@@ -115,6 +115,45 @@ public final class Settings {
         prefs().edit().putBoolean(key, value).apply();
     }
 
+    public static float getChevronPosX() {
+        return getFloat("stgram_chevron_pos_x", -1.0f);
+    }
+
+    public static float getChevronPosY() {
+        return getFloat("stgram_chevron_pos_y", -1.0f);
+    }
+
+    public static void setChevronPos(float normX, float normY) {
+        putFloat("stgram_chevron_pos_x", normX);
+        putFloat("stgram_chevron_pos_y", normY);
+    }
+
+    public static float getAtBtnPosX() {
+        return getFloat("stgram_at_btn_pos_x", -1.0f);
+    }
+
+    public static float getAtBtnPosY() {
+        return getFloat("stgram_at_btn_pos_y", -1.0f);
+    }
+
+    public static void setAtBtnPos(float normX, float normY) {
+        putFloat("stgram_at_btn_pos_x", normX);
+        putFloat("stgram_at_btn_pos_y", normY);
+    }
+
+    public static float getSnowmanPosX() {
+        return getFloat("stgram_snowman_pos_x", -1.0f);
+    }
+
+    public static float getSnowmanPosY() {
+        return getFloat("stgram_snowman_pos_y", -1.0f);
+    }
+
+    public static void setSnowmanPos(float normX, float normY) {
+        putFloat("stgram_snowman_pos_x", normX);
+        putFloat("stgram_snowman_pos_y", normY);
+    }
+
     public static boolean getGhostModeEnabledGlobal() {
         return getBool("ghost_mode_enabled", true);
     }

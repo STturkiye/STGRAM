@@ -7412,6 +7412,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public void onResume() {
         super.onResume();
         updateStgramTopMentionsBar();
+        com.exteragram.messenger.plugins.PluginsController.maybeShowWelcomeSheet(this, currentAccount);
         mainTabsHiddenByScroll = false;
         hideOnScrollTracker.reset();
         checkUi_mainTabsVisible();

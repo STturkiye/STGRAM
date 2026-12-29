@@ -1235,6 +1235,88 @@ public final class Settings {
         putBool("stgram_default_delete_for_all", v);
     }
 
+    // 13.2.2.26 — Delete Own Messages, Welcome Sheet & Functional Settings
+    public static boolean getDeleteMyMessagesEnabled() {
+        return getBool("stgram_delete_my_messages_enabled", false);
+    }
+
+    public static void setDeleteMyMessagesEnabled(boolean v) {
+        putBool("stgram_delete_my_messages_enabled", v);
+    }
+
+    public static boolean getWelcomeEnabled() {
+        return getBool("stgram_welcome_enabled", true);
+    }
+
+    public static void setWelcomeEnabled(boolean v) {
+        putBool("stgram_welcome_enabled", v);
+    }
+
+    public static boolean isWelcomeShownForUser(long userId) {
+        return getBool("stgram_welcome_shown_" + userId, false);
+    }
+
+    public static void setWelcomeShownForUser(long userId, boolean shown) {
+        putBool("stgram_welcome_shown_" + userId, shown);
+    }
+
+    public static boolean getShowSecondsInTime() {
+        return getBool("stgram_show_seconds_in_time", false);
+    }
+
+    public static void setShowSecondsInTime(boolean v) {
+        putBool("stgram_show_seconds_in_time", v);
+    }
+
+    public static boolean getTrimOutgoingMessage() {
+        return getBool("stgram_trim_outgoing_msg", false);
+    }
+
+    public static void setTrimOutgoingMessage(boolean v) {
+        putBool("stgram_trim_outgoing_msg", v);
+    }
+
+    public static boolean getForwardNoQuoteDefault() {
+        return getBool("stgram_forward_no_quote_default", false);
+    }
+
+    public static void setForwardNoQuoteDefault(boolean v) {
+        putBool("stgram_forward_no_quote_default", v);
+    }
+
+    public static float getVoiceSpeedPreset() {
+        float v = getFloat("stgram_voice_speed_preset", 1.0f);
+        return (v >= 0.5f && v <= 2.5f) ? v : 1.0f;
+    }
+
+    public static void setVoiceSpeedPreset(float v) {
+        putFloat("stgram_voice_speed_preset", Math.max(0.5f, Math.min(2.5f, v)));
+    }
+
+    public static boolean getChatQuickButtonsEnabled() {
+        return getBool("stgram_chat_quick_buttons", true);
+    }
+
+    public static void setChatQuickButtonsEnabled(boolean v) {
+        putBool("stgram_chat_quick_buttons", v);
+    }
+
+    public static String getQuickRecentChatsJson() {
+        return getString("stgram_quick_recent_json", "[]");
+    }
+
+    public static void setQuickRecentChatsJson(String json) {
+        putString("stgram_quick_recent_json", json != null ? json : "[]");
+    }
+
+    public static String getQuickSavedItemsJson() {
+        return getString("stgram_quick_saved_json", "[]");
+    }
+
+    public static void setQuickSavedItemsJson(String json) {
+        putString("stgram_quick_saved_json", json != null ? json : "[]");
+    }
+
     private static boolean isProtectedVaultKey(String key) {
         return key != null && (key.startsWith("stgram_vault_") || key.startsWith("vault_"));
     }

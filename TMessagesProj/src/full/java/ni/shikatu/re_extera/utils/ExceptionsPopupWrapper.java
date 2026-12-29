@@ -38,6 +38,8 @@ public class ExceptionsPopupWrapper {
 
         void markChatRead();
 
+        void deleteMyOwnMessagesForAll();
+
         void finallyRemoveAllDeletedMessages();
 
         void openReading();
@@ -164,6 +166,23 @@ public class ExceptionsPopupWrapper {
                 callback.markChatRead();
             }
         });
+
+        if (Settings.getDeleteMyMessagesEnabled()) {
+            ActionBarMenuSubItem itemDeleteOwnAll = addNativeItem(
+                    this.windowLayout,
+                    Res.drawable("msg_delete", R.drawable.msg_delete),
+                    "Kendi Mesajlarımı Herkesten Sil",
+                    resourcesProvider
+            );
+            itemDeleteOwnAll.setColorKeys(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
+            itemDeleteOwnAll.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    callback.dismiss();
+                    callback.deleteMyOwnMessagesForAll();
+                }
+            });
+        }
 
         addNativeGap(this.windowLayout, resourcesProvider);
 

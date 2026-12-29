@@ -9,8 +9,11 @@ import com.exteragram.messenger.utils.text.LocaleUtils;
 import de.robv.android.xposed.XC_MethodHook;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
+import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import ni.shikatu.re_extera.db.ReExteraDb;
 import ni.shikatu.re_extera.hooks.connectionsmanager.SendRequest;
 import ni.shikatu.re_extera.settings.Settings;
@@ -36,6 +39,7 @@ public class MeasureTime extends XC_MethodHook {
     private static final Field TIME_TEXT_WIDTH = field(ChatMessageCell.class, "timeTextWidth");
     private static final Field TIME_WIDTH = field(ChatMessageCell.class, "timeWidth");
     private static final Field CHAT_TIME_PAINT = field(Theme.class, "chat_timePaint");
+    private static final Pattern TIME_HH_MM_PATTERN = Pattern.compile("(?<![\\d:])(\\d{1,2}:\\d{2})(?![\\d:])");
     private static final int EMOJI_DRAWABLE_CACHE_MESSAGES = 0;
     private static final Map<ChatMessageCell, AnimatedEmojiDrawable> deletedEmojiDrawables = new WeakHashMap<>();
     private static final Map<ChatMessageCell, View.OnAttachStateChangeListener> deletedEmojiListeners = new WeakHashMap<>();
@@ -70,6 +74,7 @@ public class MeasureTime extends XC_MethodHook {
         if (obj == null || (message = obj.messageOwner) == null) {
             return;
         }
+        applySecondsInTime(cell, message);
         long did = obj.getDialogId();
         if (did == 0 && message != null) {
             did = MessageUtils.getDialogIdFromMessage(message);
@@ -155,6 +160,45 @@ public class MeasureTime extends XC_MethodHook {
         unbindDeletedEmojiDrawable(cell);
         applyOneTimeBadge(cell, obj, did, mid);
         handleIncomingReadStatus(cell, obj, did, mid);
+    }
+
+    private static void applySecondsInTime(ChatMessageCell cell, TLRPC.Message message) {
+        if (cell == null || message == null || message.date <= 0 || !Settings.getShowSecondsInTime()) {
+            return;
+        }
+        CharSequence currentTimeString = (CharSequence) ReflectionUtils.get(CURRENT_TIME_STRING, cell);
+        if (currentTimeString == null || currentTimeString.length() == 0) {
+            return;
+        }
+        Matcher matcher = TIME_HH_MM_PATTERN.matcher(currentTimeString);
+        if (!matcher.find()) {
+            return;
+        }
+        TextPaint paint = null;
+        if (CHAT_TIME_PAINT != null) {
+            try {
+                paint = (TextPaint) CHAT_TIME_PAINT.get(null);
+            } catch (Exception ignored) {}
+        }
+        if (paint == null) {
+            return;
+        }
+        int sec = Math.abs(message.date % 60);
+        String secSuffix = String.format(Locale.US, ":%02d", sec);
+        SpannableStringBuilder builderTime = currentTimeString instanceof SpannableStringBuilder
+                ? (SpannableStringBuilder) currentTimeString
+                : new SpannableStringBuilder(currentTimeString);
+        builderTime.insert(matcher.end(1), secSuffix);
+        ReflectionUtils.set(CURRENT_TIME_STRING, cell, builderTime);
+        int extraWidth = (int) Math.ceil(paint.measureText(secSuffix));
+        Integer timeTextWidthGot = (Integer) ReflectionUtils.get(TIME_TEXT_WIDTH, cell);
+        Integer timeWidthGot = (Integer) ReflectionUtils.get(TIME_WIDTH, cell);
+        if (timeTextWidthGot != null) {
+            ReflectionUtils.set(TIME_TEXT_WIDTH, cell, Integer.valueOf(timeTextWidthGot.intValue() + extraWidth));
+        }
+        if (timeWidthGot != null) {
+            ReflectionUtils.set(TIME_WIDTH, cell, Integer.valueOf(timeWidthGot.intValue() + extraWidth));
+        }
     }
 
     private void applyOneTimeBadge(ChatMessageCell cell, MessageObject obj, long did, int mid) {

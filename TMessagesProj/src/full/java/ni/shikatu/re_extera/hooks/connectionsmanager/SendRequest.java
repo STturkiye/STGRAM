@@ -47,6 +47,37 @@ public class SendRequest extends XC_MethodHook {
                 PacketRingBuffer.record(currentAccount, request, PacketRingBuffer.STATUS_SENT);
                 return;
             }
+            if (request instanceof TLRPC.TL_messages_sendMessage && Settings.getTrimOutgoingMessage()) {
+                TLRPC.TL_messages_sendMessage sm = (TLRPC.TL_messages_sendMessage) request;
+                if (sm.message != null) {
+                    int lead = 0;
+                    int len = sm.message.length();
+                    while (lead < len && sm.message.charAt(lead) <= ' ') lead++;
+                    int end = len;
+                    while (end > lead && sm.message.charAt(end - 1) <= ' ') end--;
+                    if (end > lead && (lead > 0 || end < len)) {
+                        sm.message = sm.message.substring(lead, end);
+                        int newLen = sm.message.length();
+                        if (sm.entities != null) {
+                            for (int i = 0; i < sm.entities.size(); i++) {
+                                TLRPC.MessageEntity ent = sm.entities.get(i);
+                                if (ent == null) continue;
+                                int newOff = ent.offset - lead;
+                                if (newOff < 0) {
+                                    ent.length += newOff;
+                                    newOff = 0;
+                                }
+                                if (ent.length < 0) ent.length = 0;
+                                if (newOff > newLen) newOff = newLen;
+                                if (newOff + ent.length > newLen) ent.length = newLen - newOff;
+                                ent.offset = newOff;
+                            }
+                        }
+                    }
+                }
+            } else if (request instanceof TLRPC.TL_messages_forwardMessages && Settings.getForwardNoQuoteDefault()) {
+                ((TLRPC.TL_messages_forwardMessages) request).drop_author = true;
+            }
             if (PacketRingBuffer.isDropped(request)) {
                 PacketRingBuffer.record(currentAccount, request, PacketRingBuffer.STATUS_TEST_DROPPED);
                 RequestDelegate dropDelegate = param.args.length > 1 && param.args[1] instanceof RequestDelegate ? (RequestDelegate) param.args[1] : null;

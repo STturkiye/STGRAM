@@ -2076,6 +2076,16 @@ class PluginsController private constructor() : PluginsHooks {
         }
 
         @JvmStatic
+        fun maybeShowWelcomeSheet(fragment: BaseFragment?, account: Int) {
+            if (fragment == null) return
+            try {
+                initNativeFeatures()
+                ni.shikatu.re_extera.ui.WelcomeBottomSheet.maybeShowOnLogin(fragment, account)
+            } catch (_: Throwable) {
+            }
+        }
+
+        @JvmStatic
         fun runOnPluginsQueue(runnable: Runnable) {
             if (Utilities.pluginsQueue == null || !Utilities.pluginsQueue.isAlive) {
                 synchronized(PluginsController::class.java) {

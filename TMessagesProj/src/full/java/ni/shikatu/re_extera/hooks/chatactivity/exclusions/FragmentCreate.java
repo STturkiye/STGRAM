@@ -141,6 +141,9 @@ public class FragmentCreate extends XC_MethodHook {
                 }
             }, 120);
         }
+        try {
+            ni.shikatu.re_extera.ui.ChatQuickNavOverlay.attachAndRecord(thisObject, currentAccount, dialog_id);
+        } catch (Throwable ignored) {}
         if (HEADER_ITEM_FIELD == null || (headerItem = (ActionBarMenuItem) ReflectionUtils.get(HEADER_ITEM_FIELD, thisObject)) == null) {
             return;
         }
@@ -219,6 +222,11 @@ public class FragmentCreate extends XC_MethodHook {
                             .show();
                 }
             } catch (Throwable ignored) {}
+        }
+
+        @Override // ni.shikatu.re_extera.utils.ExceptionsPopupWrapper.Callback
+        public void deleteMyOwnMessagesForAll() {
+            ni.shikatu.re_extera.ui.DeleteMyMessagesHelper.start(this.val$thisObject, this.val$currentAccount, this.val$dialog_id);
         }
 
         @Override // ni.shikatu.re_extera.utils.ExceptionsPopupWrapper.Callback

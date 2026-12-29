@@ -79,6 +79,8 @@ public class SettingsRegistry {
         categoriesIcons.put(InlineResultsPreferencesActivity.class, R.drawable.msg_calculator);
 
         registerOptionalCategory("ni.shikatu.re_extera.settings.newui.SettingsFragmentNew", R.drawable.extera_outline);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.FeatureControlCenterFragment", R.drawable.msg_settings);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.CategoryHubFragment", R.drawable.msg_folders);
         registerOptionalCategory("ni.shikatu.re_extera.settings.newui.GhostFragment", R.drawable.ghost);
         registerOptionalCategory("ni.shikatu.re_extera.settings.newui.DeletedAndEditedMessagesFragment", R.drawable.menu_hide_gift);
         registerOptionalCategory("ni.shikatu.re_extera.settings.newui.CustomizationFragment", R.drawable.msg_theme);

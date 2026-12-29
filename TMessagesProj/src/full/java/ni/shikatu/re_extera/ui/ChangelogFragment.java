@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.26",
+                    "Kategorili TEStgram Merkezi, Tek Yerden Aç/Kapa, 3-Nokta Herkesten Sil, Hoş Geldin Kartı ve Yeni 3B Stüdyo İkonlar",
+                    "TEStgram Özellikleri 5 temiz kategoriye (Gizlilik & Güvenlik, Sohbetler & Mesajlar, Geçmiş & Analiz, Görünüm & Kişiselleştirme, Hesap/Sistem & Geliştirici) ayrıldı; silinen mesaj koruması dışındaki tüm TEStgram özelliklerini tek ekrandan açıp kapatan Özellik Kontrol Merkezi eklendi; sohbet sağ üst 3-nokta menüsüne (TEStgram ayarından açılması zorunlu) Kendi Mesajlarımı Herkesten Sil (Son 50 / Son 200 / Tümü + onay + ilerleme) eklendi; sohbet içine aşağı git üstüne @ Etiketlenenler butonu ve kanal/grup altına çizimli > Hızlı Son Kanallar/Yayınlar/Gruplar & Basılı Tutarak Kayıt Edilenler penceresi eklendi; hesaba girişte GitHub (STturkiye/STGRAM) ve Resmi Duyuru Kanalı (@SMETPLHB) bağlantılı TEStgram'a Hoş Geldiniz karşılama ekranı eklendi; saniyeli saat (HH:mm:ss), alıntısız ilet varsayılanı, giden mesaj boşluk temizleyici ve sesli/video hız ön ayarı eklendi; 10 özgün TEStgram uygulama simgesi çok katmanlı 3B cam/metalik stüdyo tasarımıyla baştan yenilendi."
+            },
+            {
                     "13.2.2.25",
                     "v1.0 Yayın Adayı: Güvenlik Sertleştirme, Hata Düzeltmeleri, Kelime Farkı, Biyometrik Kasa & Şifreli Yedek",
                     "Güvenlik & Hata Paketi: PBKDF2-HMAC-SHA256 + rastgele tuzlu ve Parmak İzi/Yüz destekli Sohbet Kasası (5 hatalı denemede 30 sn bekleme + ayar koruması + kilitli sohbet açılış maskesi), PacketRingBuffer hassas alan (şifre/token/kod/telefon) maskeleme, AES-256-GCM parolalı .stgram yedekleme ve yedekte kasa anahtar koruması, CallInspectorOverlay NPE & P2P/Relay tespit düzeltmesi, ChatLogExporter arka plan I/O + kilitli sohbet engeli, DialogsActivityHook JADX lambda temizliği, Düzenleme Geçmişi Kelime Farkı (WordDiffHighlighter), Onay Kalkanı v2, Uygulama İçi Hakkında / GPL-3.0 Lisans / Yol Haritası Merkezi ve güncel README/NOTICE/SECURITY belgeleri."

@@ -432,5 +432,9 @@ class PluginsController private constructor() : PluginsHooks {
         ): Array<String>? {
             return null
         }
+
+        @JvmStatic
+        fun maybeShowWelcomeSheet(fragment: BaseFragment?, account: Int) {
+        }
     }
 }

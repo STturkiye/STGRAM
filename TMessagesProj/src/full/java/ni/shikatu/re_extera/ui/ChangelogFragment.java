@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.30",
+                    "Gece Fenerli & Müzik Ritmine Dans Eden Kardan Adam, Camdaki Kartopu İzini Silme, Çift Tıkla Konum Sıfırlama & Akıllı @ Kart Hizalaması",
+                    "Kardan adam akşam/gece saatlerinde (20:00–07:00) sol dal elinde sıcak ışık yayan minik bir kış feneri tutar; Telegram'da sesli mesaj veya müzik çalarken tema renkli kış kulaklığı takıp ritme göre kafa ve kollarıyla dans eder; ekrana çarpan kartopu izine dokununca anında kar pufuyla silinir; taşınmış kardan adama çift dokununca tek hamlede Gönder butonunun üzerine geri döner; @ Etiket mini kartı da artık @ butonunu sürüklediğin yere göre akıllı hizalanır; pencere arka plandayken kış animasyonu otomatik uyuyarak pil/GPU tasarrufu sağlar."
+            },
+            {
                     "13.2.2.29",
                     "Elle Kar Küreme, Serbest Taşınabilir Kardan Adam (Üstüne Kar Konar) & Sürüklenebilir Gelişmiş > Sohbet Geçmişi Paneli",
                     "Mesaj yazın barında ve mesaj balonlarının üstünde biriken karı parmakla gerçek zamanlı küreyip yana itebilme özelliği eklendi; kardan adam artık kenarlara yaklaşınca kaybolmadan ekranın herhangi bir yerine elle taşınıp bırakılabiliyor ve konumu hatırlanıyor; düşen kar taneleri artık doğrudan kardan adamın şapkasına ve omuzlarına konarak birikiyor (tıklayınca/taşıyınca silkeleniyor); > sohbet geçmişi paneli Tümü/Sabitli/Kanallar/Gruplar/Kişiler filtre sekmeleri, canlı okunmamış sayaç rozetleri, tür etiketi ve Tam Geçmiş kısayoluyla geliştirildi; hem > hem @ butonları elle sürüklenerek ekranın istenen konumuna taşınabilir ve kaydedilir hâle getirildi."

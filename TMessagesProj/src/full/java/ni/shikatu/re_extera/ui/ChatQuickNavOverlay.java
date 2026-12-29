@@ -511,7 +511,29 @@ public final class ChatQuickNavOverlay {
         card.setScaleY(0.92f);
         card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150).start();
 
-        overlay.addView(card, LayoutHelper.createFrame(266, -2, Gravity.BOTTOM | Gravity.RIGHT, 14, 0, 14, 194));
+        // Smart anchor relative to wherever the user placed the "@" button!
+        View atBtn = container.findViewWithTag(TAG_AT_BTN);
+        int cw = container.getWidth();
+        int ch = container.getHeight();
+        int grav = Gravity.BOTTOM | Gravity.RIGHT;
+        int leftM = 14, topM = 14, rightM = 14, botM = 194;
+        if (atBtn != null && cw > 0 && ch > 0) {
+            float cx = atBtn.getX() + atBtn.getWidth() * 0.5f;
+            float cy = atBtn.getY() + atBtn.getHeight() * 0.5f;
+            boolean onLeft = cx < cw * 0.48f;
+            boolean onBottom = cy > ch * 0.52f;
+            grav = (onBottom ? Gravity.BOTTOM : Gravity.TOP) | (onLeft ? Gravity.LEFT : Gravity.RIGHT);
+            leftM = onLeft ? 14 : 14;
+            rightM = onLeft ? 14 : 14;
+            if (onBottom) {
+                botM = Math.max(70, (int) ((ch - atBtn.getY() + AndroidUtilities.dp(8)) / Math.max(1f, AndroidUtilities.density)));
+                topM = 14;
+            } else {
+                topM = Math.max(70, (int) ((atBtn.getY() + atBtn.getHeight() + AndroidUtilities.dp(8)) / Math.max(1f, AndroidUtilities.density)));
+                botM = 14;
+            }
+        }
+        overlay.addView(card, LayoutHelper.createFrame(266, -2, grav, leftM, topM, rightM, botM));
         container.addView(overlay, LayoutHelper.createFrame(-1, -1));
     }
 

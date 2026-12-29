@@ -22,11 +22,13 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.RecyclerView;
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Random;
 import ni.shikatu.re_extera.settings.Settings;
 import ni.shikatu.re_extera.utils.SafeModeGuard;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.MediaController;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.Theme;
@@ -168,6 +170,13 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private boolean shovelingSnow = false;
     private float lastShovelX = 0.0f;
     private float lastShovelY = 0.0f;
+
+    // Night lantern & voice/music beat dance + double-tap reset
+    private boolean isNightHours = false;
+    private long lastHourCheckMs = 0L;
+    private boolean musicPlayingNow = false;
+    private long lastAudioCheckMs = 0L;
+    private long lastSnowmanTapMs = 0L;
 
     private int behaviorState = BEHAVIOR_IDLE_SWAY;
     private float behaviorTimerSec = 2.6f;
@@ -348,6 +357,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         if (visibility == View.VISIBLE) {
             lastFrameMs = SystemClock.uptimeMillis();
             updateSensorRegistration();
+            invalidate();
         } else {
             unregisterSensors();
             SnowflakesEffect.resetReactivePhysics();
@@ -640,6 +650,15 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         float y = event.getY();
 
         if (action == MotionEvent.ACTION_DOWN) {
+            // Check tap-to-wipe on any active glass snowball splat first
+            for (int i = 0; i < MAX_SPLATS; i++) {
+                if (splatLife[i] > 0.05f && Math.hypot(x - splatX[i], y - splatY[i]) <= splatRadius[i] * 1.15f) {
+                    spawnSnowBurst(splatX[i], splatY[i], 14, 0.72f);
+                    splatLife[i] = 0.0f;
+                    invalidate();
+                    return true;
+                }
+            }
             if (hitTestSnowmanOrBar(x, y)) {
                 draggingSnowman = true;
                 movedBeyondTapSlop = false;
@@ -742,14 +761,26 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             float speed = (float) Math.hypot(vx, vy);
 
             if (!movedBeyondTapSlop) {
-                // Tap snowman -> hops happily, shakes a little hat snow, locks eyes on user & throws a snowball!
-                hopVelocityPx = -AndroidUtilities.dp(140);
-                if (snowmanHatSnow > 0.12f) {
-                    spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(64), 8, 0.45f);
-                    snowmanHatSnow *= 0.6f;
+                long nowTap = SystemClock.uptimeMillis();
+                if (customSnowmanNormX >= 0.0f && (nowTap - lastSnowmanTapMs) < 380L) {
+                    // Double-tap resets custom snowman placement smoothly back to the Send button!
+                    customSnowmanNormX = -1.0f;
+                    customSnowmanNormY = -1.0f;
+                    Settings.setSnowmanPos(-1.0f, -1.0f);
+                    hopVelocityPx = -AndroidUtilities.dp(150);
+                    spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(24), 16, 0.7f);
+                    lastSnowmanTapMs = 0L;
+                } else {
+                    lastSnowmanTapMs = nowTap;
+                    // Tap snowman -> hops happily, shakes a little hat snow, locks eyes on user & throws a snowball!
+                    hopVelocityPx = -AndroidUtilities.dp(140);
+                    if (snowmanHatSnow > 0.12f) {
+                        spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(64), 8, 0.45f);
+                        snowmanHatSnow *= 0.6f;
+                    }
+                    startSnowballThrow(rng.nextInt(100) < 68);
+                    spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(20), 10, 0.55f);
                 }
-                startSnowballThrow(rng.nextInt(100) < 68);
-                spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(20), 10, 0.55f);
             } else if (speed > AndroidUtilities.dp(1150)) {
                 // Only an explicit VERY FAST flick flings it off-screen — bringing it near edges NEVER makes it vanish!
                 snowmanFlung = true;
@@ -849,7 +880,9 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         // 6. Snow burst puff particles
         drawSnowBursts(canvas, dt);
 
-        postInvalidateOnAnimation();
+        if (getWindowVisibility() == View.VISIBLE) {
+            postInvalidateOnAnimation();
+        }
     }
 
     private float resolveTopClipY() {
@@ -1011,6 +1044,24 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     }
 
     private void updatePhysicsAndAI(float dt, long now, int w, int h, float topClip) {
+        // Periodic night-lantern (20:00-06:59) & voice/music playback check
+        if (now - lastHourCheckMs > 30000L || lastHourCheckMs == 0L) {
+            lastHourCheckMs = now;
+            try {
+                int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+                isNightHours = (hour >= 20 || hour < 7);
+            } catch (Throwable ignored) {}
+        }
+        if (now - lastAudioCheckMs > 350L || lastAudioCheckMs == 0L) {
+            lastAudioCheckMs = now;
+            try {
+                MediaController mc = MediaController.getInstance();
+                musicPlayingNow = (mc != null && mc.getPlayingMessageObject() != null && !mc.isMessagePaused());
+            } catch (Throwable ignored) {
+                musicPlayingNow = false;
+            }
+        }
+
         // Scroll speed & delayed density surge
         boolean recentlyScrolled = (now - lastScrollUptimeMs) < 340L;
         if (!recentlyScrolled) {
@@ -1413,12 +1464,13 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         int carrotDark = Color.rgb(228, 96, 24);
         int carrotLight = Color.rgb(255, 158, 56);
 
-        float breath = (float) Math.sin(phaseTime * 2.6f);
-        float swayX = draggingSnowman ? 0.0f : ((float) Math.sin(phaseTime * 1.55f) * AndroidUtilities.dpf2(1.8f) + windX * AndroidUtilities.dpf2(0.16f));
+        float breath = (float) Math.sin(phaseTime * (musicPlayingNow ? 7.8f : 2.6f));
+        float musicBobY = musicPlayingNow ? Math.abs((float) Math.sin(phaseTime * 6.4f)) * (-AndroidUtilities.dpf2(3.6f)) : 0.0f;
+        float swayX = draggingSnowman ? 0.0f : ((float) Math.sin(phaseTime * (musicPlayingNow ? 3.2f : 1.55f)) * AndroidUtilities.dpf2(musicPlayingNow ? 3.2f : 1.8f) + windX * AndroidUtilities.dpf2(0.16f));
         float watchZoom = (behaviorState == BEHAVIOR_WATCH_USER && !draggingSnowman && !snowmanFlung) ? 1.06f : 1.0f;
 
         canvas.save();
-        canvas.translate(snowmanX + swayX, snowmanY + hopOffsetPx);
+        canvas.translate(snowmanX + swayX, snowmanY + hopOffsetPx + musicBobY);
         canvas.rotate(snowmanRotationDeg);
         canvas.scale(scale * watchZoom, scale * watchZoom);
 
@@ -1593,6 +1645,20 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             canvas.drawLine(noseBaseX, noseBaseY - AndroidUtilities.dpf2(0.7f), noseOutX * 0.85f + noseBaseX * 0.15f, noseOutY - AndroidUtilities.dpf2(0.3f), snowHighlightPaint);
         }
 
+        // Cozy winter earmuffs / headphones when voice note or music is playing!
+        if (musicPlayingNow) {
+            twigPaint.setColor(accentColor);
+            twigPaint.setStrokeWidth(AndroidUtilities.dpf2(2.4f));
+            tmpRect.set(-rHead * 1.08f, -rHead * 1.08f, rHead * 1.08f, rHead * 0.92f);
+            canvas.drawArc(tmpRect, -172.0f, 164.0f, false, twigPaint);
+            scarfPaint.setColor(accentColor);
+            canvas.drawCircle(-rHead * 1.04f, -rHead * 0.06f, AndroidUtilities.dpf2(3.4f), scarfPaint);
+            canvas.drawCircle(rHead * 1.04f, -rHead * 0.06f, AndroidUtilities.dpf2(3.4f), scarfPaint);
+            detailPaint.setColor(accentLight);
+            canvas.drawCircle(-rHead * 1.04f, -rHead * 0.06f, AndroidUtilities.dpf2(1.7f), detailPaint);
+            canvas.drawCircle(rHead * 1.04f, -rHead * 0.06f, AndroidUtilities.dpf2(1.7f), detailPaint);
+        }
+
         // Studio winter top hat with curved brim, theme band & snow dusting on crown
         float hatBaseY = -rHead * 0.76f;
         detailPaint.setColor(coalColor);
@@ -1668,11 +1734,15 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             float sx = cxMid - rMid * 0.86f;
             float shDeg = -152.0f + idleWave + dragFlail;
             float elDeg = shDeg - 22.0f + (float) Math.sin(phaseTime * 3.4f) * 10.0f;
-            if (behaviorState == BEHAVIOR_READ_CHAT && !draggingSnowman) {
+            if (musicPlayingNow && !draggingSnowman) {
+                float beat = (float) Math.sin(phaseTime * 6.4f) * 24.0f;
+                shDeg = -132.0f + beat * 0.55f;
+                elDeg = -115.0f + beat;
+            } else if (behaviorState == BEHAVIOR_READ_CHAT && !draggingSnowman) {
                 shDeg = -132.0f + headPitch * 28.0f;
                 elDeg = shDeg - 28.0f;
             }
-            drawSingleTwigLimb(canvas, sx, shoulderY, shDeg, elDeg, barkDark, barkLight, false);
+            drawSingleTwigLimb(canvas, sx, shoulderY, shDeg, elDeg, barkDark, barkLight, false, isNightHours && !draggingSnowman && !snowmanFlung);
         }
 
         if (drawRight) {
@@ -1693,16 +1763,20 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                     shDeg = -80.0f - p * 46.0f;
                     elDeg = shDeg - 18.0f;
                 }
+            } else if (musicPlayingNow && !draggingSnowman) {
+                float beat = (float) Math.sin(phaseTime * 6.4f + 1.2f) * 24.0f;
+                shDeg = -48.0f + beat * 0.55f;
+                elDeg = -65.0f + beat;
             } else if (behaviorState == BEHAVIOR_WATCH_USER && !draggingSnowman) {
                 float wave = (float) Math.sin(phaseTime * 7.6f) * 24.0f;
                 shDeg = -52.0f + wave * 0.45f;
                 elDeg = -70.0f + wave;
             }
-            drawSingleTwigLimb(canvas, sx, shoulderY, shDeg, elDeg, barkDark, barkLight, holdingBall);
+            drawSingleTwigLimb(canvas, sx, shoulderY, shDeg, elDeg, barkDark, barkLight, holdingBall, false);
         }
     }
 
-    private void drawSingleTwigLimb(Canvas canvas, float sx, float sy, float upperDeg, float foreDeg, int barkDark, int barkLight, boolean holdingSnowball) {
+    private void drawSingleTwigLimb(Canvas canvas, float sx, float sy, float upperDeg, float foreDeg, int barkDark, int barkLight, boolean holdingSnowball, boolean holdingLantern) {
         float len1 = AndroidUtilities.dpf2(12.0f);
         float len2 = AndroidUtilities.dpf2(10.8f);
         float twigLen = AndroidUtilities.dpf2(5.2f);
@@ -1747,6 +1821,33 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         // Bright 3D snowball held in hand during wind-up!
         if (holdingSnowball) {
             drawShadedSnowSphere(canvas, hx, hy, AndroidUtilities.dpf2(4.5f), Color.WHITE, Color.rgb(228, 240, 252), Color.rgb(176, 200, 224));
+        }
+        // Warm glowing miniature winter night lantern (20:00-06:59)!
+        if (holdingLantern) {
+            float lx = hx;
+            float ly = hy + AndroidUtilities.dpf2(6.5f);
+            float flicker = 0.88f + 0.12f * (float) Math.sin(phaseTime * 9.5f);
+            float glowR = AndroidUtilities.dpf2(19.0f) * flicker;
+            RadialGradient aura = new RadialGradient(
+                    lx, ly, glowR,
+                    new int[]{Color.argb(125, 255, 214, 112), Color.argb(46, 255, 176, 64), Color.argb(0, 255, 160, 40)},
+                    new float[]{0.0f, 0.52f, 1.0f},
+                    Shader.TileMode.CLAMP
+            );
+            bodyPaint.setShader(aura);
+            canvas.drawCircle(lx, ly, glowR, bodyPaint);
+            bodyPaint.setShader(null);
+
+            // Lantern wire & dark metal cap/base + warm amber core
+            twigPaint.setColor(Color.rgb(52, 56, 64));
+            twigPaint.setStrokeWidth(AndroidUtilities.dpf2(1.0f));
+            canvas.drawLine(hx, hy, lx, ly - AndroidUtilities.dpf2(3.6f), twigPaint);
+            detailPaint.setColor(Color.rgb(255, 224, 128));
+            tmpRect.set(lx - AndroidUtilities.dpf2(3.1f), ly - AndroidUtilities.dpf2(3.4f), lx + AndroidUtilities.dpf2(3.1f), ly + AndroidUtilities.dpf2(3.6f));
+            canvas.drawRoundRect(tmpRect, AndroidUtilities.dpf2(1.6f), AndroidUtilities.dpf2(1.6f), detailPaint);
+            detailPaint.setColor(Color.rgb(46, 50, 58));
+            canvas.drawRect(lx - AndroidUtilities.dpf2(3.8f), ly - AndroidUtilities.dpf2(4.4f), lx + AndroidUtilities.dpf2(3.8f), ly - AndroidUtilities.dpf2(3.0f), detailPaint);
+            canvas.drawRect(lx - AndroidUtilities.dpf2(3.6f), ly + AndroidUtilities.dpf2(3.2f), lx + AndroidUtilities.dpf2(3.6f), ly + AndroidUtilities.dpf2(4.4f), detailPaint);
         }
     }
 

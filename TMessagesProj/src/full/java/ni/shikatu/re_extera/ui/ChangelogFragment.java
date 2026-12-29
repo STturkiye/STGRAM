@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.28",
+                    "Kış Sahnesi v2: Mesaj/Bar Üstü Piksel Hizalama, 1-3 Dk Gerçek Kar Birikimi, Kartopu Atan Stüdyo Kardan Adam & Kaydırma Yönü Düzeltmesi",
+                    "Sohbete girildiğinde sıfır karla başlayıp düşen her kar tanesinin mesaj balonlarının tam üst kenarına (metni kapatmadan) ve Mesaj Yazın barının üzerine 1–3 dakika içinde kocaman bir kar yığını oluşturacak şekilde birikmesi sağlandı; kardan adam doğrudan Mesaj Gönder butonunun üzerine taşındı ve çok katmanlı 2.5B stüdyo çizimiyle (çift tonlu dal kollar, şapka karı, hareketli kaşlar, parıltılı gözler) yenilendi; kardan adama dokununca veya kendiliğinden kar topu yoğurup ekrana (camda eriyen kar iziyle) ya da mesaj balonlarının üzerine fırlatması eklendi; yukarıdan aşağıya kaydırırken karın yavaşlaması ve aşağıdan yukarıya kaydırırken hızlanması düzeltildi."
+            },
+            {
                     "13.2.2.27",
                     "Mini @ Etiket Kartı, 5 Logolu > Kanal Paneli, Jiroskop/Kaydırma Etkileşimli Kar ve Canlı Kardan Adam",
                     "Sohbet içi @ Etiket butonu tüm ekranı kaplayan sayfa yerine yalnızca giriş yapılan kullanıcıyı etiketleyen mesajları (3. parti bot/kanal etiketleri ve tekrarlar arındırılmış şekilde) gösteren 3 satırlık kompakt yüzen mini karta dönüştürüldü (3'ten fazlaysa Diğerleri butonuyla tam sayfa açılır); > Hızlı Geçiş butonu sohbeti kapatmadan açılan 5 yuvarlak kanal/grup logolu yüzen mini panele dönüştürüldü (dokununca anında geçiş, basılı tutunca Sabitle, Hakkında/Profil, ID ve DC Kartı, TEStgram Sohbet Ayarları ve Gizle menüsü); kar yağışı yukarı hızlı kaydırınca hızlanan, aşağı kaydırınca yavaşlayıp yoğunluğu artan ve telefonu sağa/sola çevirince jiroskop/eğim ile ters yöne savrulup durunca düzelen canlı fiziğe kavuşturuldu; mesaj balonlarının üstünde kar birikmesi ve mesaj yazma barı üstünde daldan kolları olan, kafası ve gövdesi dönen, mesajları okuyan ve dönüp doğrudan ekrana bakan canlı kardan adam eklendi (mesaj yazma alanına dokunarak veya altındaki mini barla parmakla ekran dışına fırlatarak temizlenebilir)."

@@ -332,7 +332,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItemUtils.setLinkAlias(
                 UItem.asButton(
                         IDs.FEATURE_CONTROL_CENTER_BTN_ID.getId(),
-                        StgramDrawables.createIcon(StgramDrawables.ICON_SHIELD, accent, 24),
+                        R.drawable.msg_settings,
                         "Tüm Özellikleri Aç / Kapa",
                         activeTotal + " / " + managedTotal + " Aktif"
                 ),
@@ -342,7 +342,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItemUtils.setLinkAlias(
                 UItem.asButton(
                         IDs.QUICK_MACROS_BTN_ID.getId(),
-                        StgramDrawables.createIcon(StgramDrawables.ICON_BOLT, accent, 24),
+                        R.drawable.msg_speed,
                         "Tek Tıkla Mod ve Makrolar",
                         "4 Profil"
                 ),
@@ -353,27 +353,27 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItem.asShadow());
         items.add(UItem.asHeader("Kategoriler"));
         items.add(UItemUtils.setLinkAlias(
-                UItem.asButton(IDs.CAT_PRIVACY_BTN_ID.getId(), this.privacyCatIcon, "Gizlilik ve Güvenlik", privacySummary),
+                UItem.asButton(IDs.CAT_PRIVACY_BTN_ID.getId(), R.drawable.msg_secret, "Gizlilik ve Güvenlik", privacySummary),
                 "stgramCatPrivacy",
                 this
         ));
         items.add(UItemUtils.setLinkAlias(
-                UItem.asButton(IDs.CAT_CHATS_BTN_ID.getId(), this.chatsCatIcon, "Sohbetler ve Mesajlar", chatsSummary),
+                UItem.asButton(IDs.CAT_CHATS_BTN_ID.getId(), R.drawable.msg_discussion, "Sohbetler ve Mesajlar", chatsSummary),
                 "stgramCatChats",
                 this
         ));
         items.add(UItemUtils.setLinkAlias(
-                UItem.asButton(IDs.CAT_ANALYTICS_BTN_ID.getId(), this.analyticsCatIcon, "Geçmiş ve Analiz", analyticsSummary),
+                UItem.asButton(IDs.CAT_ANALYTICS_BTN_ID.getId(), R.drawable.msg_stats, "Geçmiş ve Analiz", analyticsSummary),
                 "stgramCatAnalytics",
                 this
         ));
         items.add(UItemUtils.setLinkAlias(
-                UItem.asButton(IDs.CAT_APPEARANCE_BTN_ID.getId(), this.appearanceCatIcon, "Görünüm ve Kişiselleştirme", appearanceSummary),
+                UItem.asButton(IDs.CAT_APPEARANCE_BTN_ID.getId(), R.drawable.msg_theme, "Görünüm ve Kişiselleştirme", appearanceSummary),
                 "stgramCatAppearance",
                 this
         ));
         items.add(UItemUtils.setLinkAlias(
-                UItem.asButton(IDs.CAT_SYSTEM_BTN_ID.getId(), this.systemCatIcon, "Hesap, Sistem ve Geliştirici", systemSummary),
+                UItem.asButton(IDs.CAT_SYSTEM_BTN_ID.getId(), R.drawable.msg_bot, "Hesap, Sistem ve Geliştirici", systemSummary),
                 "stgramCatSystem",
                 this
         ));

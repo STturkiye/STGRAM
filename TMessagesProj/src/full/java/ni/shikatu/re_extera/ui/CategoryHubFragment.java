@@ -53,7 +53,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_CHAT_TRIM_OUTGOING = 204;
     private static final int ID_CHAT_VOICE_SPEED = 205;
     private static final int ID_CHAT_EDIT_DIFF = 206;
-    private static final int ID_CHAT_QUICK_BUTTONS = 216;
+    private static final int ID_CHAT_QUICK_BUTTONS = 207;
     private static final int ID_CHAT_UNREAD_HUB = 210;
     private static final int ID_CHAT_CLEANER = 211;
     private static final int ID_CHAT_KEYWORD_ALERTS = 212;

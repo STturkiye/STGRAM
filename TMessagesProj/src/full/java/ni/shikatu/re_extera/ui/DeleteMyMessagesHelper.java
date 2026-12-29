@@ -89,9 +89,9 @@ public final class DeleteMyMessagesHelper {
         AlertDialog dialog = new AlertDialog.Builder(ctx, fragment.getResourceProvider())
                 .setTitle("Geri Alınamaz İşlem")
                 .setMessage(scopeText + " hem sizden hem karşı taraftan (herkes için) kalıcı olarak silinecek. Devam etmek istiyor musunuz?")
-                .setPositiveButton("Herkesten Sil", new DialogInterface.OnClickListener() {
+                .setPositiveButton("Herkesten Sil", new AlertDialog.OnButtonClickListener() {
                     @Override
-                    public void onClick(DialogInterface d, int w) {
+                    public void onClick(AlertDialog d, int w) {
                         beginScanAndDelete(fragment, account, dialogId, maxCount);
                     }
                 })

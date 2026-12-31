@@ -1,0 +1,451 @@
+package ni.shikatu.re_extera.ui;
+
+import android.graphics.Color;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+import java.util.Random;
+import ni.shikatu.re_extera.settings.Settings;
+
+/**
+ * 6 original procedural pony companions inspired by classic friendship archetypes.
+ * Each character has its own silhouette (alicorn / pegasus / unicorn / earth pony),
+ * personality voice, friendship level (1..10), and private on-device AI helper role.
+ * Zero raw Unicode emojis and zero network/data transmission.
+ */
+public final class PonyCompanionData {
+    public static final int PONY_TWILIGHT = 0; // Bilge Yildiz (Alicorn - Akademisyen & AI Asistan)
+    public static final int PONY_RAINBOW = 1;  // Gokkusagi Ruzgari (Pegasus - Hiz & Spor Kocu)
+    public static final int PONY_PINKIE = 2;   // Nese Balonu (Earth Pony - Parti & Moral Dostu)
+    public static final int PONY_APPLEJACK = 3;// Gunes Hasadi (Earth Pony - Guven & Duzen Yardimcisi)
+    public static final int PONY_FLUTTERSHY = 4;// Orman Melodisi (Pegasus - Sakinlik & Gizlilik Rehberi)
+    public static final int PONY_RARITY = 5;   // Safir Elmas (Unicorn - Stil & Tema Ustasi)
+    public static final int PONY_COUNT = 6;
+
+    public static final class PonyProfile {
+        public final int id;
+        public final String name;
+        public final String title;
+        public final String species;
+        public final String roleSummary;
+        public final boolean hasHorn;
+        public final boolean hasWings;
+        public final boolean hasHat;
+        public final boolean isCurlyMane;
+        public final boolean isLongMane;
+        public final int coatColor;
+        public final int coatShade;
+        public final int maneColor;
+        public final int maneAccent;
+        public final int eyeColor;
+        public final int emblemColor;
+        public final String[] actionLabels;
+        public final String[] idleLines;
+        public final String[] snowLines;
+        public final String[] scrollLines;
+        public final String[] musicLines;
+
+        PonyProfile(
+                int id, String name, String title, String species, String roleSummary,
+                boolean hasHorn, boolean hasWings, boolean hasHat,
+                boolean isCurlyMane, boolean isLongMane,
+                int coatColor, int coatShade, int maneColor, int maneAccent,
+                int eyeColor, int emblemColor,
+                String[] actionLabels, String[] idleLines,
+                String[] snowLines, String[] scrollLines, String[] musicLines
+        ) {
+            this.id = id;
+            this.name = name;
+            this.title = title;
+            this.species = species;
+            this.roleSummary = roleSummary;
+            this.hasHorn = hasHorn;
+            this.hasWings = hasWings;
+            this.hasHat = hasHat;
+            this.isCurlyMane = isCurlyMane;
+            this.isLongMane = isLongMane;
+            this.coatColor = coatColor;
+            this.coatShade = coatShade;
+            this.maneColor = maneColor;
+            this.maneAccent = maneAccent;
+            this.eyeColor = eyeColor;
+            this.emblemColor = emblemColor;
+            this.actionLabels = actionLabels;
+            this.idleLines = idleLines;
+            this.snowLines = snowLines;
+            this.scrollLines = scrollLines;
+            this.musicLines = musicLines;
+        }
+    }
+
+    private static final Random RNG = new Random();
+
+    private static final PonyProfile[] PROFILES = new PonyProfile[]{
+            new PonyProfile(
+                    PONY_TWILIGHT,
+                    "Bilge Yıldız",
+                    "Büyü ve Bilgi Asistanı",
+                    "Alicorn (Boynuz + Kanat)",
+                    "Sohbet istatistikleri, hızlı çeviri, yer imleri ve not alma konusunda düzenli bilgi arkadaşın.",
+                    true, true, false, false, false,
+                    Color.rgb(209, 174, 232), Color.rgb(166, 126, 198),
+                    Color.rgb(42, 46, 112), Color.rgb(228, 72, 152),
+                    Color.rgb(92, 54, 152), Color.rgb(224, 72, 158),
+                    new String[]{
+                            "Sohbet İstatistiklerini Aç",
+                            "Özel Sohbet Notu Al",
+                            "Kayıtlı Yer İmlerini Aç",
+                            "Kısa Bilgi Kartı Ver"
+                    },
+                    new String[]{
+                            "Bir not almak ister misin?",
+                            "Her şey düzenli ve hazır.",
+                            "Bilgi paylaşıldıkça güzelleşir.",
+                            "İstersen sohbeti özetleyelim."
+                    },
+                    new String[]{
+                            "Bu kar kristalleri çok simetrik.",
+                            "Kar kalınlaşıyor, sihirle izleyelim.",
+                            "Parmağınla karı küreyebilirsin."
+                    },
+                    new String[]{
+                            "Hızlı tarama yapıyorsun, takip ediyorum.",
+                            "Önemli bir şey görürsen yer imine ekle."
+                    },
+                    new String[]{
+                            "Müzik odaklanmak için harika.",
+                            "Ritme eşlik ediyorum."
+                    }
+            ),
+            new PonyProfile(
+                    PONY_RAINBOW,
+                    "Gökkuşağı Rüzgârı",
+                    "Hız ve Enerji Koçu",
+                    "Pegasus (Kanatlı)",
+                    "Hızlı gezinme, ilk mesaja veya tarihe atlama ve bağlantı hız testlerinde enerjik uçuş ortağın.",
+                    false, true, false, false, false,
+                    Color.rgb(152, 212, 246), Color.rgb(104, 172, 222),
+                    Color.rgb(232, 68, 78), Color.rgb(252, 206, 54),
+                    Color.rgb(198, 42, 92), Color.rgb(52, 186, 242),
+                    new String[]{
+                            "İlk Mesaja Hızla Uç",
+                            "Tarihe Hızlı Atla",
+                            "DC Gecikme / Hız Testi",
+                            "Enerjik Motivasyon Ver"
+                    },
+                    new String[]{
+                            "Bugün yüzde yirmi daha hızlıyız.",
+                            "Hazırsan göklere çıkalım.",
+                            "Yavaşlamak yok, tempo yüksek.",
+                            "Dokun da bir tur uçayım."
+                    },
+                    new String[]{
+                            "Kanatlarımla karı savurabilirim.",
+                            "Brr, bu fırtına tam bana göre.",
+                            "Kardan adama yetişebilir miyim?"
+                    },
+                    new String[]{
+                            "İşte bu hız! Harika kaydırıyorsun.",
+                            "Rüzgârı hissettim, hızlanıyoruz."
+                    },
+                    new String[]{
+                            "Bu şarkı tam koşu temposunda.",
+                            "Kanatlarım ritim tutuyor."
+                    }
+            ),
+            new PonyProfile(
+                    PONY_PINKIE,
+                    "Neşe Balonu",
+                    "Parti ve Moral Dostu",
+                    "Yeryüzü Midillisi",
+                    "Hızlı cevap şablonları, eğlenceli sohbet açıcılar ve konfeti/kar pufu patlamalarıyla neşe kaynağın.",
+                    false, false, false, true, false,
+                    Color.rgb(252, 182, 214), Color.rgb(228, 134, 178),
+                    Color.rgb(234, 62, 146), Color.rgb(255, 118, 182),
+                    Color.rgb(42, 162, 214), Color.rgb(252, 198, 54),
+                    new String[]{
+                            "Hızlı Cevap Şablonları",
+                            "Konfeti ve Kar Patlat",
+                            "Günün Moral Cümlesi",
+                            "Sohbet Başlatıcı Fikir"
+                    },
+                    new String[]{
+                            "Selam! Bugün harika olacak.",
+                            "Sürpriz bir konfeti ister misin?",
+                            "Gülümsemek en güzel mesajdır.",
+                            "Bir şaka anlatmamı ister misin?"
+                    },
+                    new String[]{
+                            "Yaşasın kar! Kartopu savaşı.",
+                            "Karı küreyip dev bir tepe yapalım.",
+                            "Kardan adam çok tatlı."
+                    },
+                    new String[]{
+                            "Zıp zıp! Aşağı yukarı kaydırıyoruz.",
+                            "Çok hızlı gidiyoruz, yaşasın."
+                    },
+                    new String[]{
+                            "Parti zamanı! Zıplamaya başladım.",
+                            "Bu ritim harika!"
+                    }
+            ),
+            new PonyProfile(
+                    PONY_APPLEJACK,
+                    "Güneş Hasadı",
+                    "Güven ve Düzen Yardımcısı",
+                    "Yeryüzü Midillisi (Şapkalı)",
+                    "Okunmamış sohbetleri toparlama, kanal temizliği, yedekleme ve güvenlik özetinde sağlam sağ kolun.",
+                    false, false, true, false, false,
+                    Color.rgb(248, 188, 98), Color.rgb(214, 146, 58),
+                    Color.rgb(248, 224, 108), Color.rgb(222, 186, 62),
+                    Color.rgb(72, 164, 72), Color.rgb(214, 58, 58),
+                    new String[]{
+                            "Okunmamış Merkezini Aç",
+                            "Sohbet ve Kanal Temizliği",
+                            "Yedekleme ve Sistem",
+                            "Pratik Düzen İpucu"
+                    },
+                    new String[]{
+                            "İşleri sırayla ve sağlam hallederiz.",
+                            "Sohbetlerini düzenli tutalım.",
+                            "Bir şeye ihtiyacın olursa buradayım.",
+                            "Yedek almayı unutma, tedbir iyidir."
+                    },
+                    new String[]{
+                            "Hadi bu karı güzelce küreyelim.",
+                            "Şapkama bile kar konmuş.",
+                            "Emek olmadan kar yolu açılmaz."
+                    },
+                    new String[]{
+                            "Sakince bak, kaçırdığın mesaj kalmasın.",
+                            "Okunmamışları toparlayalım mı?"
+                    },
+                    new String[]{
+                            "Çalışırken müzik iyi gidiyor.",
+                            "Güzel bir tempo."
+                    }
+            ),
+            new PonyProfile(
+                    PONY_FLUTTERSHY,
+                    "Orman Melodisi",
+                    "Sakinlik ve Gizlilik Rehberi",
+                    "Pegasus (Kelebekli)",
+                    "Hayalet modu, odak/uyku zamanlayıcısı, gizlilik merkezi ve 4-4-4 sakinleştirici nefes rehberin.",
+                    false, true, false, false, true,
+                    Color.rgb(252, 242, 174), Color.rgb(226, 212, 128),
+                    Color.rgb(244, 152, 194), Color.rgb(252, 196, 222),
+                    Color.rgb(54, 148, 156), Color.rgb(236, 132, 182),
+                    new String[]{
+                            "Hayalet Modunu Aç / Kapat",
+                            "Odak ve Uyku Zamanlayıcısı",
+                            "Gizlilik Merkezini Aç",
+                            "4-4-4 Nefes Rehberi"
+                    },
+                    new String[]{
+                            "Rahatla, derin bir nefes al.",
+                            "Sakin ve huzurlu bir sohbet olsun.",
+                            "İstersen hayalet moduna geçebiliriz.",
+                            "Kendine biraz mola ver lütfen."
+                    },
+                    new String[]{
+                            "Kar çok sessiz ve yumuşak yağıyor.",
+                            "Kelebekler üşümesin diye yanımda.",
+                            "Usulca yağan karı izlemek çok iyi."
+                    },
+                    new String[]{
+                            "Yavaşla istersen, acelemiz yok.",
+                            "Gözlerini dinlendirmeyi unutma."
+                    },
+                    new String[]{
+                            "Çok güzel ve yumuşak bir melodi.",
+                            "Sessizce eşlik ediyorum."
+                    }
+            ),
+            new PonyProfile(
+                    PONY_RARITY,
+                    "Safir Elmas",
+                    "Stil ve Tema Ustası",
+                    "Tekboynuz (Boynuzlu)",
+                    "Tema paletleri, parçacık tasarımları, uygulama simgeleri ve zarif metin biçimlendirme danışmanın.",
+                    true, false, false, false, true,
+                    Color.rgb(244, 244, 250), Color.rgb(206, 210, 228),
+                    Color.rgb(104, 72, 168), Color.rgb(154, 114, 218),
+                    Color.rgb(56, 128, 206), Color.rgb(66, 178, 236),
+                    new String[]{
+                            "Tema ve Parçacık Stüdyosu",
+                            "Uygulama İkon Koleksiyonu",
+                            "Şık Metin Biçimlendirme",
+                            "Günün Stil Önerisi"
+                    },
+                    new String[]{
+                            "Bu tema gerçekten çok zarif.",
+                            "Detaylar her zaman fark yaratır.",
+                            "İkon koleksiyonuna baktın mı?",
+                            "Harika bir renk uyumu yakalamışsın."
+                    },
+                    new String[]{
+                            "Kar taneleri elmas gibi parlıyor.",
+                            "Yeleme biraz kar değdi ama şık durdu.",
+                            "Kış teması tam bir sanat eseri."
+                    },
+                    new String[]{
+                            "Akıcı kaydırma harika görünüyor.",
+                            "Temanın kontrastı oldukça dengeli."
+                    },
+                    new String[]{
+                            "Bu ezgi oldukça sofistike.",
+                            "Ruhumuza zarafet kattı."
+                    }
+            )
+    };
+
+    private PonyCompanionData() {}
+
+    public static PonyProfile getProfile(int id) {
+        if (id < 0 || id >= PROFILES.length) {
+            return PROFILES[0];
+        }
+        return PROFILES[id];
+    }
+
+    public static PonyProfile[] getAllProfiles() {
+        return PROFILES;
+    }
+
+    public static int getBondLevel(int id) {
+        int xp = Settings.getPonyBondXp(id);
+        return Math.min(10, 1 + (xp / 45));
+    }
+
+    public static int getBondProgressInLevel(int id) {
+        int xp = Settings.getPonyBondXp(id);
+        if (xp >= 405) return 100;
+        return ((xp % 45) * 100) / 45;
+    }
+
+    public static String pickContextualLine(PonyProfile p, String context) {
+        if (p == null) return "";
+        String[] pool = p.idleLines;
+        if ("snow".equals(context)) pool = p.snowLines;
+        else if ("scroll".equals(context)) pool = p.scrollLines;
+        else if ("music".equals(context)) pool = p.musicLines;
+        else if ("time".equals(context)) {
+            int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+            if (hour >= 6 && hour < 12) return "Günaydın! " + pool[0];
+            if (hour >= 18 && hour < 22) return "İyi akşamlar! " + pool[0];
+            if (hour >= 22 || hour < 6) return "İyi geceler, gözlerini dinlendir.";
+        }
+        return pool[RNG.nextInt(pool.length)];
+    }
+
+    /**
+     * Private 100% on-device conversational AI reply engine tailored to each pony's role.
+     * Supports greetings, time/date, simple Turkish Q&A, quick math, mood support & role advice.
+     */
+    public static String generateLocalReply(PonyProfile p, String userInput) {
+        if (p == null) return "";
+        String raw = userInput != null ? userInput.trim() : "";
+        String q = raw.toLowerCase(Locale.forLanguageTag("tr"));
+
+        if (q.isEmpty()) {
+            return pickContextualLine(p, "idle");
+        }
+        if (q.contains("saat") || q.contains("zaman")) {
+            return "Şu an saat " + new SimpleDateFormat("HH:mm", Locale.forLanguageTag("tr")).format(new Date()) + ". " + getRoleVoiceNote(p);
+        }
+        if (q.contains("tarih") || q.contains("bugün") || q.contains("gun")) {
+            return "Bugün " + new SimpleDateFormat("d MMMM EEEE", Locale.forLanguageTag("tr")).format(new Date()) + ". " + getRoleVoiceNote(p);
+        }
+        if (q.contains("selam") || q.contains("merhaba") || q.contains("günaydın") || q.contains("iyi akşam") || q.contains("hey")) {
+            switch (p.id) {
+                case PONY_RAINBOW: return "Selam! Bugün her zamankinden daha hızlı ve enerjik görünüyoruz. Nereden başlayalım?";
+                case PONY_PINKIE: return "Merhabaaa! Seni gördüğüme çok sevindim. Hadi biraz neşe ve konfeti katalım!";
+                case PONY_APPLEJACK: return "Selam dostum. Her şey yolunda mı? İşleri toparlamaya hazırım.";
+                case PONY_FLUTTERSHY: return "Merhaba... İyi olduğuna sevindim. Sakin ve huzurlu bir sohbet olsun.";
+                case PONY_RARITY: return "Hoş geldiniz! Bugün de ekranınız oldukça şık görünüyor. Stil konusunda nasıl yardımcı olabilirim?";
+                default: return "Merhaba! Ben " + p.name + ". Araştırma, not veya düzen konusunda yanındayım.";
+            }
+        }
+        if (q.contains("üzgün") || q.contains("yorgun") || q.contains("stres") || q.contains("kötü") || q.contains("bıktım")) {
+            switch (p.id) {
+                case PONY_FLUTTERSHY: return "Üzülme lütfen, biraz durup 4 saniye nefes al, 4 saniye tut, 4 saniye ver. Yanındayım.";
+                case PONY_PINKIE: return "Hemen moral modu! Bazen küçük bir gülümseme ve bir bardak su her şeyi değiştirir. İstersen konfeti patlatayım.";
+                case PONY_APPLEJACK: return "Biraz soluklanmak hakkın. Zor günler geçer; önemli olan sağlam durmak ve küçük adımlarla gitmek.";
+                case PONY_RAINBOW: return "Hey, moralini yüksek tut! Kısa bir mola ver, omuzlarını gevşet ve sonra geri dön.";
+                case PONY_RARITY: return "Kendine hak ettiğin değeri ver lütfen. Bugün kendine küçük bir iyilik yap.";
+                default: return "Yorulduğunda mola vermek zekice bir karardır. İstersen odak zamanlayıcısını kapatıp dinlenebilirsin.";
+            }
+        }
+        if (q.contains("kar") || q.contains("kardan")) {
+            return "Ekrandaki kar taneleri zamanla mesajların ve karakterlerin üstüne konar. Parmağınla karı küreyebilir, kardan adama dokunup kartopu attırabilir veya karakterleri sürükleyip istediğin yere bırakabilirsin.";
+        }
+        if (q.contains("gizli") || q.contains("hayalet") || q.contains("güven")) {
+            return "Gizlilik için Hayalet Modu okundu, yazıyor ve çevrimiçi bilgilerini gizler; Sohbet Kasası ise hassas sohbetlerini biyometrik kilitle korur.";
+        }
+        if (q.contains("yedek")) {
+            return "TEStgram > Hesap ve Sistem > Yedekleme ve Sistem menüsünden tüm ayarlarını AES-256-GCM şifreli .stgram dosyası olarak güvenle yedekleyebilirsin.";
+        }
+        if (q.contains("tema") || q.contains("renk") || q.contains("ikon")) {
+            return "Görünüm ve Kişiselleştirme bölümünden 10 farklı 3B uygulama simgesini, tema paletini ve parçacık şeklini dilediğin gibi değiştirebilirsin.";
+        }
+        if (q.contains("yardım") || q.contains("ne yap") || q.contains("rol")) {
+            return p.name + " (" + p.title + "): " + p.roleSummary;
+        }
+        if (q.contains("teşekkür") || q.contains("sağol") || q.contains("harika")) {
+            return "Rica ederim! Arkadaşlığımız büyüdükçe yeni ipuçları açılacak (Seviye " + getBondLevel(p.id) + ").";
+        }
+        if (q.contains("şaka") || q.contains("fıkra") || q.contains("komik")) {
+            String[] jokes = {
+                    "Kardan adam neden mesaj yazarken eldiven takmaz? Çünkü zaten hep soğukkanlıdır.",
+                    "Midilli neden bilgisayarı çok sever? Çünkü içinde bir sürü bayt (yem) vardır.",
+                    "Telefonun şarjı neden kışın daha mutlu olur? Çünkü ekranda kar yağınca serinler."
+            };
+            return jokes[RNG.nextInt(jokes.length)];
+        }
+        if (q.contains("motivasyon") || q.contains("ilham")) {
+            return getMotivationLine(p);
+        }
+        return getContextualDefaultReply(p, raw);
+    }
+
+    public static String getMotivationLine(PonyProfile p) {
+        switch (p.id) {
+            case PONY_RAINBOW: return "Sınırlar sadece geçmek için var. Küçük bir adım at, hız zaten ardından gelir.";
+            case PONY_PINKIE: return "Bugünün küçük bir başarısı bile kutlanmayı hak eder!";
+            case PONY_APPLEJACK: return "Sabırlı ve dürüst çalışmanın sonucu her zaman bereketlidir.";
+            case PONY_FLUTTERSHY: return "Kendine nazik davran; en güzel şeyler yavaş yavaş büyür.";
+            case PONY_RARITY: return "Özgün tarzın ve özenin, yaptığın her işe değer katar.";
+            default: return "Merakla öğrenmeye devam et; her yeni bilgi yeni bir kapı açar.";
+        }
+    }
+
+    private static String getRoleVoiceNote(PonyProfile p) {
+        switch (p.id) {
+            case PONY_RAINBOW: return "Temponu yüksek tutmaya devam.";
+            case PONY_PINKIE: return "Gülümsemek için harika bir an.";
+            case PONY_APPLEJACK: return "Düzenli gitmek her zaman kazandırır.";
+            case PONY_FLUTTERSHY: return "Sakin bir mola almayı unutma.";
+            case PONY_RARITY: return "Zarif bir gün dilerim.";
+            default: return "Planlarını gözden geçirmek için iyi bir zaman.";
+        }
+    }
+
+    private static String getContextualDefaultReply(PonyProfile p, String raw) {
+        String shortEcho = raw.length() > 28 ? raw.substring(0, 28) + "..." : raw;
+        switch (p.id) {
+            case PONY_TWILIGHT:
+                return "\"" + shortEcho + "\" güzel bir konu. Aşağıdaki hızlı araçlarla bunu not alabilir veya sohbet istatistiklerine bakabilirsin.";
+            case PONY_RAINBOW:
+                return "Harika! \"" + shortEcho + "\" için hızla harekete geçelim; alttaki kısayollarla anında atlayabilirsin.";
+            case PONY_PINKIE:
+                return "\"" + shortEcho + "\" kulağa süper geliyor! Neşe modunu açıp bir kutlama pufu patlatalım mı?";
+            case PONY_APPLEJACK:
+                return "\"" + shortEcho + "\" konusunu anladım. Pratik olup önce okunmamışları ve düzeni kontrol etmeni öneririm.";
+            case PONY_FLUTTERSHY:
+                return "\"" + shortEcho + "\" için teşekkürler. İstersen alttaki butonlardan gizlilik veya nefes rehberini açabiliriz.";
+            default:
+                return "\"" + shortEcho + "\" üzerine düşündüm; bunu şık bir başlıkla düzenlemek veya tema uyumunu yenilemek harika olur.";
+        }
+    }
+}

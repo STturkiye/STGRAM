@@ -154,6 +154,55 @@ public final class Settings {
         putFloat("stgram_snowman_pos_y", normY);
     }
 
+    // Companion mode: 0 = Snowman + Pony, 1 = Snowman only, 2 = Pony only, 3 = Off
+    public static int getCompanionMode() {
+        return getInt("stgram_companion_mode", 0);
+    }
+
+    public static void setCompanionMode(int mode) {
+        putInt("stgram_companion_mode", Math.max(0, Math.min(3, mode)));
+    }
+
+    // Active pony character ID (0..5)
+    public static int getActivePonyId() {
+        return Math.max(0, Math.min(5, getInt("stgram_active_pony_id", 0)));
+    }
+
+    public static void setActivePonyId(int id) {
+        putInt("stgram_active_pony_id", Math.max(0, Math.min(5, id)));
+    }
+
+    public static boolean getCompanionSpeechBubbles() {
+        return getBool("stgram_companion_speech", true);
+    }
+
+    public static void setCompanionSpeechBubbles(boolean enabled) {
+        putBool("stgram_companion_speech", enabled);
+    }
+
+    public static float getPonyPosX() {
+        return getFloat("stgram_pony_pos_x", -1.0f);
+    }
+
+    public static float getPonyPosY() {
+        return getFloat("stgram_pony_pos_y", -1.0f);
+    }
+
+    public static void setPonyPos(float normX, float normY) {
+        putFloat("stgram_pony_pos_x", normX);
+        putFloat("stgram_pony_pos_y", normY);
+    }
+
+    public static int getPonyBondXp(int id) {
+        return Math.max(0, getInt("stgram_pony_xp_" + id, 0));
+    }
+
+    public static int addPonyBondXp(int id, int delta) {
+        int next = Math.max(0, Math.min(5000, getPonyBondXp(id) + delta));
+        putInt("stgram_pony_xp_" + id, next);
+        return next;
+    }
+
     public static boolean getGhostModeEnabledGlobal() {
         return getBool("ghost_mode_enabled", true);
     }

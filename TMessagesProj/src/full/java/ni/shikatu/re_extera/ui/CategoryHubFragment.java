@@ -82,6 +82,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_APP_WELCOME_PREVIEW = 406;
     private static final int ID_APP_WINTER_SCENE = 407;
     private static final int ID_APP_GYRO_SNOW = 408;
+    private static final int ID_APP_COMPANIONS = 409;
 
     // CAT_SYSTEM
     private static final int ID_SYS_PREMIUM_STUDIO = 501;
@@ -293,6 +294,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
 
         items.add(UItem.asHeader("Tema, Efekt ve İkonlar"));
         items.add(UItem.asButton(ID_APP_CUSTOMIZATION, R.drawable.msg_theme, "Kar, Parçacıklar ve Tema Paleti"));
+        items.add(UItem.asButton(ID_APP_COMPANIONS, R.drawable.msg_fave, "Midilli ve Kardan Adam Arkadaşları", PonyCompanionData.getProfile(Settings.getActivePonyId()).name));
         items.add(UItem.asCheck(ID_APP_WINTER_SCENE, "Kış Sahnesi: Mesaj Üstü Kar ve Canlı Kardan Adam").setChecked(Settings.getWinterChatSceneEnabled()));
         items.add(UItem.asCheck(ID_APP_GYRO_SNOW, "Jiroskop / Eğim Etkileşimli Kar Yönü").setChecked(Settings.getGyroSnowEnabled()));
         items.add(UItem.asButton(ID_APP_ICONS, R.drawable.msg_photos, "Uygulama İkon Koleksiyonu", "STGRAM & exteraGram"));
@@ -445,6 +447,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
             // CAT_APPEARANCE
             case ID_APP_CUSTOMIZATION:
                 presentFragment(new CustomizationFragment());
+                break;
+            case ID_APP_COMPANIONS:
+                presentFragment(new CompanionStudioFragment());
                 break;
             case ID_APP_WINTER_SCENE:
                 Settings.setWinterChatSceneEnabled(!Settings.getWinterChatSceneEnabled());

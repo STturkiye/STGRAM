@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.32",
+                    "Yay Fizikli Akıcı Kardan Adam, Gelişmiş 48-Bölgeli Kar Küreme & 6 Rollü Yapay Zeka Midilli Arkadaşı Stüdyosu",
+                    "Kardan adam animasyonu robotik döngü hissinden tamamen kurtarılıp ikinci derece yay fiziği (sıçrama, ezilip uzama, kesintisiz eklemli kol geçişleri, çift göz kırpma ve altındaki karı küreyince yerçekimiyle düşme) ile baştan yazıldı; kar küreme motoru 48 ince bölgeye, doğrusal fırça interpolasyonuna, yanlara kar yığma fiziğine, parlayan kar süpürme izine ve titreşimli geri bildirime yükseltildi; her biri özgün Canvas çizimine, farklı role, arkadaşlık bağı seviyesine (Seviye 1–10), cihaz içi yerel yapay zeka sohbet paneline ve gerçek TEStgram kısayollarına sahip 6 midilli arkadaşı (Bilge Yıldız, Gökkuşağı Rüzgârı, Neşe Balonu, Güneş Hasadı, Orman Melodisi, Safir Elmas) ve Görünüm altında Arkadaş Stüdyosu eklendi; kardan adam ve midilli ekranda etkileşimli şekilde birlikte oynayabilir."
+            },
+            {
                     "13.2.2.31",
                     "Redmi 9A ve Tüm 32-bit Telefonlar İçin Universal (armeabi-v7a + arm64-v8a) ve v1/v2/v3 İmza Uyumluluğu",
                     "Önceki derlemelerin yalnızca 64-bit (arm64-v8a) ve sadece v2 imzalı üretilmesi nedeniyle Redmi 9A (32-bit Android) ve eski/MIUI cihazlarda yaşanan yüklenmeme sorunu giderildi: derleme hattı artık hem 32-bit (armeabi-v7a) hem 64-bit (arm64-v8a) destekli Universal (afat) APK üretiyor (ayrıca isteğe bağlı tekil armv7 ve arm64 seçenekli); tüm APK paketleri v1 + v2 + v3 imza şemalarıyla imzalanıp CI'da otomatik doğrulanıyor; resmi güncelleme ve duyuru kanalı @stgramua olarak güncellendi."

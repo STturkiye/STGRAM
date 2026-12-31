@@ -56,6 +56,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
     private static final int ID_WELCOME_ENABLED = 305;
     private static final int ID_WINTER_SCENE = 306;
     private static final int ID_GYRO_SNOW = 307;
+    private static final int ID_COMPANION_SPEECH = 308;
 
     // 4. Gecmis ve Arka Plan Kaydi
     private static final int ID_TRACK_VISITS = 401;
@@ -69,7 +70,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
     private static final int ID_DEV_VOIP_FORCE_RELAY = 503;
     private static final int ID_DEV_SNIFFER = 504;
 
-    private static final int TOTAL_MANAGED_FEATURES = 38;
+    private static final int TOTAL_MANAGED_FEATURES = 39;
 
     public static int getTotalManagedFeatures() {
         return TOTAL_MANAGED_FEATURES;
@@ -104,10 +105,11 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
         if (SharedConfig.photoHighQualityDefault) c++;
         if (Settings.getChatQuickButtonsEnabled()) c++;
 
-        // 3. Gorunum ve Karsilama (7)
+        // 3. Gorunum ve Karsilama (8)
         if (Settings.getSnowEffectEnabled()) c++;
         if (Settings.getWinterChatSceneEnabled()) c++;
         if (Settings.getGyroSnowEnabled()) c++;
+        if (Settings.getCompanionSpeechBubbles()) c++;
         if (Settings.getShowGhostInTitle()) c++;
         if (Settings.getShowTopMentionsPanel()) c++;
         if (Settings.getShowMessageDetailsInMenu()) c++;
@@ -190,6 +192,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_SNOW_EFFECT, "Kar ve Vektör Parçacık Efekti").setChecked(Settings.getSnowEffectEnabled()), "fccSnowEffect", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_WINTER_SCENE, "Kış Sahnesi (Mesaj Üstü Kar ve Canlı Kardan Adam)").setChecked(Settings.getWinterChatSceneEnabled()), "fccWinterScene", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_GYRO_SNOW, "Jiroskop ve Eğim Etkileşimli Kar Yönü").setChecked(Settings.getGyroSnowEnabled()), "fccGyroSnow", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_COMPANION_SPEECH, "Sohbet Arkadaşı Akıllı Konuşma Balonları").setChecked(Settings.getCompanionSpeechBubbles()), "fccCompanionSpeech", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_GHOST_IN_TITLE, "Başlıkta Çizimli Hayalet İkonu").setChecked(Settings.getShowGhostInTitle()), "fccGhostInTitle", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_TOP_MENTIONS_PANEL, "Üstte Etiketleyenler Paneli").setChecked(Settings.getShowTopMentionsPanel()), "fccTopMentionsPanel", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_MSG_DETAILS_MENU, "Mesaj Menüsünde Detaylı Teknik Bilgi").setChecked(Settings.getShowMessageDetailsInMenu()), "fccMsgDetailsMenu", this));
@@ -330,6 +333,10 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
                 break;
             case ID_GYRO_SNOW:
                 Settings.setGyroSnowEnabled(!Settings.getGyroSnowEnabled());
+                reloadList();
+                break;
+            case ID_COMPANION_SPEECH:
+                Settings.setCompanionSpeechBubbles(!Settings.getCompanionSpeechBubbles());
                 reloadList();
                 break;
             case ID_GHOST_IN_TITLE:

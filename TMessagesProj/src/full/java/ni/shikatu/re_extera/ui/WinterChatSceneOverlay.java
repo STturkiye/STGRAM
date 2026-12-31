@@ -41,42 +41,36 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SnowflakesEffect;
 
 /**
- * Interactive Winter Chat Scene Overlay v2 (zero raw Unicode emojis, 100% procedural Canvas & Theme.key_*):
- *  - Pixel-accurate window-space alignment: snow accumulates strictly on the TOP outer rim of visible
- *    ChatMessageCell bubbles (never across text) and directly on top of the composer ("Mesaj yazin") bar.
- *  - Starts at ZERO snow on chat entry; real falling flakes land one-by-one and pile up organically
- *    over ~1-3 minutes into a tall, plush, multi-layered snowbank (up to ~24dp).
- *  - Scroll-reactive snowfall (fixed for ChatActivity reverseLayout):
- *      * Top-to-bottom swipe (dy > 0) slows snowfall smoothly, then swells density on sustained scroll;
- *      * Bottom-to-top fast swipe (dy < 0) accelerates snowfall and boosts density.
- *  - Gyroscope + high-pass accelerometer counter-wind: turning/tilting right blows snow left and vice versa;
- *    stopping movement smoothly straightens snowfall back to vertical.
- *  - Studio-grade living 2.5D procedural Snowman perched directly on top of the Send/Composer bar:
- *      * Articulated gnarled wooden twig arms with dual-tone bark lighting & 3 forked fingers,
- *      * 2.5D rotating torso & head, animated eyebrows, eyes tracking user tilt ("watching you"),
- *      * Real-time SNOWBALL THROWING (tap snowman or autonomous): scoops snow, winds up twig arm,
- *        and throws a 3D spinning snowball either straight at the screen glass (frosted melting splat)
- *        or in an arc onto a visible message bubble!
- *      * Mini grab/fling handle bar: drag & throw the snowman right off the phone edge to clear snow.
+ * Interactive Winter Chat Scene & AI Pony Companion Overlay (v5).
+ *  - Spring-damped, non-repeating skeletal animation on the Snowman (zero robotic loop snaps!).
+ *  - 48-bin mass-preserving real-time snow shoveling with linear brush interpolation,
+ *    glowing frosted sweep ribbon trail, and gravity-falling snow clumps.
+ *  - 6 unique procedural AI Pony Companions (Bilge Yildiz, Gokkusagi Ruzgari, Nese Balonu,
+ *    Gunes Hasadi, Orman Melodisi, Safir Elmas) with distinct silhouettes, wings/horn/hat,
+ *    live contextual speech bubbles, drag-anywhere persistence, and interactive AI helper panel.
+ *  - Zero raw Unicode emojis, pure procedural Canvas & Theme.key_* UI integration.
  */
 public final class WinterChatSceneOverlay extends View implements SensorEventListener {
     private static final String TAG_OVERLAY = "stgram_winter_chat_scene_overlay";
 
     private static final int MAX_FG_FLAKES = 84;
     private static final int BASE_FG_FLAKES = 46;
-    private static final int MAX_BURST_PARTICLES = 56;
-    private static final int COMPOSER_BINS = 26;
+    private static final int MAX_BURST_PARTICLES = 72;
+    private static final int MAX_TRAIL_POINTS = 18;
+    private static final int COMPOSER_BINS = 48;
     private static final int MAX_SPLATS = 3;
+    private static final int MAX_VISIBLE_BUBBLES = 24;
 
-    private static final int BEHAVIOR_IDLE_SWAY = 0;
-    private static final int BEHAVIOR_READ_CHAT = 1;
-    private static final int BEHAVIOR_WATCH_USER = 2;
-    private static final int BEHAVIOR_THROW_SNOWBALL = 3;
+    private static final int STATE_IDLE = 0;
+    private static final int STATE_READ_CHAT = 1;
+    private static final int STATE_WATCH_USER = 2;
+    private static final int STATE_THROW_BALL = 3;
+    private static final int STATE_WATCH_PONY = 4;
 
     private final ChatActivity chatActivity;
     private final Random rng = new Random();
+    private final PonyCompanionRenderer ponyRenderer = new PonyCompanionRenderer();
 
-    // Reusable window location arrays (zero per-frame allocation)
     private final int[] overlayWinLoc = new int[2];
     private final int[] tmpWinLoc = new int[2];
 
@@ -90,6 +84,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private final Paint scarfPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint detailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint handlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Path driftPath = new Path();
     private final Path highlightPath = new Path();
@@ -107,27 +102,39 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private final boolean[] flakeCrystal = new boolean[MAX_FG_FLAKES];
     private boolean flakesSeeded = false;
 
-    // Snow burst particles
+    // Snow / confetti / sparkle burst particles
     private final float[] burstX = new float[MAX_BURST_PARTICLES];
     private final float[] burstY = new float[MAX_BURST_PARTICLES];
     private final float[] burstVx = new float[MAX_BURST_PARTICLES];
     private final float[] burstVy = new float[MAX_BURST_PARTICLES];
     private final float[] burstLife = new float[MAX_BURST_PARTICLES];
     private final float[] burstRadius = new float[MAX_BURST_PARTICLES];
+    private final int[] burstColor = new int[MAX_BURST_PARTICLES];
 
-    // Flake-by-flake real snow accumulation (starts at 0.0 on chat entry; grows over ~1-3 minutes!)
-    private final float[] composerBins = new float[COMPOSER_BINS]; // normalized 0.0 .. 1.0 (1.0 = ~25dp tall)
+    // Frosted finger-sweep ribbon trail when shoveling snow
+    private final float[] trailX = new float[MAX_TRAIL_POINTS];
+    private final float[] trailY = new float[MAX_TRAIL_POINTS];
+    private final float[] trailLife = new float[MAX_TRAIL_POINTS];
+    private int trailHead = 0;
+
+    // 48-bin high-resolution real snow accumulation (starts at 0 on entry; builds in ~1-3 min)
+    private final float[] composerBins = new float[COMPOSER_BINS];
     private final HashMap<Integer, Float> bubbleSnowMap = new HashMap<>();
-    private float globalSnowMaturity = 0.0f; // 0 -> 1 over ~120s average
 
-    // Scroll & reactive snow physics
+    // Cached visible bubbles
+    private final float[] visLeft = new float[MAX_VISIBLE_BUBBLES];
+    private final float[] visRight = new float[MAX_VISIBLE_BUBBLES];
+    private final float[] visTop = new float[MAX_VISIBLE_BUBBLES];
+    private final int[] visMsgId = new int[MAX_VISIBLE_BUBBLES];
+    private int visBubbleCount = 0;
+
+    // Scroll & gyro physics
     private float speedFactor = 1.0f;
     private float targetSpeedFactor = 1.0f;
     private float densityBoost = 0.0f;
     private float sustainedScrollSec = 0.0f;
     private long lastScrollUptimeMs = 0L;
 
-    // Gyroscope & accelerometer counter-wind
     private SensorManager sensorManager;
     private Sensor gyroSensor;
     private Sensor accelSensor;
@@ -139,165 +146,156 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private float windX = 0.0f;
     private float subtlePupilTiltX = 0.0f;
 
-    // Snowman state & 2.5D kinematics
-    private boolean snowmanPresent = true;
-    private boolean snowmanFlung = false;
-    private long snowmanRespawnAtMs = 0L;
-    private float snowmanSpawnScale = 0.08f;
-
-    // Real snow landing directly ON the snowman's hat & shoulders
-    private float snowmanHatSnow = 0.0f;
-    private float snowmanShoulderSnow = 0.0f;
-
-    // User-placed custom snowman position (normalized 0..1; < 0 means default Send button dock)
-    private float customSnowmanNormX = -1.0f;
-    private float customSnowmanNormY = -1.0f;
-    private boolean customPosLoaded = false;
-
+    // Composer geometry
     private float composerLeftX = 0.0f;
     private float composerRightX = 0.0f;
     private float composerTopY = 0.0f;
-    private float anchorX = 0.0f;
-    private float anchorY = 0.0f;
-    private float snowmanX = 0.0f;
-    private float snowmanY = 0.0f;
-    private float flingVx = 0.0f;
-    private float flingVy = 0.0f;
-    private float snowmanRotationDeg = 0.0f;
-    private float flingSpinDegPerSec = 0.0f;
 
-    // Finger snow shoveling state
-    private boolean shovelingSnow = false;
-    private float lastShovelX = 0.0f;
-    private float lastShovelY = 0.0f;
-
-    // Night lantern & voice/music beat dance + double-tap reset
+    // Time & environment
+    private float clockSec = 0.0f;
+    private long lastFrameMs = 0L;
     private boolean isNightHours = false;
     private long lastHourCheckMs = 0L;
     private boolean musicPlayingNow = false;
     private long lastAudioCheckMs = 0L;
-    private long lastSnowmanTapMs = 0L;
 
-    private int behaviorState = BEHAVIOR_IDLE_SWAY;
-    private float behaviorTimerSec = 2.6f;
-    private float phaseTime = 0.0f;
+    // ===== SNOWMAN SPRING-DAMPED NON-REPEATING SKELETON =====
+    private boolean snowmanPresent = true;
+    private boolean snowmanFlung = false;
+    private long snowmanRespawnAtMs = 0L;
+    private float snowmanSpawnScale = 0.08f;
+    private float snowmanHatSnow = 0.0f;
+    private float snowmanShoulderSnow = 0.0f;
 
-    private float bodyYaw = -0.14f;
-    private float targetBodyYaw = -0.14f;
-    private float headYaw = -0.18f;
-    private float targetHeadYaw = -0.18f;
-    private float headPitch = 0.0f;
-    private float targetHeadPitch = 0.0f;
-    private float headRollDeg = 0.0f;
-    private float targetHeadRollDeg = 0.0f;
+    private float customSnowmanNormX = -1.0f;
+    private float customSnowmanNormY = -1.0f;
+    private boolean customPosLoaded = false;
 
-    private float blinkProgress = 0.0f;
-    private float nextBlinkSec = 2.5f;
-    private float hopOffsetPx = 0.0f;
-    private float hopVelocityPx = 0.0f;
+    private float anchorX = 0.0f;
+    private float anchorY = 0.0f;
+    private float snowmanX = 0.0f;
+    private float snowmanY = 0.0f;
+    private float snowmanVy = 0.0f; // real gravity drop when snow beneath is shoveled out!
+    private float flingVx = 0.0f;
+    private float flingVy = 0.0f;
+    private float snowmanRotDeg = 0.0f;
+    private float flingSpin = 0.0f;
 
-    // Snowball throw state & flying projectile + glass splat decals
-    private float throwAnimProgress = 0.0f; // 0..1 during throw wind-up & follow-through
+    // Spring-damped continuous joint angles (NO abrupt snaps ever!)
+    private float bodyYaw = 0f, bodyYawVel = 0f, tBodyYaw = -0.1f;
+    private float headYaw = 0f, headYawVel = 0f, tHeadYaw = -0.15f;
+    private float headPitch = 0f, headPitchVel = 0f, tHeadPitch = 0f;
+    private float headRoll = 0f, headRollVel = 0f, tHeadRoll = 0f;
+    private float shL = -152f, shLVel = 0f;
+    private float elL = -172f, elLVel = 0f;
+    private float shR = -32f, shRVel = 0f;
+    private float elR = -12f, elRVel = 0f;
+    private float squashY = 1.0f, squashVel = 0.0f;
+    private float hopY = 0.0f, hopVel = 0.0f;
+
+    private int snowState = STATE_IDLE;
+    private float snowStateTimer = 3.2f;
+    private float blinkVal = 0.0f;
+    private int pendingDoubleBlinks = 0;
+    private float nextBlinkSec = 2.8f;
+
+    // Snowball throw
+    private float throwProg = 0.0f;
     private boolean throwReleased = false;
-    private boolean nextThrowAtScreen = true;
-    private float nextAutoThrowSec = 11.0f;
-
+    private int throwTargetMode = 0; // 0 = screen glass, 1 = bubble, 2 = near pony
+    private float nextAutoThrowSec = 14.0f;
     private boolean ballActive = false;
-    private boolean ballAtScreen = false;
     private float ballTime = 0.0f;
     private float ballDuration = 0.62f;
-    private float ballStartX = 0.0f;
-    private float ballStartY = 0.0f;
-    private float ballTargetX = 0.0f;
-    private float ballTargetY = 0.0f;
+    private float ballStartX = 0f, ballStartY = 0f;
+    private float ballTargetX = 0f, ballTargetY = 0f;
     private int ballTargetMsgId = -1;
 
-    // Glass screen splats (when snowman hits the viewer's screen!)
     private final float[] splatX = new float[MAX_SPLATS];
     private final float[] splatY = new float[MAX_SPLATS];
     private final float[] splatRadius = new float[MAX_SPLATS];
     private final float[] splatLife = new float[MAX_SPLATS];
     private final int[] splatSeed = new int[MAX_SPLATS];
 
-    // Drag / fling interaction
-    private boolean draggingSnowman = false;
-    private float dragDownX = 0.0f;
-    private float dragDownY = 0.0f;
-    private float dragOffsetX = 0.0f;
-    private float dragOffsetY = 0.0f;
-    private boolean movedBeyondTapSlop = false;
+    // ===== PONY AI COMPANION STATE =====
+    private float ponyX = 0f, ponyY = 0f;
+    private float ponyAnchorX = 0f, ponyAnchorY = 0f;
+    private float ponyTargetOffsetX = 0f;
+    private float ponyFacing = 1.0f;
+    private float ponyWalkPhase = 0.0f;
+    private float ponyWalkAmt = 0.0f;
+    private float ponyWingDeg = 0.0f;
+    private float ponyHeadPitch = 0.0f;
+    private float ponyBlink = 0.0f;
+    private float ponyNextBlink = 3.1f;
+    private float ponySnowHead = 0.0f;
+    private float ponyMagicGlow = 0.35f;
+    private float ponyHopY = 0f, ponyHopVel = 0f;
+    private float ponyWanderTimer = 2.6f;
+    private float customPonyNormX = -1.0f;
+    private float customPonyNormY = -1.0f;
+    private String ponySpeechText = null;
+    private float ponySpeechLife = 0.0f;
+    private float ponyNextSpeechSec = 7.5f;
+
+    // Unified touch interaction
+    private static final int DRAG_NONE = 0;
+    private static final int DRAG_SNOWMAN = 1;
+    private static final int DRAG_PONY = 2;
+    private static final int DRAG_SHOVEL = 3;
+    private int activeDrag = DRAG_NONE;
+    private float downX = 0f, downY = 0f, lastMoveX = 0f, lastMoveY = 0f;
+    private float dragOffX = 0f, dragOffY = 0f;
+    private boolean movedPastSlop = false;
     private VelocityTracker velocityTracker;
+    private long lastSnowmanTapMs = 0L;
+    private long lastPonyTapMs = 0L;
+    private long lastHapticMs = 0L;
 
     private boolean listScrollHooked = false;
-    private long lastFrameMs = 0L;
-
-    // Cached visible bubble geometry for flake landing & snowball targeting
-    private static final int MAX_VISIBLE_BUBBLES = 24;
-    private final float[] visLeft = new float[MAX_VISIBLE_BUBBLES];
-    private final float[] visRight = new float[MAX_VISIBLE_BUBBLES];
-    private final float[] visTop = new float[MAX_VISIBLE_BUBBLES];
-    private final int[] visMsgId = new int[MAX_VISIBLE_BUBBLES];
-    private int visBubbleCount = 0;
 
     private final RecyclerView.OnScrollListener scrollListener = new RecyclerView.OnScrollListener() {
         @Override
         public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-            if (dy == 0) {
-                return;
-            }
+            if (dy == 0) return;
             lastScrollUptimeMs = SystemClock.uptimeMillis();
             float absDp = Math.abs(dy) / Math.max(1.0f, AndroidUtilities.density);
-            // ChatActivity uses reverseLayout=true:
-            //   dy > 0 -> user swiping TOP-TO-BOTTOM (yukaridan asagiya) -> SLOW DOWN snowfall!
-            //   dy < 0 -> user swiping BOTTOM-TO-TOP (asagidan yukariya) -> SPEED UP snowfall!
+            // ChatActivity reverseLayout=true:
+            //   dy > 0 (top-to-bottom swipe) -> SLOW snowfall
+            //   dy < 0 (bottom-to-top fast swipe) -> ACCELERATE snowfall
             if (dy < 0) {
-                float boost = Math.min(1.85f, absDp * 0.082f);
-                targetSpeedFactor = Math.max(targetSpeedFactor, 1.22f + boost);
+                targetSpeedFactor = Math.max(targetSpeedFactor, 1.22f + Math.min(1.85f, absDp * 0.082f));
             } else {
-                float slow = Math.min(0.68f, absDp * 0.052f);
-                targetSpeedFactor = Math.min(0.95f, Math.max(0.32f, 0.84f - slow));
+                targetSpeedFactor = Math.min(0.95f, Math.max(0.32f, 0.84f - Math.min(0.68f, absDp * 0.052f)));
             }
             sustainedScrollSec = Math.min(4.2f, sustainedScrollSec + Math.min(0.42f, absDp * 0.015f));
 
-            if (!draggingSnowman && snowmanPresent && !snowmanFlung
-                    && behaviorState != BEHAVIOR_WATCH_USER && behaviorState != BEHAVIOR_THROW_SNOWBALL) {
-                behaviorState = BEHAVIOR_READ_CHAT;
-                behaviorTimerSec = 2.2f;
-                targetHeadPitch = dy > 0 ? -0.34f : -0.46f;
-                targetHeadYaw = -0.52f + rng.nextFloat() * 0.90f;
-                targetBodyYaw = targetHeadYaw * 0.52f;
+            if (activeDrag != DRAG_SNOWMAN && snowState != STATE_WATCH_USER && snowState != STATE_THROW_BALL) {
+                snowState = STATE_READ_CHAT;
+                snowStateTimer = 2.2f + rng.nextFloat() * 1.4f;
+                tHeadPitch = dy > 0 ? -0.32f : -0.45f;
+                tHeadYaw = -0.48f + rng.nextFloat() * 0.88f;
+                tBodyYaw = tHeadYaw * 0.45f;
+            }
+            if (absDp > 28f && ponySpeechLife <= 0f && ponyNextSpeechSec < 12f) {
+                sayAsPony(PonyCompanionData.pickContextualLine(PonyCompanionData.getProfile(Settings.getActivePonyId()), "scroll"), 3.2f);
             }
             invalidate();
         }
     };
 
     public static void attach(final ChatActivity chat) {
-        if (chat == null || SafeModeGuard.isSafeModeActive()) {
-            return;
-        }
-        if (!Settings.getSnowEffectEnabled() || !Settings.getWinterChatSceneEnabled()) {
-            return;
-        }
+        if (chat == null || SafeModeGuard.isSafeModeActive()) return;
+        if (!Settings.getSnowEffectEnabled() || !Settings.getWinterChatSceneEnabled()) return;
         View root = chat.getFragmentView();
-        if (!(root instanceof ViewGroup)) {
-            return;
-        }
+        if (!(root instanceof ViewGroup)) return;
         ViewGroup container = (ViewGroup) root;
-        if (container.findViewWithTag(TAG_OVERLAY) != null) {
-            return;
-        }
+        if (container.findViewWithTag(TAG_OVERLAY) != null) return;
         Context ctx = chat.getParentActivity() != null ? chat.getParentActivity() : container.getContext();
-        if (ctx == null) {
-            return;
-        }
+        if (ctx == null) return;
         WinterChatSceneOverlay overlay = new WinterChatSceneOverlay(ctx, chat);
         overlay.setTag(TAG_OVERLAY);
-        FrameLayout.LayoutParams lp = LayoutHelper.createFrame(
-                LayoutHelper.MATCH_PARENT,
-                LayoutHelper.MATCH_PARENT,
-                Gravity.TOP | Gravity.LEFT
-        );
-        container.addView(overlay, lp);
+        container.addView(overlay, LayoutHelper.createFrame(-1, -1, Gravity.TOP | Gravity.LEFT));
     }
 
     private WinterChatSceneOverlay(Context context, ChatActivity chat) {
@@ -309,13 +307,14 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
         flakeLinePaint.setStyle(Paint.Style.STROKE);
         flakeLinePaint.setStrokeCap(Paint.Cap.ROUND);
-
         twigPaint.setStyle(Paint.Style.STROKE);
         twigPaint.setStrokeCap(Paint.Cap.ROUND);
         twigPaint.setStrokeJoin(Paint.Join.ROUND);
-
         snowHighlightPaint.setStyle(Paint.Style.STROKE);
         snowHighlightPaint.setStrokeCap(Paint.Cap.ROUND);
+        trailPaint.setStyle(Paint.Style.STROKE);
+        trailPaint.setStrokeCap(Paint.Cap.ROUND);
+        trailPaint.setStrokeJoin(Paint.Join.ROUND);
 
         try {
             sensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
@@ -341,9 +340,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         if (listScrollHooked) {
             try {
                 RecyclerListView rv = chatActivity.getChatListView();
-                if (rv != null) {
-                    rv.removeOnScrollListener(scrollListener);
-                }
+                if (rv != null) rv.removeOnScrollListener(scrollListener);
             } catch (Throwable ignored) {}
             listScrollHooked = false;
         }
@@ -369,24 +366,16 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             unregisterSensors();
             return;
         }
-        if (sensorsRegistered || sensorManager == null) {
-            return;
-        }
+        if (sensorsRegistered || sensorManager == null) return;
         try {
-            if (gyroSensor != null) {
-                sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME);
-            }
-            if (accelSensor != null) {
-                sensorManager.registerListener(this, accelSensor, SensorManager.SENSOR_DELAY_GAME);
-            }
+            if (gyroSensor != null) sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME);
+            if (accelSensor != null) sensorManager.registerListener(this, accelSensor, SensorManager.SENSOR_DELAY_GAME);
             sensorsRegistered = true;
         } catch (Throwable ignored) {}
     }
 
     private void unregisterSensors() {
-        if (!sensorsRegistered || sensorManager == null) {
-            return;
-        }
+        if (!sensorsRegistered || sensorManager == null) return;
         try {
             sensorManager.unregisterListener(this);
         } catch (Throwable ignored) {}
@@ -396,15 +385,10 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        if (event == null || event.sensor == null) {
-            return;
-        }
+        if (event == null || event.sensor == null) return;
         int type = event.sensor.getType();
         if (type == Sensor.TYPE_GYROSCOPE && event.values.length >= 3) {
-            float omegaY = event.values[1];
-            float omegaZ = event.values[2];
-            // Counter-direction wind: turning/rolling right blows snow LEFT (< 0); turning left blows snow RIGHT (> 0)
-            float impulse = (-omegaY * 17.0f) + (omegaZ * 12.5f);
+            float impulse = (-event.values[1] * 17.0f) + (event.values[2] * 12.5f);
             if (Math.abs(impulse) > 0.42f) {
                 gyroWindImpulse = Utilities.clamp(gyroWindImpulse * 0.72f + impulse * 0.58f, 38.0f, -38.0f);
                 invalidate();
@@ -417,11 +401,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             }
             accelBaselineX += (ax - accelBaselineX) * 0.055f;
             float deltaTilt = ax - accelBaselineX;
-            if (Math.abs(deltaTilt) < 0.16f) {
-                tiltWindTarget = 0.0f;
-            } else {
-                tiltWindTarget = Utilities.clamp(deltaTilt * 7.0f, 34.0f, -34.0f);
-            }
+            tiltWindTarget = (Math.abs(deltaTilt) < 0.16f) ? 0.0f : Utilities.clamp(deltaTilt * 7.0f, 34.0f, -34.0f);
             subtlePupilTiltX = Utilities.clamp(-ax * 0.14f, 0.90f, -0.90f);
         }
     }
@@ -442,36 +422,85 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         }
     }
 
+    private void sayAsPony(String msg, float seconds) {
+        if (!Settings.getCompanionSpeechBubbles() || msg == null || msg.isEmpty()) return;
+        ponySpeechText = msg;
+        ponySpeechLife = seconds;
+        ponyMagicGlow = 1.0f;
+    }
+
+    private boolean isSnowmanEnabled() {
+        int m = Settings.getCompanionMode();
+        return m == 0 || m == 1;
+    }
+
+    private boolean isPonyEnabled() {
+        int m = Settings.getCompanionMode();
+        return m == 0 || m == 2;
+    }
+
     private void clearAllSnow() {
-        for (int i = 0; i < COMPOSER_BINS; i++) {
-            composerBins[i] = 0.0f;
-        }
+        for (int i = 0; i < COMPOSER_BINS; i++) composerBins[i] = 0.0f;
         bubbleSnowMap.clear();
-        globalSnowMaturity = 0.0f;
         snowmanHatSnow = 0.0f;
         snowmanShoulderSnow = 0.0f;
-        for (int i = 0; i < MAX_SPLATS; i++) {
-            splatLife[i] = 0.0f;
+        ponySnowHead = 0.0f;
+        for (int i = 0; i < MAX_SPLATS; i++) splatLife[i] = 0.0f;
+    }
+
+    private void spawnParticle(float cx, float cy, int count, float power, int colorRgb) {
+        int spawned = 0;
+        for (int i = 0; i < MAX_BURST_PARTICLES && spawned < count; i++) {
+            if (burstLife[i] <= 0.01f) {
+                double ang = rng.nextDouble() * Math.PI * 2.0;
+                float spd = AndroidUtilities.dp(42 + rng.nextInt(145)) * power;
+                burstX[i] = cx + (rng.nextFloat() - 0.5f) * AndroidUtilities.dp(14);
+                burstY[i] = cy + (rng.nextFloat() - 0.5f) * AndroidUtilities.dp(14);
+                burstVx[i] = (float) Math.cos(ang) * spd;
+                burstVy[i] = (float) Math.sin(ang) * spd - AndroidUtilities.dp(50) * power;
+                burstRadius[i] = AndroidUtilities.dpf2(2.0f + rng.nextFloat() * 3.4f);
+                burstLife[i] = 0.55f + rng.nextFloat() * 0.45f;
+                burstColor[i] = colorRgb;
+                spawned++;
+            }
         }
     }
 
+    private void spawnCelebrationConfetti(float cx, float cy) {
+        int[] palette = {
+                Color.rgb(252, 82, 138), Color.rgb(252, 206, 54),
+                Color.rgb(66, 198, 246), Color.rgb(122, 224, 118),
+                Color.rgb(186, 112, 242)
+        };
+        for (int c : palette) {
+            spawnParticle(cx, cy, 7, 1.1f, c);
+        }
+    }
+
+    private void pushTrailPoint(float x, float y) {
+        trailX[trailHead] = x;
+        trailY[trailHead] = y;
+        trailLife[trailHead] = 0.34f;
+        trailHead = (trailHead + 1) % MAX_TRAIL_POINTS;
+    }
+
     private boolean isTouchOnShovelableSnow(float x, float y) {
-        // 1. Check accumulated snowbank on the "Mesaj yazin" composer bar
-        if (x >= composerLeftX - AndroidUtilities.dp(10) && x <= composerRightX + AndroidUtilities.dp(10)) {
+        // Generous composer snowbank touch zone
+        if (x >= composerLeftX - AndroidUtilities.dp(14) && x <= composerRightX + AndroidUtilities.dp(14)) {
             float snowH = sampleComposerSnowHeightPx(x);
-            if (snowH > AndroidUtilities.dpf2(2.2f)
-                    && y >= composerTopY - snowH - AndroidUtilities.dp(18)
-                    && y <= composerTopY + AndroidUtilities.dp(12)) {
+            if (snowH > AndroidUtilities.dpf2(1.4f)
+                    && y >= composerTopY - snowH - AndroidUtilities.dp(24)
+                    && y <= composerTopY + AndroidUtilities.dp(14)) {
                 return true;
             }
         }
-        // 2. Check snowy top rims of visible message bubbles
+        // Generous visible message bubble top-rim touch zone
         for (int i = 0; i < visBubbleCount; i++) {
             Float depthObj = bubbleSnowMap.get(visMsgId[i]);
-            if (depthObj != null && depthObj.floatValue() > 0.08f) {
-                float snowH = AndroidUtilities.dpf2(1.4f + 12.6f * depthObj.floatValue());
-                if (x >= visLeft[i] - AndroidUtilities.dp(8) && x <= visRight[i] + AndroidUtilities.dp(8)
-                        && y >= visTop[i] - snowH - AndroidUtilities.dp(14) && y <= visTop[i] + AndroidUtilities.dp(10)) {
+            if (depthObj != null && depthObj.floatValue() > 0.05f) {
+                float snowH = AndroidUtilities.dpf2(1.4f + 13.0f * depthObj.floatValue());
+                if (x >= visLeft[i] - AndroidUtilities.dp(12) && x <= visRight[i] + AndroidUtilities.dp(12)
+                        && y >= visTop[i] - snowH - AndroidUtilities.dp(20) && y <= visTop[i] + AndroidUtilities.dp(12)) {
                     return true;
                 }
             }
@@ -479,330 +508,302 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         return false;
     }
 
-    private void shovelSnowAt(float x, float y, float dx) {
-        // 1. Carve composer snowbank & push displaced snow softly to the sides!
-        if (x >= composerLeftX - AndroidUtilities.dp(16) && x <= composerRightX + AndroidUtilities.dp(16)
-                && y >= composerTopY - AndroidUtilities.dp(44) && y <= composerTopY + AndroidUtilities.dp(22)) {
-            float span = Math.max(1.0f, composerRightX - composerLeftX);
-            float t = Utilities.clamp((x - composerLeftX) / span, 0.999f, 0.0f);
-            int centerBin = Math.round(t * (COMPOSER_BINS - 1));
-            float removedTotal = 0.0f;
-            for (int b = Math.max(0, centerBin - 2); b <= Math.min(COMPOSER_BINS - 1, centerBin + 2); b++) {
-                float factor = (b == centerBin) ? 0.55f : (Math.abs(b - centerBin) == 1 ? 0.35f : 0.18f);
-                float cut = composerBins[b] * factor;
-                if (cut > 0.005f) {
-                    composerBins[b] = Math.max(0.0f, composerBins[b] - cut);
-                    removedTotal += cut;
-                }
-            }
-            if (removedTotal > 0.01f) {
-                // Push a little bit of snow in the direction of finger motion like a real shovel!
-                int pushDir = dx >= 0 ? 3 : -3;
-                int pileBin = Utilities.clamp(centerBin + pushDir, COMPOSER_BINS - 1, 0);
-                composerBins[pileBin] = Math.min(1.0f, composerBins[pileBin] + removedTotal * 0.22f);
-                spawnSnowBurst(x, composerTopY - AndroidUtilities.dp(6), 6, 0.62f);
-            }
-        }
+    /**
+     * Smooth linearly interpolated mass-preserving snow shoveling!
+     * Pushing your finger sideways literally carves a trough and piles displaced snow ahead.
+     */
+    private void shovelSnowSegment(float x0, float y0, float x1, float y1) {
+        float dist = (float) Math.hypot(x1 - x0, y1 - y0);
+        int steps = Math.max(1, Math.min(12, (int) (dist / Math.max(1f, AndroidUtilities.dp(6)))));
+        float dxDir = x1 - x0;
+        boolean carvedAny = false;
 
-        // 2. Brush snow off any snowy message bubble rim touched by the finger
-        for (int i = 0; i < visBubbleCount; i++) {
-            Float depthObj = bubbleSnowMap.get(visMsgId[i]);
-            if (depthObj != null && depthObj.floatValue() > 0.03f) {
-                if (x >= visLeft[i] - AndroidUtilities.dp(12) && x <= visRight[i] + AndroidUtilities.dp(12)
-                        && y >= visTop[i] - AndroidUtilities.dp(24) && y <= visTop[i] + AndroidUtilities.dp(14)) {
-                    float next = Math.max(0.0f, depthObj.floatValue() - 0.35f);
-                    if (next <= 0.02f) {
-                        bubbleSnowMap.remove(visMsgId[i]);
-                    } else {
-                        bubbleSnowMap.put(visMsgId[i], next);
+        for (int s = 0; s <= steps; s++) {
+            float f = steps == 0 ? 1.0f : (s / (float) steps);
+            float x = x0 + (x1 - x0) * f;
+            float y = y0 + (y1 - y0) * f;
+
+            if (x >= composerLeftX - AndroidUtilities.dp(18) && x <= composerRightX + AndroidUtilities.dp(18)
+                    && y >= composerTopY - AndroidUtilities.dp(50) && y <= composerTopY + AndroidUtilities.dp(24)) {
+                float span = Math.max(1.0f, composerRightX - composerLeftX);
+                float t = Utilities.clamp((x - composerLeftX) / span, 0.999f, 0.0f);
+                int center = Math.round(t * (COMPOSER_BINS - 1));
+                float removed = 0.0f;
+                for (int b = Math.max(0, center - 3); b <= Math.min(COMPOSER_BINS - 1, center + 3); b++) {
+                    int ad = Math.abs(b - center);
+                    float w = ad == 0 ? 0.56f : (ad == 1 ? 0.42f : (ad == 2 ? 0.24f : 0.10f));
+                    float cut = composerBins[b] * w;
+                    if (cut > 0.004f) {
+                        composerBins[b] = Math.max(0.0f, composerBins[b] - cut);
+                        removed += cut;
                     }
-                    spawnSnowBurst(x, visTop[i] - AndroidUtilities.dp(3), 7, 0.58f);
+                }
+                if (removed > 0.008f) {
+                    carvedAny = true;
+                    // Push displaced snow into a visible rounded mound ahead of the finger!
+                    int pushOff = dxDir >= 0 ? 5 : -5;
+                    int mound = Utilities.clamp(center + pushOff, COMPOSER_BINS - 1, 0);
+                    composerBins[mound] = Math.min(1.0f, composerBins[mound] + removed * 0.30f);
+                    int m2 = Utilities.clamp(mound + (dxDir >= 0 ? 1 : -1), COMPOSER_BINS - 1, 0);
+                    composerBins[m2] = Math.min(1.0f, composerBins[m2] + removed * 0.16f);
+                    if (s == steps) {
+                        spawnParticle(x, composerTopY - AndroidUtilities.dp(6), 6, 0.72f, Color.WHITE);
+                    }
+                }
+            }
+
+            // Brush snow off any snowy message bubble rim touched by the finger
+            for (int i = 0; i < visBubbleCount; i++) {
+                Float depthObj = bubbleSnowMap.get(visMsgId[i]);
+                if (depthObj != null && depthObj.floatValue() > 0.03f) {
+                    if (x >= visLeft[i] - AndroidUtilities.dp(14) && x <= visRight[i] + AndroidUtilities.dp(14)
+                            && y >= visTop[i] - AndroidUtilities.dp(26) && y <= visTop[i] + AndroidUtilities.dp(14)) {
+                        float next = Math.max(0.0f, depthObj.floatValue() - 0.38f);
+                        if (next <= 0.02f) bubbleSnowMap.remove(visMsgId[i]);
+                        else bubbleSnowMap.put(visMsgId[i], next);
+                        carvedAny = true;
+                        if (s == steps) {
+                            spawnParticle(x, visTop[i] - AndroidUtilities.dp(2), 6, 0.65f, Color.WHITE);
+                        }
+                    }
                 }
             }
         }
-    }
-
-    private void startSnowballThrow(boolean preferScreen) {
-        if (!snowmanPresent || snowmanFlung || draggingSnowman || ballActive) {
-            return;
-        }
-        behaviorState = BEHAVIOR_THROW_SNOWBALL;
-        behaviorTimerSec = 1.45f;
-        throwAnimProgress = 0.0f;
-        throwReleased = false;
-        nextThrowAtScreen = preferScreen;
-        if (preferScreen) {
-            targetBodyYaw = 0.0f;
-            targetHeadYaw = 0.0f;
-            targetHeadPitch = 0.05f;
-            targetHeadRollDeg = -6.0f;
-        } else {
-            targetBodyYaw = -0.35f;
-            targetHeadYaw = -0.45f;
-            targetHeadPitch = -0.38f;
-            targetHeadRollDeg = -5.0f;
-        }
-    }
-
-    private void launchSnowballProjectile(int viewW, int viewH, float topClip) {
-        ballActive = true;
-        ballTime = 0.0f;
-        ballStartX = snowmanX + AndroidUtilities.dp(15);
-        ballStartY = snowmanY - AndroidUtilities.dp(36);
-        ballTargetMsgId = -1;
-
-        boolean canHitBubble = (!nextThrowAtScreen && visBubbleCount > 0);
-        if (canHitBubble) {
-            int pick = rng.nextInt(visBubbleCount);
-            ballAtScreen = false;
-            ballDuration = 0.68f;
-            ballTargetX = visLeft[pick] + (visRight[pick] - visLeft[pick]) * (0.25f + rng.nextFloat() * 0.5f);
-            ballTargetY = visTop[pick];
-            ballTargetMsgId = visMsgId[pick];
-        } else {
-            ballAtScreen = true;
-            ballDuration = 0.52f;
-            ballTargetX = viewW * (0.24f + rng.nextFloat() * 0.52f);
-            ballTargetY = topClip + (Math.max(topClip + AndroidUtilities.dp(120), composerTopY) - topClip) * (0.24f + rng.nextFloat() * 0.44f);
-        }
-        spawnSnowBurst(ballStartX, ballStartY, 8, 0.45f);
-    }
-
-    private void addGlassSplat(float x, float y) {
-        int slot = 0;
-        float minLife = Float.MAX_VALUE;
-        for (int i = 0; i < MAX_SPLATS; i++) {
-            if (splatLife[i] <= 0.01f) {
-                slot = i;
-                break;
-            }
-            if (splatLife[i] < minLife) {
-                minLife = splatLife[i];
-                slot = i;
-            }
-        }
-        splatX[slot] = x;
-        splatY[slot] = y;
-        splatRadius[slot] = AndroidUtilities.dpf2(20.0f + rng.nextFloat() * 10.0f);
-        splatLife[slot] = 3.8f;
-        splatSeed[slot] = rng.nextInt(999);
-    }
-
-    private void spawnSnowBurst(float cx, float cy, int count, float power) {
-        int spawned = 0;
-        for (int i = 0; i < MAX_BURST_PARTICLES && spawned < count; i++) {
-            if (burstLife[i] <= 0.01f) {
-                double ang = rng.nextDouble() * Math.PI * 2.0;
-                float spd = AndroidUtilities.dp(44 + rng.nextInt(145)) * power;
-                burstX[i] = cx + (rng.nextFloat() - 0.5f) * AndroidUtilities.dp(16);
-                burstY[i] = cy + (rng.nextFloat() - 0.5f) * AndroidUtilities.dp(16);
-                burstVx[i] = (float) Math.cos(ang) * spd;
-                burstVy[i] = (float) Math.sin(ang) * spd - AndroidUtilities.dp(52) * power;
-                burstRadius[i] = AndroidUtilities.dpf2(2.0f + rng.nextFloat() * 3.5f);
-                burstLife[i] = 0.55f + rng.nextFloat() * 0.45f;
-                spawned++;
+        pushTrailPoint(x1, y1);
+        if (carvedAny) {
+            long now = SystemClock.uptimeMillis();
+            if (now - lastHapticMs > 95L) {
+                lastHapticMs = now;
+                try {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                } catch (Throwable ignored) {}
             }
         }
     }
 
-    private void seedForegroundFlakes(int w, int h, float topClip) {
-        if (w <= 0 || h <= 0) {
-            return;
-        }
-        for (int i = 0; i < MAX_FG_FLAKES; i++) {
-            resetFlake(i, w, h, topClip, true);
-        }
-        flakesSeeded = true;
+    private boolean hitTestSnowman(float x, float y) {
+        if (!isSnowmanEnabled() || !snowmanPresent || snowmanFlung) return false;
+        return x >= snowmanX - AndroidUtilities.dp(40) && x <= snowmanX + AndroidUtilities.dp(40)
+                && y >= snowmanY - AndroidUtilities.dp(90) && y <= snowmanY + AndroidUtilities.dp(18);
     }
 
-    private void resetFlake(int i, int w, int h, float topClip, boolean randomY) {
-        flakeX[i] = rng.nextFloat() * Math.max(1, w);
-        flakeY[i] = randomY
-                ? (topClip + rng.nextFloat() * Math.max(1.0f, h - topClip))
-                : (topClip - AndroidUtilities.dp(6 + rng.nextInt(26)));
-        flakeCrystal[i] = (i % 3 == 0);
-        flakeSize[i] = flakeCrystal[i]
-                ? AndroidUtilities.dpf2(3.8f + rng.nextFloat() * 3.6f)
-                : AndroidUtilities.dpf2(1.8f + rng.nextFloat() * 2.4f);
-        flakeSpeed[i] = AndroidUtilities.dpf2(34.0f + rng.nextFloat() * 48.0f);
-        flakePhase[i] = rng.nextFloat() * 6.283f;
-        flakeAlpha[i] = 0.48f + rng.nextFloat() * 0.44f;
-    }
-
-    private boolean hitTestSnowmanOrBar(float x, float y) {
-        if (!snowmanPresent || snowmanFlung || anchorY <= 0) {
-            return false;
-        }
-        float left = snowmanX - AndroidUtilities.dp(42);
-        float right = snowmanX + AndroidUtilities.dp(42);
-        float top = snowmanY - AndroidUtilities.dp(92);
-        float bottom = snowmanY + AndroidUtilities.dp(18);
-        return x >= left && x <= right && y >= top && y <= bottom;
+    private boolean hitTestPony(float x, float y) {
+        if (!isPonyEnabled() || ponyX <= 0f) return false;
+        return x >= ponyX - AndroidUtilities.dp(34) && x <= ponyX + AndroidUtilities.dp(34)
+                && y >= ponyY - AndroidUtilities.dp(66) && y <= ponyY + AndroidUtilities.dp(14);
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (event == null || !Settings.getSnowEffectEnabled() || !Settings.getWinterChatSceneEnabled()) {
-            return false;
-        }
+        if (event == null || !Settings.getSnowEffectEnabled() || !Settings.getWinterChatSceneEnabled()) return false;
         int action = event.getActionMasked();
         float x = event.getX();
         float y = event.getY();
 
         if (action == MotionEvent.ACTION_DOWN) {
-            // Check tap-to-wipe on any active glass snowball splat first
+            // 1. Tap-to-wipe glass snowball splats
             for (int i = 0; i < MAX_SPLATS; i++) {
                 if (splatLife[i] > 0.05f && Math.hypot(x - splatX[i], y - splatY[i]) <= splatRadius[i] * 1.15f) {
-                    spawnSnowBurst(splatX[i], splatY[i], 14, 0.72f);
+                    spawnParticle(splatX[i], splatY[i], 14, 0.72f, Color.WHITE);
                     splatLife[i] = 0.0f;
                     invalidate();
                     return true;
                 }
             }
-            if (hitTestSnowmanOrBar(x, y)) {
-                draggingSnowman = true;
-                movedBeyondTapSlop = false;
-                dragDownX = x;
-                dragDownY = y;
-                dragOffsetX = snowmanX - x;
-                dragOffsetY = snowmanY - y;
-                recycleVelocityTracker();
-                velocityTracker = VelocityTracker.obtain();
-                velocityTracker.addMovement(event);
-                if (getParent() != null) {
-                    getParent().requestDisallowInterceptTouchEvent(true);
-                }
-                try {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                } catch (Throwable ignored) {}
+            // 2. Pony AI Companion
+            if (hitTestPony(x, y)) {
+                activeDrag = DRAG_PONY;
+                movedPastSlop = false;
+                downX = x; downY = y;
+                dragOffX = ponyX - x; dragOffY = ponyY - y;
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                try { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); } catch (Throwable ignored) {}
                 invalidate();
                 return true;
             }
+            // 3. Snowman
+            if (hitTestSnowman(x, y)) {
+                activeDrag = DRAG_SNOWMAN;
+                movedPastSlop = false;
+                downX = x; downY = y;
+                dragOffX = snowmanX - x; dragOffY = snowmanY - y;
+                recycleVelocityTracker();
+                velocityTracker = VelocityTracker.obtain();
+                velocityTracker.addMovement(event);
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                try { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); } catch (Throwable ignored) {}
+                invalidate();
+                return true;
+            }
+            // 4. Shovel accumulated snow
             if (isTouchOnShovelableSnow(x, y)) {
-                shovelingSnow = true;
-                lastShovelX = x;
-                lastShovelY = y;
-                if (getParent() != null) {
-                    getParent().requestDisallowInterceptTouchEvent(true);
-                }
-                shovelSnowAt(x, y, 0.0f);
+                activeDrag = DRAG_SHOVEL;
+                lastMoveX = x; lastMoveY = y;
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                shovelSnowSegment(x, y, x, y);
                 invalidate();
                 return true;
             }
             return false;
         }
 
-        if (shovelingSnow) {
+        if (activeDrag == DRAG_NONE) return false;
+
+        if (activeDrag == DRAG_SHOVEL) {
             if (action == MotionEvent.ACTION_MOVE) {
-                float dx = x - lastShovelX;
-                if (Math.hypot(dx, y - lastShovelY) > AndroidUtilities.dp(3)) {
-                    shovelSnowAt(x, y, dx);
-                    lastShovelX = x;
-                    lastShovelY = y;
-                    invalidate();
-                }
+                shovelSnowSegment(lastMoveX, lastMoveY, x, y);
+                lastMoveX = x; lastMoveY = y;
+                invalidate();
                 return true;
             }
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                shovelingSnow = false;
+                activeDrag = DRAG_NONE;
                 return true;
             }
             return true;
         }
 
-        if (!draggingSnowman) {
-            return false;
+        if (activeDrag == DRAG_PONY) {
+            if (action == MotionEvent.ACTION_MOVE) {
+                if (!movedPastSlop && Math.hypot(x - downX, y - downY) > AndroidUtilities.dp(8)) {
+                    movedPastSlop = true;
+                    if (ponySnowHead > 0.1f) {
+                        spawnParticle(ponyX, ponyY - AndroidUtilities.dp(50), 8, 0.5f, Color.WHITE);
+                        ponySnowHead *= 0.4f;
+                    }
+                }
+                if (movedPastSlop) {
+                    int w = getWidth(), h = getHeight();
+                    ponyFacing = (x >= lastMoveX) ? 1f : -1f;
+                    lastMoveX = x;
+                    ponyX = Utilities.clamp(x + dragOffX, Math.max(AndroidUtilities.dp(28), w - AndroidUtilities.dp(28)), AndroidUtilities.dp(28));
+                    ponyY = Utilities.clamp(y + dragOffY, Math.max(AndroidUtilities.dp(88), h - AndroidUtilities.dp(18)), AndroidUtilities.dp(88));
+                }
+                invalidate();
+                return true;
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                activeDrag = DRAG_NONE;
+                int w = getWidth(), h = getHeight();
+                if (!movedPastSlop) {
+                    long nowTap = SystemClock.uptimeMillis();
+                    if (customPonyNormX >= 0f && (nowTap - lastPonyTapMs) < 380L) {
+                        customPonyNormX = -1f; customPonyNormY = -1f;
+                        Settings.setPonyPos(-1f, -1f);
+                        ponyHopVel = -AndroidUtilities.dp(160);
+                        lastPonyTapMs = 0L;
+                        sayAsPony("Başlangıç yerime döndüm!", 2.4f);
+                    } else {
+                        lastPonyTapMs = nowTap;
+                        ponyHopVel = -AndroidUtilities.dp(140);
+                        ponyMagicGlow = 1.0f;
+                        final PonyCompanionData.PonyProfile activeP = PonyCompanionData.getProfile(Settings.getActivePonyId());
+                        spawnParticle(ponyX, ponyY - AndroidUtilities.dp(34), 10, 0.72f, activeP.emblemColor);
+                        CompanionSheetHelper.showCompanionPanel(chatActivity, activeP.id, new CompanionSheetHelper.CompanionCallback() {
+                            @Override
+                            public void onRequestCelebrate() {
+                                spawnCelebrationConfetti(ponyX, ponyY - AndroidUtilities.dp(36));
+                                ponyHopVel = -AndroidUtilities.dp(210);
+                                invalidate();
+                            }
+                            @Override
+                            public void onRequestSay(String text) {
+                                sayAsPony(text, 4.4f);
+                                invalidate();
+                            }
+                            @Override
+                            public void onRequestCharacterChanged() {
+                                ponyMagicGlow = 1.0f;
+                                ponyHopVel = -AndroidUtilities.dp(150);
+                                spawnCelebrationConfetti(ponyX, ponyY - AndroidUtilities.dp(32));
+                                invalidate();
+                            }
+                        });
+                    }
+                } else if (w > 0 && h > 0) {
+                    customPonyNormX = Utilities.clamp(ponyX / (float) w, 0.94f, 0.06f);
+                    customPonyNormY = Utilities.clamp(ponyY / (float) h, 0.95f, 0.14f);
+                    Settings.setPonyPos(customPonyNormX, customPonyNormY);
+                }
+                invalidate();
+                return true;
+            }
+            return true;
         }
 
-        if (velocityTracker != null) {
-            velocityTracker.addMovement(event);
-        }
-
+        // DRAG_SNOWMAN
+        if (velocityTracker != null) velocityTracker.addMovement(event);
         if (action == MotionEvent.ACTION_MOVE) {
-            float dx = x - dragDownX;
-            float dy = y - dragDownY;
-            if (!movedBeyondTapSlop && Math.hypot(dx, dy) > AndroidUtilities.dp(8)) {
-                movedBeyondTapSlop = true;
-                // Shake loose snow off hat & shoulders when picked up!
-                if (snowmanHatSnow > 0.15f || snowmanShoulderSnow > 0.15f) {
-                    spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(62), 10, 0.5f);
-                    snowmanHatSnow *= 0.45f;
-                    snowmanShoulderSnow *= 0.45f;
+            float dx = x - downX;
+            if (!movedPastSlop && Math.hypot(dx, y - downY) > AndroidUtilities.dp(8)) {
+                movedPastSlop = true;
+                if (snowmanHatSnow > 0.12f || snowmanShoulderSnow > 0.12f) {
+                    spawnParticle(snowmanX, snowmanY - AndroidUtilities.dp(62), 10, 0.55f, Color.WHITE);
+                    snowmanHatSnow *= 0.4f;
+                    snowmanShoulderSnow *= 0.4f;
                 }
             }
-            if (movedBeyondTapSlop) {
-                int w = getWidth();
-                int h = getHeight();
-                float minX = AndroidUtilities.dp(26);
-                float maxX = Math.max(minX, w - AndroidUtilities.dp(26));
-                float minY = AndroidUtilities.dp(88);
-                float maxY = Math.max(minY, h - AndroidUtilities.dp(18));
-                snowmanX = Utilities.clamp(x + dragOffsetX, maxX, minX);
-                snowmanY = Utilities.clamp(y + dragOffsetY, maxY, minY);
-                snowmanRotationDeg = Utilities.clamp(dx * 0.12f, 24.0f, -24.0f);
+            if (movedPastSlop) {
+                int w = getWidth(), h = getHeight();
+                snowmanX = Utilities.clamp(x + dragOffX, Math.max(AndroidUtilities.dp(26), w - AndroidUtilities.dp(26)), AndroidUtilities.dp(26));
+                snowmanY = Utilities.clamp(y + dragOffY, Math.max(AndroidUtilities.dp(88), h - AndroidUtilities.dp(18)), AndroidUtilities.dp(88));
+                snowmanVy = 0f;
+                snowmanRotDeg = Utilities.clamp(dx * 0.12f, 24f, -24f);
             }
             invalidate();
             return true;
         }
 
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            float vx = 0.0f;
-            float vy = 0.0f;
+            float vx = 0f, vy = 0f;
             if (velocityTracker != null) {
                 velocityTracker.computeCurrentVelocity(1000, AndroidUtilities.dp(3400));
                 vx = velocityTracker.getXVelocity();
                 vy = velocityTracker.getYVelocity();
             }
             recycleVelocityTracker();
-            draggingSnowman = false;
-
-            int w = getWidth();
-            int h = getHeight();
+            activeDrag = DRAG_NONE;
+            int w = getWidth(), h = getHeight();
             float speed = (float) Math.hypot(vx, vy);
 
-            if (!movedBeyondTapSlop) {
+            if (!movedPastSlop) {
                 long nowTap = SystemClock.uptimeMillis();
-                if (customSnowmanNormX >= 0.0f && (nowTap - lastSnowmanTapMs) < 380L) {
-                    // Double-tap resets custom snowman placement smoothly back to the Send button!
-                    customSnowmanNormX = -1.0f;
-                    customSnowmanNormY = -1.0f;
-                    Settings.setSnowmanPos(-1.0f, -1.0f);
-                    hopVelocityPx = -AndroidUtilities.dp(150);
-                    spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(24), 16, 0.7f);
+                if (customSnowmanNormX >= 0f && (nowTap - lastSnowmanTapMs) < 380L) {
+                    customSnowmanNormX = -1f; customSnowmanNormY = -1f;
+                    Settings.setSnowmanPos(-1f, -1f);
+                    hopVel = -AndroidUtilities.dp(155);
+                    squashY = 0.80f;
+                    spawnParticle(snowmanX, snowmanY - AndroidUtilities.dp(24), 16, 0.7f, Color.WHITE);
                     lastSnowmanTapMs = 0L;
                 } else {
                     lastSnowmanTapMs = nowTap;
-                    // Tap snowman -> hops happily, shakes a little hat snow, locks eyes on user & throws a snowball!
-                    hopVelocityPx = -AndroidUtilities.dp(140);
-                    if (snowmanHatSnow > 0.12f) {
-                        spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(64), 8, 0.45f);
-                        snowmanHatSnow *= 0.6f;
+                    hopVel = -AndroidUtilities.dp(145);
+                    squashY = 0.82f;
+                    if (snowmanHatSnow > 0.1f) {
+                        spawnParticle(snowmanX, snowmanY - AndroidUtilities.dp(64), 8, 0.45f, Color.WHITE);
+                        snowmanHatSnow *= 0.55f;
                     }
-                    startSnowballThrow(rng.nextInt(100) < 68);
-                    spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(20), 10, 0.55f);
+                    int r = rng.nextInt(100);
+                    int mode = (isPonyEnabled() && r < 28) ? 2 : (r < 72 ? 0 : 1);
+                    startSnowballThrow(mode);
                 }
             } else if (speed > AndroidUtilities.dp(1150)) {
-                // Only an explicit VERY FAST flick flings it off-screen — bringing it near edges NEVER makes it vanish!
                 snowmanFlung = true;
                 flingVx = vx * 1.12f;
                 flingVy = vy * 1.05f - AndroidUtilities.dp(95);
-                flingSpinDegPerSec = (vx >= 0 ? 1.0f : -1.0f) * (360.0f + Math.min(540.0f, speed * 0.25f));
+                flingSpin = (vx >= 0 ? 1f : -1f) * (360f + Math.min(540f, speed * 0.25f));
                 clearAllSnow();
                 snowmanRespawnAtMs = SystemClock.uptimeMillis() + 30000L;
-                spawnSnowBurst(snowmanX, snowmanY - AndroidUtilities.dp(28), 32, 1.2f);
-                try {
-                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                } catch (Throwable ignored) {}
+                spawnParticle(snowmanX, snowmanY - AndroidUtilities.dp(28), 32, 1.2f, Color.WHITE);
+                try { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); } catch (Throwable ignored) {}
             } else {
-                // Drop ANYWHERE on screen -> stays right where the user placed it and remembers across chats!
-                snowmanRotationDeg = 0.0f;
-                hopVelocityPx = -AndroidUtilities.dp(75);
+                snowmanRotDeg = 0f;
+                squashY = 0.84f;
+                hopVel = -AndroidUtilities.dp(80);
                 if (w > 0 && h > 0) {
-                    // If placed very close to the Send button default spot, snap cleanly to auto-dock
                     float defaultX = w - AndroidUtilities.dp(44);
                     if (Math.hypot(snowmanX - defaultX, snowmanY - composerTopY) < AndroidUtilities.dp(34)) {
-                        customSnowmanNormX = -1.0f;
-                        customSnowmanNormY = -1.0f;
+                        customSnowmanNormX = -1f; customSnowmanNormY = -1f;
                     } else {
                         customSnowmanNormX = Utilities.clamp(snowmanX / (float) w, 0.94f, 0.06f);
                         customSnowmanNormY = Utilities.clamp(snowmanY / (float) h, 0.95f, 0.14f);
@@ -818,11 +819,109 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
     private void recycleVelocityTracker() {
         if (velocityTracker != null) {
-            try {
-                velocityTracker.recycle();
-            } catch (Throwable ignored) {}
+            try { velocityTracker.recycle(); } catch (Throwable ignored) {}
             velocityTracker = null;
         }
+    }
+
+    private void startSnowballThrow(int targetMode) {
+        if (!snowmanPresent || snowmanFlung || activeDrag == DRAG_SNOWMAN || ballActive) return;
+        snowState = STATE_THROW_BALL;
+        snowStateTimer = 1.6f;
+        throwProg = 0.0f;
+        throwReleased = false;
+        throwTargetMode = targetMode;
+        if (targetMode == 0) {
+            tBodyYaw = 0f; tHeadYaw = 0f; tHeadPitch = 0.05f; tHeadRoll = -6f;
+        } else if (targetMode == 2 && isPonyEnabled()) {
+            float dir = ponyX < snowmanX ? -0.5f : 0.5f;
+            tBodyYaw = dir; tHeadYaw = dir * 1.1f; tHeadPitch = -0.1f; tHeadRoll = dir * 6f;
+        } else {
+            tBodyYaw = -0.32f; tHeadYaw = -0.45f; tHeadPitch = -0.38f; tHeadRoll = -5f;
+        }
+    }
+
+    private void launchSnowballProjectile(int w, float topClip) {
+        ballActive = true;
+        ballTime = 0f;
+        ballStartX = snowmanX + AndroidUtilities.dp(15);
+        ballStartY = snowmanY - AndroidUtilities.dp(36);
+        ballTargetMsgId = -1;
+        if (throwTargetMode == 2 && isPonyEnabled() && ponyX > 0f) {
+            ballDuration = 0.65f;
+            ballTargetX = ponyX;
+            ballTargetY = ponyY - AndroidUtilities.dp(24);
+        } else if (throwTargetMode == 1 && visBubbleCount > 0) {
+            int pick = rng.nextInt(visBubbleCount);
+            ballDuration = 0.68f;
+            ballTargetX = visLeft[pick] + (visRight[pick] - visLeft[pick]) * (0.25f + rng.nextFloat() * 0.5f);
+            ballTargetY = visTop[pick];
+            ballTargetMsgId = visMsgId[pick];
+        } else {
+            throwTargetMode = 0;
+            ballDuration = 0.52f;
+            ballTargetX = w * (0.24f + rng.nextFloat() * 0.52f);
+            ballTargetY = topClip + (Math.max(topClip + AndroidUtilities.dp(120), composerTopY) - topClip) * (0.24f + rng.nextFloat() * 0.44f);
+        }
+        spawnParticle(ballStartX, ballStartY, 8, 0.48f, Color.WHITE);
+    }
+
+    private void addGlassSplat(float x, float y) {
+        int slot = 0;
+        float minL = Float.MAX_VALUE;
+        for (int i = 0; i < MAX_SPLATS; i++) {
+            if (splatLife[i] <= 0.01f) { slot = i; break; }
+            if (splatLife[i] < minL) { minL = splatLife[i]; slot = i; }
+        }
+        splatX[slot] = x;
+        splatY[slot] = y;
+        splatRadius[slot] = AndroidUtilities.dpf2(20f + rng.nextFloat() * 10f);
+        splatLife[slot] = 4.2f;
+        splatSeed[slot] = rng.nextInt(999);
+    }
+
+    private void seedForegroundFlakes(int w, int h, float topClip) {
+        for (int i = 0; i < MAX_FG_FLAKES; i++) resetFlake(i, w, h, topClip, true);
+        flakesSeeded = true;
+    }
+
+    private void resetFlake(int i, int w, int h, float topClip, boolean randomY) {
+        flakeX[i] = rng.nextFloat() * Math.max(1, w);
+        flakeY[i] = randomY ? (topClip + rng.nextFloat() * Math.max(1f, h - topClip)) : (topClip - AndroidUtilities.dp(6 + rng.nextInt(26)));
+        flakeCrystal[i] = (i % 3 == 0);
+        flakeSize[i] = flakeCrystal[i] ? AndroidUtilities.dpf2(3.8f + rng.nextFloat() * 3.5f) : AndroidUtilities.dpf2(1.8f + rng.nextFloat() * 2.3f);
+        flakeSpeed[i] = AndroidUtilities.dpf2(34f + rng.nextFloat() * 48f);
+        flakePhase[i] = rng.nextFloat() * 6.283f;
+        flakeAlpha[i] = 0.48f + rng.nextFloat() * 0.44f;
+    }
+
+    private float sampleComposerSnowHeightPx(float x) {
+        float span = Math.max(1.0f, composerRightX - composerLeftX);
+        float t = Utilities.clamp((x - composerLeftX) / span, 0.999f, 0.0f);
+        float fIdx = t * (COMPOSER_BINS - 1);
+        int i0 = (int) fIdx;
+        int i1 = Math.min(COMPOSER_BINS - 1, i0 + 1);
+        float frac = fIdx - i0;
+        return (composerBins[i0] * (1f - frac) + composerBins[i1] * frac) * AndroidUtilities.dpf2(25.0f);
+    }
+
+    private void depositComposerSnowAt(float x, float amount) {
+        float span = Math.max(1.0f, composerRightX - composerLeftX);
+        float t = Utilities.clamp((x - composerLeftX) / span, 0.999f, 0.0f);
+        int bin = Math.round(t * (COMPOSER_BINS - 1));
+        for (int off = -3; off <= 3; off++) {
+            int bi = bin + off;
+            if (bi < 0 || bi >= COMPOSER_BINS) continue;
+            float w = off == 0 ? 1.0f : (Math.abs(off) == 1 ? 0.68f : (Math.abs(off) == 2 ? 0.34f : 0.14f));
+            composerBins[bi] = Math.min(1.0f, composerBins[bi] + amount * w);
+        }
+    }
+
+    private void depositBubbleSnow(int msgId, float amount) {
+        Float prev = bubbleSnowMap.get(msgId);
+        float next = Math.min(1.0f, (prev != null ? prev.floatValue() : 0.0f) + amount);
+        if (bubbleSnowMap.size() > 140) bubbleSnowMap.clear();
+        bubbleSnowMap.put(msgId, next);
     }
 
     @Override
@@ -832,53 +931,66 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             return;
         }
         ensureScrollHook();
-        if (Settings.getGyroSnowEnabled() && !sensorsRegistered) {
-            updateSensorRegistration();
-        } else if (!Settings.getGyroSnowEnabled() && sensorsRegistered) {
-            unregisterSensors();
-        }
+        if (Settings.getGyroSnowEnabled() && !sensorsRegistered) updateSensorRegistration();
+        else if (!Settings.getGyroSnowEnabled() && sensorsRegistered) unregisterSensors();
 
-        int w = getWidth();
-        int h = getHeight();
-        if (w <= 0 || h <= 0) {
-            return;
-        }
+        int w = getWidth(), h = getHeight();
+        if (w <= 0 || h <= 0) return;
 
         getLocationInWindow(overlayWinLoc);
         float topClip = resolveTopClipY();
         resolveComposerGeometry(w, h, topClip);
         collectVisibleBubbles(topClip);
-
-        if (!flakesSeeded) {
-            seedForegroundFlakes(w, h, topClip);
-        }
+        if (!flakesSeeded) seedForegroundFlakes(w, h, topClip);
 
         long now = SystemClock.uptimeMillis();
-        float dt = (lastFrameMs == 0L) ? 0.016f : Math.min(0.05f, Math.max(0.004f, (now - lastFrameMs) / 1000.0f));
+        float dt = (lastFrameMs == 0L) ? 0.016f : Math.min(0.05f, Math.max(0.004f, (now - lastFrameMs) / 1000f));
         lastFrameMs = now;
-        phaseTime += dt;
+        clockSec += dt;
 
-        updatePhysicsAndAI(dt, now, w, h, topClip);
+        updateEnvironmentAndPhysics(dt, now, w, h, topClip);
+        if (isSnowmanEnabled()) updateSnowmanKinematics(dt, now, w, h, topClip);
+        if (isPonyEnabled()) updatePonyCompanion(dt, w, h, topClip);
 
-        // 1. Frosted plush snowdrifts on TOP outer rim of visible message bubbles
+        // 1. Snow on visible message bubbles
         drawMessageBubbleSnowCaps(canvas, w, topClip);
 
-        // 2. Real flake-accumulated snowbank right on TOP of the "Mesaj yazin" composer bar
+        // 2. Smooth 48-bin snowbank on top of composer bar
         drawComposerSnowbank(canvas);
 
-        // 3. Foreground snow falling gently over messages & landing flake-by-flake
+        // 3. Foreground snowfall landing flake-by-flake
         drawForegroundSnowfall(canvas, dt, w, h, topClip);
 
-        // 4. Living 2.5D studio Snowman perched directly on top of the Send button / composer bar
-        if (snowmanPresent) {
-            drawLivingSnowmanAndBar(canvas);
+        // 4. Shovel ribbon trail
+        drawShovelTrail(canvas, dt);
+
+        // 5. AI Pony Companion (+ live speech bubble)
+        if (isPonyEnabled()) {
+            PonyCompanionData.PonyProfile profile = PonyCompanionData.getProfile(Settings.getActivePonyId());
+            ponyRenderer.drawPony(
+                    canvas, profile,
+                    ponyX, ponyY + ponyHopY,
+                    0.88f, ponyFacing,
+                    clockSec, ponyWalkPhase, ponyWalkAmt,
+                    ponyWingDeg, ponyHeadPitch, ponyBlink,
+                    ponySnowHead, ponyMagicGlow,
+                    activeDrag == DRAG_PONY, musicPlayingNow
+            );
+            if (ponySpeechLife > 0.01f && ponySpeechText != null) {
+                ponyRenderer.drawSpeechBubble(canvas, ponySpeechText, ponyX, ponyY + ponyHopY - AndroidUtilities.dp(56), w);
+            }
         }
 
-        // 5. Flying thrown snowball + melting glass splats
-        drawSnowballAndSplats(canvas, dt, w, h);
+        // 6. Living Spring-Damped Snowman
+        if (isSnowmanEnabled() && snowmanPresent) {
+            drawLivingSnowman(canvas);
+        }
 
-        // 6. Snow burst puff particles
-        drawSnowBursts(canvas, dt);
+        // 7. Thrown snowball + melting splats
+        drawSnowballAndSplats(canvas, dt, w);
+
+        // 8. Burst particles (snow / confetti / sparkles)
+        drawBurstParticles(canvas, dt);
 
         if (getWindowVisibility() == View.VISIBLE) {
             postInvalidateOnAnimation();
@@ -897,9 +1009,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             if (listView != null && listView.getVisibility() == View.VISIBLE) {
                 listView.getLocationInWindow(tmpWinLoc);
                 float listTop = (tmpWinLoc[1] - overlayWinLoc[1]) + listView.getPaddingTop();
-                if (listTop > topClip && listTop < getHeight() * 0.45f) {
-                    topClip = listTop;
-                }
+                if (listTop > topClip && listTop < getHeight() * 0.45f) topClip = listTop;
             }
         } catch (Throwable ignored) {}
         return Math.max(0.0f, topClip);
@@ -909,7 +1019,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         composerLeftX = AndroidUtilities.dp(12);
         composerRightX = viewW - AndroidUtilities.dp(12);
         composerTopY = viewH - AndroidUtilities.dp(56);
-        anchorX = viewW - AndroidUtilities.dp(44);
+        float defaultSnowX = viewW - AndroidUtilities.dp(44);
 
         try {
             ChatActivityEnterView enterView = chatActivity.getChatActivityEnterView();
@@ -918,28 +1028,21 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                 if (editField != null && editField.getVisibility() == View.VISIBLE && editField.getHeight() > 0) {
                     editField.getLocationInWindow(tmpWinLoc);
                     float editTop = (tmpWinLoc[1] - overlayWinLoc[1]) - AndroidUtilities.dp(5);
-                    if (editTop > topClip + AndroidUtilities.dp(40) && editTop < viewH - AndroidUtilities.dp(20)) {
-                        composerTopY = editTop;
-                    }
+                    if (editTop > topClip + AndroidUtilities.dp(40) && editTop < viewH - AndroidUtilities.dp(20)) composerTopY = editTop;
                 } else if (enterView.getHeight() > 0) {
                     enterView.getLocationInWindow(tmpWinLoc);
                     float evTop = (tmpWinLoc[1] - overlayWinLoc[1]) + AndroidUtilities.dp(4);
-                    if (evTop > topClip + AndroidUtilities.dp(40) && evTop < viewH - AndroidUtilities.dp(20)) {
-                        composerTopY = evTop;
-                    }
+                    if (evTop > topClip + AndroidUtilities.dp(40) && evTop < viewH - AndroidUtilities.dp(20)) composerTopY = evTop;
                 }
-
                 View sendBtn = enterView.getSendButton();
                 if (sendBtn != null && sendBtn.getVisibility() == View.VISIBLE && sendBtn.getWidth() > 0) {
                     sendBtn.getLocationInWindow(tmpWinLoc);
-                    float sendCenterX = (tmpWinLoc[0] - overlayWinLoc[0]) + sendBtn.getWidth() * 0.5f;
-                    float sendTopY = (tmpWinLoc[1] - overlayWinLoc[1]);
-                    if (sendCenterX > AndroidUtilities.dp(44) && sendCenterX < viewW - AndroidUtilities.dp(16)) {
-                        anchorX = Math.min(viewW - AndroidUtilities.dp(42), sendCenterX);
+                    float scx = (tmpWinLoc[0] - overlayWinLoc[0]) + sendBtn.getWidth() * 0.5f;
+                    float st = tmpWinLoc[1] - overlayWinLoc[1];
+                    if (scx > AndroidUtilities.dp(44) && scx < viewW - AndroidUtilities.dp(16)) {
+                        defaultSnowX = Math.min(viewW - AndroidUtilities.dp(42), scx);
                     }
-                    if (sendTopY > topClip + AndroidUtilities.dp(40) && sendTopY < composerTopY + AndroidUtilities.dp(12)) {
-                        composerTopY = Math.min(composerTopY, sendTopY);
-                    }
+                    if (st > topClip + AndroidUtilities.dp(40) && st < composerTopY + AndroidUtilities.dp(12)) composerTopY = Math.min(composerTopY, st);
                 }
             }
         } catch (Throwable ignored) {}
@@ -947,104 +1050,59 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         if (!customPosLoaded) {
             customSnowmanNormX = Settings.getSnowmanPosX();
             customSnowmanNormY = Settings.getSnowmanPosY();
+            customPonyNormX = Settings.getPonyPosX();
+            customPonyNormY = Settings.getPonyPosY();
             customPosLoaded = true;
         }
 
-        // Lift snowman base smoothly on top of composer snowbank when docked, or honor user's custom position anywhere on screen!
-        if (customSnowmanNormX >= 0.0f && customSnowmanNormY >= 0.0f) {
-            float minX = AndroidUtilities.dp(28);
-            float maxX = Math.max(minX, viewW - AndroidUtilities.dp(28));
-            float minY = Math.max(topClip + AndroidUtilities.dp(74), AndroidUtilities.dp(88));
-            float maxY = Math.max(minY, composerTopY + AndroidUtilities.dp(2));
-            anchorX = Utilities.clamp(customSnowmanNormX * viewW, maxX, minX);
-            float desiredY = Utilities.clamp(customSnowmanNormY * viewH, maxY, minY);
-            // If placed right along the composer bar, still rise with the snowbank!
-            if (Math.abs(desiredY - composerTopY) < AndroidUtilities.dp(20)) {
-                float localSnowHeight = sampleComposerSnowHeightPx(anchorX);
-                anchorY = composerTopY - localSnowHeight * 0.72f + AndroidUtilities.dp(2);
-            } else {
-                anchorY = desiredY;
-            }
+        if (customSnowmanNormX >= 0f && customSnowmanNormY >= 0f) {
+            anchorX = Utilities.clamp(customSnowmanNormX * viewW, Math.max(AndroidUtilities.dp(28), viewW - AndroidUtilities.dp(28)), AndroidUtilities.dp(28));
+            float desiredY = Utilities.clamp(customSnowmanNormY * viewH, Math.max(topClip + AndroidUtilities.dp(74), composerTopY + AndroidUtilities.dp(2)), Math.max(topClip + AndroidUtilities.dp(74), AndroidUtilities.dp(88)));
+            anchorY = Math.abs(desiredY - composerTopY) < AndroidUtilities.dp(22)
+                    ? composerTopY - sampleComposerSnowHeightPx(anchorX) * 0.72f + AndroidUtilities.dp(2)
+                    : desiredY;
         } else {
-            float localSnowHeight = sampleComposerSnowHeightPx(anchorX);
-            anchorY = composerTopY - localSnowHeight * 0.72f + AndroidUtilities.dp(2);
+            anchorX = defaultSnowX;
+            anchorY = composerTopY - sampleComposerSnowHeightPx(anchorX) * 0.72f + AndroidUtilities.dp(2);
+        }
+
+        if (customPonyNormX >= 0f && customPonyNormY >= 0f) {
+            ponyAnchorX = Utilities.clamp(customPonyNormX * viewW, Math.max(AndroidUtilities.dp(32), viewW - AndroidUtilities.dp(32)), AndroidUtilities.dp(32));
+            float pDesiredY = Utilities.clamp(customPonyNormY * viewH, Math.max(topClip + AndroidUtilities.dp(74), composerTopY + AndroidUtilities.dp(2)), Math.max(topClip + AndroidUtilities.dp(74), AndroidUtilities.dp(88)));
+            ponyAnchorY = Math.abs(pDesiredY - composerTopY) < AndroidUtilities.dp(22)
+                    ? composerTopY - sampleComposerSnowHeightPx(ponyAnchorX) * 0.65f + AndroidUtilities.dp(2)
+                    : pDesiredY;
+        } else {
+            float maxWander = Math.max(AndroidUtilities.dp(90), viewW - AndroidUtilities.dp(150));
+            ponyAnchorX = Utilities.clamp(AndroidUtilities.dp(78) + ponyTargetOffsetX, maxWander, AndroidUtilities.dp(52));
+            ponyAnchorY = composerTopY - sampleComposerSnowHeightPx(ponyAnchorX) * 0.65f + AndroidUtilities.dp(2);
         }
     }
 
     private void collectVisibleBubbles(float topClip) {
         visBubbleCount = 0;
         RecyclerListView listView = chatActivity.getChatListView();
-        if (listView == null || listView.getChildCount() == 0) {
-            return;
-        }
-        int childCount = listView.getChildCount();
-        for (int i = 0; i < childCount && visBubbleCount < MAX_VISIBLE_BUBBLES; i++) {
+        if (listView == null || listView.getChildCount() == 0) return;
+        int count = listView.getChildCount();
+        for (int i = 0; i < count && visBubbleCount < MAX_VISIBLE_BUBBLES; i++) {
             View child = listView.getChildAt(i);
-            if (!(child instanceof ChatMessageCell) || child.getVisibility() != View.VISIBLE || child.getAlpha() < 0.25f) {
-                continue;
-            }
+            if (!(child instanceof ChatMessageCell) || child.getVisibility() != View.VISIBLE || child.getAlpha() < 0.25f) continue;
             ChatMessageCell cell = (ChatMessageCell) child;
             cell.getLocationInWindow(tmpWinLoc);
-            float cellLeftWin = tmpWinLoc[0] - overlayWinLoc[0];
-            float cellTopWin = tmpWinLoc[1] - overlayWinLoc[1];
-
-            float bTop = cellTopWin + cell.getBackgroundDrawableTop();
-            if (bTop < topClip + AndroidUtilities.dp(6) || bTop > composerTopY - AndroidUtilities.dp(14)) {
-                continue;
-            }
-            float bLeft = cellLeftWin + cell.getBackgroundDrawableLeft() + AndroidUtilities.dp(8);
-            float bRight = cellLeftWin + cell.getBackgroundDrawableRight() - AndroidUtilities.dp(8);
-            if (bRight - bLeft < AndroidUtilities.dp(44)) {
-                continue;
-            }
-            int msgId = (cell.getMessageObject() != null) ? cell.getMessageObject().getId() : (100000 + i);
+            float bTop = (tmpWinLoc[1] - overlayWinLoc[1]) + cell.getBackgroundDrawableTop();
+            if (bTop < topClip + AndroidUtilities.dp(6) || bTop > composerTopY - AndroidUtilities.dp(14)) continue;
+            float bLeft = (tmpWinLoc[0] - overlayWinLoc[0]) + cell.getBackgroundDrawableLeft() + AndroidUtilities.dp(8);
+            float bRight = (tmpWinLoc[0] - overlayWinLoc[0]) + cell.getBackgroundDrawableRight() - AndroidUtilities.dp(8);
+            if (bRight - bLeft < AndroidUtilities.dp(44)) continue;
             visLeft[visBubbleCount] = bLeft;
             visRight[visBubbleCount] = bRight;
             visTop[visBubbleCount] = bTop;
-            visMsgId[visBubbleCount] = msgId;
+            visMsgId[visBubbleCount] = cell.getMessageObject() != null ? cell.getMessageObject().getId() : (100000 + i);
             visBubbleCount++;
         }
     }
 
-    private float sampleComposerSnowHeightPx(float x) {
-        float span = Math.max(1.0f, composerRightX - composerLeftX);
-        float t = Utilities.clamp((x - composerLeftX) / span, 0.999f, 0.0f);
-        int bin = (int) (t * (COMPOSER_BINS - 1));
-        return composerBins[bin] * AndroidUtilities.dpf2(24.0f);
-    }
-
-    private void depositComposerSnowAt(float x, float amount) {
-        float span = Math.max(1.0f, composerRightX - composerLeftX);
-        float t = Utilities.clamp((x - composerLeftX) / span, 0.999f, 0.0f);
-        int bin = Math.round(t * (COMPOSER_BINS - 1));
-        // Soft Gaussian-like spread across 3 neighboring bins so drifts look organic & fluffy
-        composerBins[bin] = Math.min(1.0f, composerBins[bin] + amount);
-        if (bin > 0) {
-            composerBins[bin - 1] = Math.min(1.0f, composerBins[bin - 1] + amount * 0.55f);
-        }
-        if (bin < COMPOSER_BINS - 1) {
-            composerBins[bin + 1] = Math.min(1.0f, composerBins[bin + 1] + amount * 0.55f);
-        }
-        if (bin > 1) {
-            composerBins[bin - 2] = Math.min(1.0f, composerBins[bin - 2] + amount * 0.22f);
-        }
-        if (bin < COMPOSER_BINS - 2) {
-            composerBins[bin + 2] = Math.min(1.0f, composerBins[bin + 2] + amount * 0.22f);
-        }
-    }
-
-    private void depositBubbleSnow(int msgId, float amount) {
-        Float prev = bubbleSnowMap.get(msgId);
-        float cur = (prev != null) ? prev.floatValue() : 0.0f;
-        float next = Math.min(1.0f, cur + amount);
-        if (bubbleSnowMap.size() > 140) {
-            bubbleSnowMap.clear();
-        }
-        bubbleSnowMap.put(msgId, next);
-    }
-
-    private void updatePhysicsAndAI(float dt, long now, int w, int h, float topClip) {
-        // Periodic night-lantern (20:00-06:59) & voice/music playback check
+    private void updateEnvironmentAndPhysics(float dt, long now, int w, int h, float topClip) {
         if (now - lastHourCheckMs > 30000L || lastHourCheckMs == 0L) {
             lastHourCheckMs = now;
             try {
@@ -1062,206 +1120,287 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             }
         }
 
-        // Scroll speed & delayed density surge
         boolean recentlyScrolled = (now - lastScrollUptimeMs) < 340L;
         if (!recentlyScrolled) {
-            targetSpeedFactor += (1.0f - targetSpeedFactor) * Math.min(1.0f, dt * 2.6f);
-            sustainedScrollSec = Math.max(0.0f, sustainedScrollSec - dt * 0.70f);
+            targetSpeedFactor += (1.0f - targetSpeedFactor) * Math.min(1f, dt * 2.6f);
+            sustainedScrollSec = Math.max(0f, sustainedScrollSec - dt * 0.70f);
         }
-        speedFactor += (targetSpeedFactor - speedFactor) * Math.min(1.0f, dt * 7.5f);
+        speedFactor += (targetSpeedFactor - speedFactor) * Math.min(1f, dt * 7.5f);
+        float targetDen = sustainedScrollSec > 0.68f ? Utilities.clamp((sustainedScrollSec - 0.68f) * 0.44f, 0.90f, 0f) : 0f;
+        densityBoost += (targetDen - densityBoost) * Math.min(1f, dt * (targetDen > densityBoost ? 2.5f : 1.0f));
 
-        float targetDensityBoost = 0.0f;
-        if (sustainedScrollSec > 0.68f) {
-            targetDensityBoost = Utilities.clamp((sustainedScrollSec - 0.68f) * 0.44f, 0.90f, 0.0f);
-        }
-        densityBoost += (targetDensityBoost - densityBoost) * Math.min(1.0f, dt * (targetDensityBoost > densityBoost ? 2.5f : 1.0f));
-
-        // Gyroscope & tilt counter-wind with auto-straighten when phone is still
         if (Settings.getGyroSnowEnabled()) {
             gyroWindImpulse *= (float) Math.pow(0.14, dt);
-            if (Math.abs(gyroWindImpulse) < 0.08f) {
-                gyroWindImpulse = 0.0f;
-            }
+            if (Math.abs(gyroWindImpulse) < 0.08f) gyroWindImpulse = 0f;
             tiltWindTarget *= (float) Math.pow(0.32, dt);
-            float combinedTargetWind = Utilities.clamp(gyroWindImpulse + tiltWindTarget, 38.0f, -38.0f);
-            windX += (combinedTargetWind - windX) * Math.min(1.0f, dt * 8.0f);
-            if (Math.abs(windX) < 0.05f && Math.abs(combinedTargetWind) < 0.05f) {
-                windX = 0.0f;
-            }
+            float combined = Utilities.clamp(gyroWindImpulse + tiltWindTarget, 38f, -38f);
+            windX += (combined - windX) * Math.min(1f, dt * 8.0f);
+            if (Math.abs(windX) < 0.05f && Math.abs(combined) < 0.05f) windX = 0f;
         } else {
-            windX += (0.0f - windX) * Math.min(1.0f, dt * 6.0f);
+            windX += (0f - windX) * Math.min(1f, dt * 6.0f);
         }
-
         SnowflakesEffect.setReactivePhysics(speedFactor, densityBoost, windX);
 
-        // Track overall snow maturity (~1-3 minutes: 0.0 -> 1.0 over ~135s)
-        globalSnowMaturity = Math.min(1.0f, globalSnowMaturity + dt * (1.0f / 135.0f) * (1.0f + densityBoost * 0.65f));
-
-        // Gentle relaxation smoothing between adjacent composer snow bins so snowbank looks plush
+        // Very gentle settling relaxation across the 48 snow bins
         for (int i = 1; i < COMPOSER_BINS - 1; i++) {
-            float avg = (composerBins[i - 1] + composerBins[i] + composerBins[i + 1]) / 3.0f;
-            composerBins[i] += (avg - composerBins[i]) * Math.min(0.25f, dt * 1.4f);
+            float avg = (composerBins[i - 1] + composerBins[i] + composerBins[i + 1]) / 3f;
+            composerBins[i] += (avg - composerBins[i]) * Math.min(0.18f, dt * 0.8f);
         }
+    }
 
+    /** Second-order spring integrator for buttery, non-robotic skeletal animation. */
+    private static float spring(float cur, float target, float[] velOut, int idx, float stiffness, float damping, float dt) {
+        float acc = (target - cur) * stiffness - velOut[idx] * damping;
+        velOut[idx] += acc * dt;
+        return cur + velOut[idx] * dt;
+    }
+
+    private void updateSnowmanKinematics(float dt, long now, int w, int h, float topClip) {
         if (!snowmanPresent) {
             if (now >= snowmanRespawnAtMs && snowmanRespawnAtMs > 0L) {
-                snowmanPresent = true;
-                snowmanFlung = false;
-                snowmanSpawnScale = 0.06f;
-                snowmanX = anchorX;
-                snowmanY = anchorY;
-                snowmanRotationDeg = 0.0f;
-                behaviorState = BEHAVIOR_WATCH_USER;
-                behaviorTimerSec = 3.8f;
-                targetBodyYaw = 0.0f;
-                targetHeadYaw = 0.0f;
-                targetHeadPitch = 0.05f;
-                spawnSnowBurst(anchorX, anchorY - AndroidUtilities.dp(16), 14, 0.65f);
+                snowmanPresent = true; snowmanFlung = false; snowmanSpawnScale = 0.06f;
+                snowmanX = anchorX; snowmanY = anchorY; snowmanVy = 0f; snowmanRotDeg = 0f;
+                snowState = STATE_WATCH_USER; snowStateTimer = 3.5f;
+                spawnParticle(anchorX, anchorY - AndroidUtilities.dp(16), 14, 0.65f, Color.WHITE);
             }
             return;
         }
-
-        if (snowmanX == 0.0f && snowmanY == 0.0f) {
-            snowmanX = anchorX;
-            snowmanY = anchorY;
-        }
-        snowmanSpawnScale += (1.0f - snowmanSpawnScale) * Math.min(1.0f, dt * 5.5f);
+        if (snowmanX == 0f && snowmanY == 0f) { snowmanX = anchorX; snowmanY = anchorY; }
+        snowmanSpawnScale += (1f - snowmanSpawnScale) * Math.min(1f, dt * 5.2f);
 
         if (snowmanFlung) {
             snowmanX += flingVx * dt;
             snowmanY += flingVy * dt;
             flingVy += AndroidUtilities.dp(900) * dt;
-            snowmanRotationDeg += flingSpinDegPerSec * dt;
+            snowmanRotDeg += flingSpin * dt;
             if (snowmanX < -AndroidUtilities.dp(120) || snowmanX > w + AndroidUtilities.dp(120)
                     || snowmanY < -AndroidUtilities.dp(140) || snowmanY > h + AndroidUtilities.dp(140)) {
-                snowmanPresent = false;
-                snowmanFlung = false;
+                snowmanPresent = false; snowmanFlung = false;
             }
             return;
         }
 
-        if (!draggingSnowman) {
-            snowmanX += (anchorX - snowmanX) * Math.min(1.0f, dt * 11.0f);
-            snowmanY += (anchorY - snowmanY) * Math.min(1.0f, dt * 13.0f);
-            snowmanRotationDeg += (0.0f - snowmanRotationDeg) * Math.min(1.0f, dt * 9.0f);
-        }
-
-        // Hop physics
-        if (Math.abs(hopOffsetPx) > 0.2f || Math.abs(hopVelocityPx) > 0.2f) {
-            hopOffsetPx += hopVelocityPx * dt;
-            hopVelocityPx += AndroidUtilities.dp(540) * dt;
-            if (hopOffsetPx > 0.0f) {
-                hopOffsetPx = 0.0f;
-                hopVelocityPx = 0.0f;
-            }
-        }
-
-        // Blink timer
-        nextBlinkSec -= dt;
-        if (nextBlinkSec <= 0.0f) {
-            blinkProgress = 1.0f;
-            nextBlinkSec = 2.3f + rng.nextFloat() * 3.8f;
-        }
-        if (blinkProgress > 0.0f) {
-            blinkProgress = Math.max(0.0f, blinkProgress - dt * 6.8f);
-        }
-
-        // Snowball throw animation progression
-        if (behaviorState == BEHAVIOR_THROW_SNOWBALL) {
-            throwAnimProgress += dt * 1.45f;
-            if (!throwReleased && throwAnimProgress >= 0.48f) {
-                throwReleased = true;
-                launchSnowballProjectile(w, h, topClip);
-            }
-            if (throwAnimProgress >= 1.15f) {
-                behaviorState = BEHAVIOR_WATCH_USER;
-                behaviorTimerSec = 2.6f;
-                targetBodyYaw = 0.0f;
-                targetHeadYaw = 0.0f;
-                targetHeadPitch = 0.05f;
-                targetHeadRollDeg = 6.0f;
-            }
-        } else if (!draggingSnowman) {
-            // Autonomous playful snowball throw timer
-            nextAutoThrowSec -= dt;
-            if (nextAutoThrowSec <= 0.0f && !ballActive && globalSnowMaturity > 0.08f) {
-                nextAutoThrowSec = 13.0f + rng.nextFloat() * 12.0f;
-                startSnowballThrow(rng.nextInt(100) < 55);
+        if (activeDrag != DRAG_SNOWMAN) {
+            snowmanX += (anchorX - snowmanX) * Math.min(1f, dt * 8.5f);
+            // Real gravity drop when snow under the snowman is shoveled away!
+            if (snowmanY < anchorY - AndroidUtilities.dp(1.5f)) {
+                snowmanVy += AndroidUtilities.dp(680) * dt;
+                snowmanY += snowmanVy * dt;
+                if (snowmanY >= anchorY) {
+                    snowmanY = anchorY;
+                    if (snowmanVy > AndroidUtilities.dp(90)) {
+                        squashY = 0.84f;
+                        spawnParticle(snowmanX, snowmanY, 6, 0.35f, Color.WHITE);
+                    }
+                    snowmanVy = 0f;
+                }
             } else {
-                behaviorTimerSec -= dt;
-                if (behaviorTimerSec <= 0.0f) {
+                snowmanY += (anchorY - snowmanY) * Math.min(1f, dt * 11f);
+                snowmanVy = 0f;
+            }
+            snowmanRotDeg += (0f - snowmanRotDeg) * Math.min(1f, dt * 9f);
+        }
+
+        // Hop & squash-and-stretch spring
+        if (Math.abs(hopY) > 0.2f || Math.abs(hopVel) > 0.2f) {
+            hopY += hopVel * dt;
+            hopVel += AndroidUtilities.dp(560) * dt;
+            if (hopY > 0f) {
+                hopY = 0f; hopVel = 0f;
+                squashY = 0.87f;
+            }
+        }
+        float[] sv = {squashVel};
+        squashY = spring(squashY, 1.0f, sv, 0, 140f, 13f, dt);
+        squashVel = sv[0];
+
+        // Natural blink & occasional double-blink
+        nextBlinkSec -= dt;
+        if (nextBlinkSec <= 0f) {
+            blinkVal = 1.0f;
+            if (pendingDoubleBlinks > 0) {
+                pendingDoubleBlinks--;
+                nextBlinkSec = 0.22f;
+            } else {
+                pendingDoubleBlinks = rng.nextInt(4) == 0 ? 1 : 0;
+                nextBlinkSec = 2.6f + rng.nextFloat() * 4.5f;
+            }
+        }
+        if (blinkVal > 0f) blinkVal = Math.max(0f, blinkVal - dt * 7.5f);
+
+        // Non-repeating organic multi-octave drift (incommensurate frequencies!)
+        float orgA = (float) Math.sin(clockSec * 0.43f) * 0.5f + (float) Math.sin(clockSec * 1.13f + 1.4f) * 0.5f;
+        float orgB = (float) Math.sin(clockSec * 0.71f + 2.1f) * 0.5f + (float) Math.sin(clockSec * 1.67f) * 0.5f;
+
+        // Target arm angles (smoothly spring-interpolated — ZERO jumps!)
+        float tShL = -150f + orgA * 10f;
+        float tElL = -170f + orgB * 14f;
+        float tShR = -30f - orgA * 9f;
+        float tElR = -10f - orgB * 12f;
+
+        if (snowState == STATE_THROW_BALL) {
+            throwProg += dt * 1.38f;
+            if (throwProg < 0.50f) {
+                float p = throwProg / 0.50f;
+                tShR = 22f - p * 105f;
+                tElR = tShR - 36f;
+            } else {
+                if (!throwReleased) {
+                    throwReleased = true;
+                    launchSnowballProjectile(w, topClip);
+                }
+                float p = Math.min(1f, (throwProg - 0.50f) / 0.36f);
+                tShR = -83f - p * 44f;
+                tElR = tShR - 18f;
+            }
+            if (throwProg >= 1.18f) {
+                snowState = STATE_WATCH_USER;
+                snowStateTimer = 2.6f + rng.nextFloat() * 2.2f;
+                tBodyYaw = 0f; tHeadYaw = 0f; tHeadPitch = 0.04f; tHeadRoll = 4f;
+            }
+        } else if (activeDrag != DRAG_SNOWMAN) {
+            nextAutoThrowSec -= dt;
+            if (nextAutoThrowSec <= 0f && !ballActive && clockSec > 9f) {
+                nextAutoThrowSec = 18f + rng.nextFloat() * 14f;
+                int r = rng.nextInt(100);
+                startSnowballThrow(isPonyEnabled() && r < 30 ? 2 : (r < 65 ? 0 : 1));
+            } else {
+                snowStateTimer -= dt;
+                if (snowStateTimer <= 0f) {
                     int roll = rng.nextInt(100);
-                    if (roll < 42) {
-                        // Watch YOU dead-center
-                        behaviorState = BEHAVIOR_WATCH_USER;
-                        behaviorTimerSec = 3.4f + rng.nextFloat() * 2.6f;
-                        targetBodyYaw = 0.0f;
-                        targetHeadYaw = 0.0f;
-                        targetHeadPitch = 0.06f;
-                        targetHeadRollDeg = (rng.nextBoolean() ? 1.0f : -1.0f) * (5.0f + rng.nextFloat() * 5.0f);
-                    } else if (roll < 78) {
-                        // Read messages up in chat
-                        behaviorState = BEHAVIOR_READ_CHAT;
-                        behaviorTimerSec = 2.5f + rng.nextFloat() * 2.4f;
-                        targetHeadYaw = -0.68f + rng.nextFloat() * 1.15f;
-                        targetBodyYaw = targetHeadYaw * 0.56f;
-                        targetHeadPitch = -0.28f - rng.nextFloat() * 0.34f;
-                        targetHeadRollDeg = targetHeadYaw * 6.0f;
+                    if (isPonyEnabled() && roll < 24) {
+                        snowState = STATE_WATCH_PONY;
+                        snowStateTimer = 3.2f + rng.nextFloat() * 2.6f;
+                        float dir = ponyX < snowmanX ? -0.58f : 0.58f;
+                        tBodyYaw = dir * 0.65f; tHeadYaw = dir; tHeadPitch = 0.02f; tHeadRoll = dir * 7f;
+                    } else if (roll < 56) {
+                        snowState = STATE_WATCH_USER;
+                        snowStateTimer = 3.8f + rng.nextFloat() * 3.4f;
+                        tBodyYaw = orgA * 0.08f; tHeadYaw = 0f; tHeadPitch = 0.05f;
+                        tHeadRoll = (rng.nextBoolean() ? 1f : -1f) * (3.5f + rng.nextFloat() * 5.5f);
+                    } else if (roll < 82) {
+                        snowState = STATE_READ_CHAT;
+                        snowStateTimer = 2.8f + rng.nextFloat() * 2.8f;
+                        tHeadYaw = -0.7f + rng.nextFloat() * 1.25f;
+                        tBodyYaw = tHeadYaw * 0.5f;
+                        tHeadPitch = -0.26f - rng.nextFloat() * 0.34f;
+                        tHeadRoll = tHeadYaw * 5.5f;
                     } else {
-                        behaviorState = BEHAVIOR_IDLE_SWAY;
-                        behaviorTimerSec = 2.0f + rng.nextFloat() * 2.2f;
-                        targetBodyYaw = (rng.nextFloat() - 0.5f) * 0.45f;
-                        targetHeadYaw = targetBodyYaw + (rng.nextFloat() - 0.5f) * 0.35f;
-                        targetHeadPitch = -0.04f;
-                        targetHeadRollDeg = 0.0f;
-                        if (rng.nextInt(3) == 0) {
-                            hopVelocityPx = -AndroidUtilities.dp(80);
-                        }
+                        snowState = STATE_IDLE;
+                        snowStateTimer = 2.6f + rng.nextFloat() * 3.0f;
+                        tBodyYaw = (rng.nextFloat() - 0.5f) * 0.4f;
+                        tHeadYaw = tBodyYaw + (rng.nextFloat() - 0.5f) * 0.35f;
+                        tHeadPitch = -0.04f; tHeadRoll = 0f;
                     }
                 }
             }
         }
 
-        float desiredHeadYaw = targetHeadYaw;
-        if (behaviorState == BEHAVIOR_WATCH_USER) {
-            desiredHeadYaw = Utilities.clamp(subtlePupilTiltX * 0.28f, 0.30f, -0.30f);
-        } else if (Math.abs(windX) > 6.0f) {
-            desiredHeadYaw = Utilities.clamp(targetHeadYaw + (windX / 48.0f), 0.92f, -0.92f);
+        if (activeDrag == DRAG_SNOWMAN) {
+            tShL = -165f + (float) Math.sin(clockSec * 14f) * 26f;
+            tElL = -130f + (float) Math.sin(clockSec * 16f) * 28f;
+            tShR = -15f - (float) Math.sin(clockSec * 15f) * 26f;
+            tElR = -50f - (float) Math.sin(clockSec * 17f) * 28f;
+        } else if (musicPlayingNow) {
+            float beat = (float) Math.sin(clockSec * 6.4f) * 22f;
+            tShL = -132f + beat * 0.55f; tElL = -114f + beat;
+            tShR = -48f - beat * 0.55f; tElR = -66f - beat;
+        } else if (snowState == STATE_WATCH_USER) {
+            // Subtle slow wave instead of frantic looping
+            float wv = (float) Math.sin(clockSec * 3.2f) * 16f + (float) Math.sin(clockSec * 1.1f) * 6f;
+            tShR = -52f + wv * 0.45f; tElR = -70f + wv;
+        } else if (snowState == STATE_READ_CHAT) {
+            tShL = -132f + headPitch * 24f; tElL = tShL - 26f;
         }
 
-        bodyYaw += (targetBodyYaw - bodyYaw) * Math.min(1.0f, dt * 4.0f);
-        headYaw += (desiredHeadYaw - headYaw) * Math.min(1.0f, dt * 5.4f);
-        headPitch += (targetHeadPitch - headPitch) * Math.min(1.0f, dt * 5.0f);
-        headRollDeg += (targetHeadRollDeg - headRollDeg) * Math.min(1.0f, dt * 4.6f);
+        float desiredHeadYaw = snowState == STATE_WATCH_USER
+                ? Utilities.clamp(subtlePupilTiltX * 0.28f + orgA * 0.08f, 0.30f, -0.30f)
+                : Utilities.clamp(tHeadYaw + (Math.abs(windX) > 6f ? windX / 48f : 0f), 0.90f, -0.90f);
+
+        float[] v = {bodyYawVel, headYawVel, headPitchVel, headRollVel, shLVel, elLVel, shRVel, elRVel};
+        bodyYaw   = spring(bodyYaw, tBodyYaw, v, 0, 56f, 11f, dt);
+        headYaw   = spring(headYaw, desiredHeadYaw, v, 1, 72f, 12f, dt);
+        headPitch = spring(headPitch, tHeadPitch + orgB * 0.05f, v, 2, 68f, 12f, dt);
+        headRoll  = spring(headRoll, tHeadRoll + orgA * 2.2f, v, 3, 64f, 11f, dt);
+        shL       = spring(shL, tShL, v, 4, 82f, 11.5f, dt);
+        elL       = spring(elL, tElL, v, 5, 76f, 11.0f, dt);
+        shR       = spring(shR, tShR, v, 6, 82f, 11.5f, dt);
+        elR       = spring(elR, tElR, v, 7, 76f, 11.0f, dt);
+        bodyYawVel = v[0]; headYawVel = v[1]; headPitchVel = v[2]; headRollVel = v[3];
+        shLVel = v[4]; elLVel = v[5]; shRVel = v[6]; elRVel = v[7];
+    }
+
+    private void updatePonyCompanion(float dt, int w, int h, float topClip) {
+        if (ponyX == 0f && ponyY == 0f) { ponyX = ponyAnchorX; ponyY = ponyAnchorY; }
+        ponyMagicGlow = Math.max(0.28f, ponyMagicGlow - dt * 0.45f);
+        if (ponySpeechLife > 0f) ponySpeechLife = Math.max(0f, ponySpeechLife - dt);
+
+        PonyCompanionData.PonyProfile p = PonyCompanionData.getProfile(Settings.getActivePonyId());
+        if (activeDrag != DRAG_PONY) {
+            if (customPonyNormX < 0f) {
+                ponyWanderTimer -= dt;
+                if (ponyWanderTimer <= 0f) {
+                    ponyWanderTimer = 4.2f + rng.nextFloat() * 5.0f;
+                    float range = Math.max(AndroidUtilities.dp(48), w - AndroidUtilities.dp(175));
+                    ponyTargetOffsetX = rng.nextFloat() * range * 0.65f;
+                }
+            }
+            float dx = ponyAnchorX - ponyX;
+            if (Math.abs(dx) > AndroidUtilities.dp(3)) {
+                ponyFacing = dx > 0f ? 1f : -1f;
+                float move = Math.signum(dx) * Math.min(Math.abs(dx), AndroidUtilities.dp(46) * dt);
+                ponyX += move;
+                ponyWalkAmt = Math.min(1f, ponyWalkAmt + dt * 4f);
+                ponyWalkPhase += dt * (p.hasWings ? 6.0f : 7.5f);
+            } else {
+                ponyWalkAmt = Math.max(0f, ponyWalkAmt - dt * 3.5f);
+            }
+            ponyY += (ponyAnchorY - ponyY) * Math.min(1f, dt * 8.5f);
+        } else {
+            ponyWalkPhase += dt * 11f;
+            ponyWalkAmt = 1f;
+        }
+
+        if (Math.abs(ponyHopY) > 0.2f || Math.abs(ponyHopVel) > 0.2f) {
+            ponyHopY += ponyHopVel * dt;
+            ponyHopVel += AndroidUtilities.dp(560) * dt;
+            if (ponyHopY > 0f) { ponyHopY = 0f; ponyHopVel = 0f; }
+        }
+
+        ponyWingDeg = p.hasWings
+                ? (float) Math.sin(clockSec * (ponyWalkAmt > 0.2f ? 9.5f : 3.4f)) * (ponyWalkAmt > 0.2f ? 26f : 12f)
+                : 0f;
+        ponyHeadPitch = (float) Math.sin(clockSec * 0.88f) * 4.5f;
+
+        ponyNextBlink -= dt;
+        if (ponyNextBlink <= 0f) { ponyBlink = 1f; ponyNextBlink = 2.9f + rng.nextFloat() * 4.2f; }
+        if (ponyBlink > 0f) ponyBlink = Math.max(0f, ponyBlink - dt * 7.2f);
+
+        // Occasional spontaneous friendly AI speech bubble
+        ponyNextSpeechSec -= dt;
+        if (ponyNextSpeechSec <= 0f && ponySpeechLife <= 0f) {
+            ponyNextSpeechSec = 24f + rng.nextFloat() * 20f;
+            String ctxKey = musicPlayingNow ? "music" : (ponySnowHead > 0.25f ? "snow" : "time");
+            sayAsPony(PonyCompanionData.pickContextualLine(p, ctxKey), 3.8f);
+        }
     }
 
     private void drawMessageBubbleSnowCaps(Canvas canvas, int viewW, float topClip) {
-        if (visBubbleCount == 0 || bubbleSnowMap.isEmpty()) {
-            return;
-        }
+        if (visBubbleCount == 0 || bubbleSnowMap.isEmpty()) return;
         int baseSnow = ColorUtils.blendARGB(Color.WHITE, Theme.getColor(Theme.key_windowBackgroundWhite), 0.05f);
         int frostShadow = ColorUtils.blendARGB(Color.rgb(172, 200, 228), Theme.getColor(Theme.key_windowBackgroundWhiteBlueText), 0.18f);
 
         int save = canvas.save();
         canvas.clipRect(0, topClip, viewW, composerTopY);
-
         for (int i = 0; i < visBubbleCount; i++) {
             Float depthObj = bubbleSnowMap.get(visMsgId[i]);
-            if (depthObj == null || depthObj.floatValue() <= 0.015f) {
-                continue;
-            }
-            float depth = depthObj.floatValue(); // 0 .. 1.0 over 1-3 minutes
-            float bLeft = visLeft[i];
-            float bRight = visRight[i];
-            float bTop = visTop[i];
+            if (depthObj == null || depthObj.floatValue() <= 0.015f) continue;
+            float depth = depthObj.floatValue();
+            float thickness = AndroidUtilities.dpf2(1.4f + 13.0f * depth);
+            int alpha = (int) (242 * Utilities.clamp(depth * 2.2f, 1f, 0f));
 
-            // Plush snow mound sitting strictly ABOVE the bubble's top rim (never covering message text!)
-            float thickness = AndroidUtilities.dpf2(1.4f + 12.6f * depth);
-            int alpha = (int) (242 * Utilities.clamp(depth * 2.2f, 1.0f, 0.0f));
-
-            buildOrganicBubbleSnowPath(driftPath, bLeft, bRight, bTop, thickness, visMsgId[i]);
-
-            snowShadowPaint.setColor(ColorUtils.setAlphaComponent(frostShadow, (int) (alpha * 0.50f)));
+            buildBubbleSnowPath(driftPath, visLeft[i], visRight[i], visTop[i], thickness, visMsgId[i]);
+            snowShadowPaint.setColor(ColorUtils.setAlphaComponent(frostShadow, (int) (alpha * 0.5f)));
             canvas.save();
             canvas.translate(0, AndroidUtilities.dpf2(1.4f));
             canvas.drawPath(driftPath, snowShadowPaint);
@@ -1273,80 +1412,63 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         canvas.restoreToCount(save);
     }
 
-    private void buildOrganicBubbleSnowPath(Path out, float left, float right, float topRimY, float thickness, int seed) {
+    private void buildBubbleSnowPath(Path out, float left, float right, float topRimY, float thickness, int seed) {
         out.reset();
         float span = right - left;
         int humps = Math.max(2, Math.min(6, (int) (span / AndroidUtilities.dp(46))));
         float step = span / humps;
-        // Bottom edge hugs the exact top rim (+1.8dp max overlap) so message text inside is NEVER obscured!
         float baseEdgeY = topRimY + AndroidUtilities.dpf2(1.6f);
-
         out.moveTo(left, baseEdgeY);
         for (int h = 0; h < humps; h++) {
             float x0 = left + h * step;
             float x1 = x0 + step;
-            float xm = (x0 + x1) * 0.5f;
             float wave = 0.68f + 0.38f * (float) Math.sin((seed * 1.37f) + h * 2.25f);
-            float crestY = topRimY - thickness * wave;
-            out.quadTo(xm, crestY, x1, topRimY - thickness * 0.24f);
+            out.quadTo((x0 + x1) * 0.5f, topRimY - thickness * wave, x1, topRimY - thickness * 0.24f);
         }
-        out.quadTo(right + AndroidUtilities.dpf2(1.5f), baseEdgeY, right - AndroidUtilities.dpf2(2.0f), baseEdgeY);
+        out.quadTo(right + AndroidUtilities.dpf2(1.5f), baseEdgeY, right - AndroidUtilities.dpf2(2f), baseEdgeY);
         out.lineTo(left, baseEdgeY);
         out.close();
     }
 
     private void drawComposerSnowbank(Canvas canvas) {
-        float maxBin = 0.0f;
-        for (int i = 0; i < COMPOSER_BINS; i++) {
-            if (composerBins[i] > maxBin) {
-                maxBin = composerBins[i];
-            }
-        }
-        if (maxBin <= 0.012f) {
-            return;
-        }
-        float span = Math.max(1.0f, composerRightX - composerLeftX);
+        float maxBin = 0f;
+        for (int i = 0; i < COMPOSER_BINS; i++) if (composerBins[i] > maxBin) maxBin = composerBins[i];
+        if (maxBin <= 0.01f) return;
+
+        float span = Math.max(1f, composerRightX - composerLeftX);
         float step = span / (COMPOSER_BINS - 1);
         float maxSnowPx = AndroidUtilities.dpf2(25.0f);
         float baseLineY = composerTopY + AndroidUtilities.dpf2(3.0f);
 
         driftPath.reset();
         highlightPath.reset();
-
-        float firstX = composerLeftX;
-        float firstY = composerTopY - composerBins[0] * maxSnowPx;
-        driftPath.moveTo(firstX, baseLineY);
-        driftPath.lineTo(firstX, firstY);
-        highlightPath.moveTo(firstX, firstY);
+        float yStart = composerTopY - composerBins[0] * maxSnowPx;
+        driftPath.moveTo(composerLeftX, baseLineY);
+        driftPath.lineTo(composerLeftX, yStart);
+        highlightPath.moveTo(composerLeftX, yStart);
 
         for (int i = 0; i < COMPOSER_BINS - 1; i++) {
             float x0 = composerLeftX + i * step;
             float y0 = composerTopY - composerBins[i] * maxSnowPx;
             float x1 = composerLeftX + (i + 1) * step;
             float y1 = composerTopY - composerBins[i + 1] * maxSnowPx;
-            float mx = (x0 + x1) * 0.5f;
-            float my = (y0 + y1) * 0.5f;
-            driftPath.quadTo(x0, y0, mx, my);
-            highlightPath.quadTo(x0, y0, mx, my);
+            driftPath.quadTo(x0, y0, (x0 + x1) * 0.5f, (y0 + y1) * 0.5f);
+            highlightPath.quadTo(x0, y0, (x0 + x1) * 0.5f, (y0 + y1) * 0.5f);
         }
-        float lastX = composerRightX;
-        float lastY = composerTopY - composerBins[COMPOSER_BINS - 1] * maxSnowPx;
-        driftPath.lineTo(lastX, lastY);
-        driftPath.lineTo(lastX, baseLineY);
+        float yEnd = composerTopY - composerBins[COMPOSER_BINS - 1] * maxSnowPx;
+        driftPath.lineTo(composerRightX, yEnd);
+        driftPath.lineTo(composerRightX, baseLineY);
         driftPath.close();
-        highlightPath.lineTo(lastX, lastY);
+        highlightPath.lineTo(composerRightX, yEnd);
 
-        int alpha = (int) (244 * Utilities.clamp(maxBin * 3.0f, 1.0f, 0.0f));
-        int snowTopColor = Color.rgb(252, 254, 255);
-        int snowBaseShade = Color.rgb(206, 224, 242);
-
-        snowShadowPaint.setColor(ColorUtils.setAlphaComponent(snowBaseShade, (int) (alpha * 0.65f)));
+        int alpha = (int) (244 * Utilities.clamp(maxBin * 3.0f, 1f, 0f));
+        snowShadowPaint.setColor(ColorUtils.setAlphaComponent(Color.rgb(202, 222, 242), (int) (alpha * 0.65f)));
         canvas.save();
         canvas.translate(0, AndroidUtilities.dpf2(2.0f));
         canvas.drawPath(driftPath, snowShadowPaint);
         canvas.restore();
 
-        snowFillPaint.setColor(ColorUtils.setAlphaComponent(snowTopColor, alpha));
+        snowFillPaint.setColor(ColorUtils.setAlphaComponent(Color.rgb(252, 254, 255), alpha));
         canvas.drawPath(driftPath, snowFillPaint);
 
         snowHighlightPaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, alpha));
@@ -1360,74 +1482,60 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
         int save = canvas.save();
         canvas.clipRect(0, topClip, w, h);
-
-        float lateralPxPerSec = windX * AndroidUtilities.dpf2(8.8f);
+        float lat = windX * AndroidUtilities.dpf2(8.8f);
         for (int i = 0; i < activeCount; i++) {
             float prevY = flakeY[i];
             flakePhase[i] += dt * (1.5f + (i % 4) * 0.35f);
-            float sway = (float) Math.sin(flakePhase[i]) * AndroidUtilities.dpf2(10.0f);
-            flakeX[i] += (sway + lateralPxPerSec) * dt;
+            flakeX[i] += ((float) Math.sin(flakePhase[i]) * AndroidUtilities.dpf2(10f) + lat) * dt;
             flakeY[i] += flakeSpeed[i] * speedFactor * dt;
 
-            if (flakeX[i] < -AndroidUtilities.dp(12)) {
-                flakeX[i] += w + AndroidUtilities.dp(24);
-            } else if (flakeX[i] > w + AndroidUtilities.dp(12)) {
-                flakeX[i] -= w + AndroidUtilities.dp(24);
-            }
+            if (flakeX[i] < -AndroidUtilities.dp(12)) flakeX[i] += w + AndroidUtilities.dp(24);
+            else if (flakeX[i] > w + AndroidUtilities.dp(12)) flakeX[i] -= w + AndroidUtilities.dp(24);
 
-            // 1. Check flake-by-flake landing on visible message bubble top rims!
             boolean landed = false;
             if (visBubbleCount > 0 && flakeY[i] > topClip + AndroidUtilities.dp(6)) {
                 for (int b = 0; b < visBubbleCount; b++) {
-                    if (prevY <= visTop[b] && flakeY[i] >= visTop[b]
-                            && flakeX[i] >= visLeft[b] && flakeX[i] <= visRight[b]) {
-                        // ~24% of flakes crossing a bubble top stick & grow that bubble's snowdrift
-                        if ((i + b) % 4 == 0) {
-                            depositBubbleSnow(visMsgId[b], 0.022f);
-                            landed = true;
-                            break;
-                        }
+                    if (prevY <= visTop[b] && flakeY[i] >= visTop[b] && flakeX[i] >= visLeft[b] && flakeX[i] <= visRight[b]) {
+                        if ((i + b) % 4 == 0) { depositBubbleSnow(visMsgId[b], 0.022f); landed = true; break; }
                     }
                 }
             }
-
-            // 1.5 Check flake-by-flake landing directly ON TOP of the Snowman's hat & shoulders ("karlar uzerine konsun")!
-            if (!landed && snowmanPresent && !snowmanFlung) {
-                float hatTopY = snowmanY + hopOffsetPx - AndroidUtilities.dp(72);
-                float shoulderY = snowmanY + hopOffsetPx - AndroidUtilities.dp(42);
-                if (Math.abs(flakeX[i] - snowmanX) < AndroidUtilities.dp(15)
-                        && prevY <= hatTopY + AndroidUtilities.dp(4) && flakeY[i] >= hatTopY - AndroidUtilities.dp(2)) {
-                    snowmanHatSnow = Math.min(1.0f, snowmanHatSnow + 0.055f);
-                    spawnSnowBurst(flakeX[i], hatTopY, 2, 0.25f);
-                    landed = true;
-                } else if (Math.abs(flakeX[i] - snowmanX) < AndroidUtilities.dp(22)
-                        && prevY <= shoulderY + AndroidUtilities.dp(4) && flakeY[i] >= shoulderY - AndroidUtilities.dp(2)) {
-                    snowmanShoulderSnow = Math.min(1.0f, snowmanShoulderSnow + 0.045f);
-                    spawnSnowBurst(flakeX[i], shoulderY, 2, 0.22f);
-                    landed = true;
+            if (!landed && isSnowmanEnabled() && snowmanPresent && !snowmanFlung) {
+                float hatY = snowmanY + hopY - AndroidUtilities.dp(72);
+                float shY = snowmanY + hopY - AndroidUtilities.dp(42);
+                if (Math.abs(flakeX[i] - snowmanX) < AndroidUtilities.dp(15) && prevY <= hatY + AndroidUtilities.dp(4) && flakeY[i] >= hatY - AndroidUtilities.dp(2)) {
+                    snowmanHatSnow = Math.min(1f, snowmanHatSnow + 0.055f); landed = true;
+                } else if (Math.abs(flakeX[i] - snowmanX) < AndroidUtilities.dp(22) && prevY <= shY + AndroidUtilities.dp(4) && flakeY[i] >= shY - AndroidUtilities.dp(2)) {
+                    snowmanShoulderSnow = Math.min(1f, snowmanShoulderSnow + 0.045f); landed = true;
                 }
             }
-
-            // 2. Check flake-by-flake landing directly onto the "Mesaj yazin" composer bar!
+            if (!landed && isPonyEnabled() && ponyX > 0f) {
+                float py = ponyY + ponyHopY - AndroidUtilities.dp(50);
+                if (Math.abs(flakeX[i] - ponyX) < AndroidUtilities.dp(20) && prevY <= py + AndroidUtilities.dp(4) && flakeY[i] >= py - AndroidUtilities.dp(2)) {
+                    ponySnowHead = Math.min(1f, ponySnowHead + 0.05f); landed = true;
+                }
+            }
             if (!landed && flakeX[i] >= composerLeftX && flakeX[i] <= composerRightX) {
                 float surfaceY = composerTopY - sampleComposerSnowHeightPx(flakeX[i]);
                 if (prevY <= surfaceY + AndroidUtilities.dp(4) && flakeY[i] >= surfaceY) {
-                    // Calibrated so continuous snowfall builds a big 24dp snowbank in ~1-3 minutes!
-                    depositComposerSnowAt(flakeX[i], 0.0044f * (1.0f + densityBoost * 0.4f));
+                    depositComposerSnowAt(flakeX[i], 0.0052f * (1f + densityBoost * 0.45f));
                     landed = true;
                 }
             }
-
             if (landed || flakeY[i] > h + AndroidUtilities.dp(12)) {
                 resetFlake(i, w, h, topClip, false);
                 continue;
             }
-
             int a = (int) (255 * flakeAlpha[i]);
             if (flakeCrystal[i]) {
                 flakeLinePaint.setColor(ColorUtils.setAlphaComponent(flakeTint, a));
                 flakeLinePaint.setStrokeWidth(AndroidUtilities.dpf2(1.2f));
-                drawSixBranchCrystal(canvas, flakeX[i], flakeY[i], flakeSize[i], flakePhase[i] * 0.38f);
+                for (int b = 0; b < 3; b++) {
+                    double ang = flakePhase[i] * 0.38f + b * (Math.PI / 3.0);
+                    float dx = (float) Math.cos(ang) * flakeSize[i];
+                    float dy = (float) Math.sin(ang) * flakeSize[i];
+                    canvas.drawLine(flakeX[i] - dx, flakeY[i] - dy, flakeX[i] + dx, flakeY[i] + dy, flakeLinePaint);
+                }
             } else {
                 snowFillPaint.setColor(ColorUtils.setAlphaComponent(flakeTint, a));
                 canvas.drawCircle(flakeX[i], flakeY[i], flakeSize[i], snowFillPaint);
@@ -1436,495 +1544,323 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         canvas.restoreToCount(save);
     }
 
-    private void drawSixBranchCrystal(Canvas canvas, float cx, float cy, float r, float rotRad) {
-        for (int b = 0; b < 3; b++) {
-            double ang = rotRad + b * (Math.PI / 3.0);
-            float dx = (float) Math.cos(ang) * r;
-            float dy = (float) Math.sin(ang) * r;
-            canvas.drawLine(cx - dx, cy - dy, cx + dx, cy + dy, flakeLinePaint);
+    private void drawShovelTrail(Canvas canvas, float dt) {
+        for (int i = 0; i < MAX_TRAIL_POINTS; i++) {
+            if (trailLife[i] <= 0.01f) continue;
+            trailLife[i] -= dt;
+            if (trailLife[i] <= 0f) continue;
+            float frac = trailLife[i] / 0.34f;
+            trailPaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, (int) (185 * frac)));
+            trailPaint.setStrokeWidth(AndroidUtilities.dpf2(14f * frac));
+            canvas.drawCircle(trailX[i], trailY[i], AndroidUtilities.dpf2(4.5f * frac), trailPaint);
         }
     }
 
-    private void drawLivingSnowmanAndBar(Canvas canvas) {
+    private void drawLivingSnowman(Canvas canvas) {
         float scale = snowmanSpawnScale;
-        if (scale <= 0.02f) {
-            return;
-        }
+        if (scale <= 0.02f) return;
 
-        int accentColor = Theme.getColor(Theme.key_featuredStickers_addButton);
-        int accentLight = ColorUtils.blendARGB(accentColor, Color.WHITE, 0.30f);
-        int accentDark = ColorUtils.blendARGB(accentColor, Color.BLACK, 0.30f);
-
+        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        int accentLight = ColorUtils.blendARGB(accent, Color.WHITE, 0.30f);
+        int accentDark = ColorUtils.blendARGB(accent, Color.BLACK, 0.30f);
         int snowBright = Color.rgb(254, 255, 255);
         int snowMid = Color.rgb(228, 240, 250);
         int snowShade = Color.rgb(174, 198, 222);
         int barkDark = Color.rgb(88, 54, 34);
         int barkLight = Color.rgb(138, 92, 60);
-        int coalColor = Color.rgb(28, 33, 40);
-        int carrotDark = Color.rgb(228, 96, 24);
-        int carrotLight = Color.rgb(255, 158, 56);
+        int coal = Color.rgb(28, 33, 40);
 
-        float breath = (float) Math.sin(phaseTime * (musicPlayingNow ? 7.8f : 2.6f));
-        float musicBobY = musicPlayingNow ? Math.abs((float) Math.sin(phaseTime * 6.4f)) * (-AndroidUtilities.dpf2(3.6f)) : 0.0f;
-        float swayX = draggingSnowman ? 0.0f : ((float) Math.sin(phaseTime * (musicPlayingNow ? 3.2f : 1.55f)) * AndroidUtilities.dpf2(musicPlayingNow ? 3.2f : 1.8f) + windX * AndroidUtilities.dpf2(0.16f));
-        float watchZoom = (behaviorState == BEHAVIOR_WATCH_USER && !draggingSnowman && !snowmanFlung) ? 1.06f : 1.0f;
+        float breath = (float) Math.sin(clockSec * 1.85f) * 0.65f + (float) Math.sin(clockSec * 0.77f) * 0.35f;
+        float musicBob = musicPlayingNow ? Math.abs((float) Math.sin(clockSec * 6.4f)) * (-AndroidUtilities.dpf2(3.6f)) : 0f;
+        float sxScale = scale * (2.0f - squashY);
+        float syScale = scale * squashY;
 
         canvas.save();
-        canvas.translate(snowmanX + swayX, snowmanY + hopOffsetPx + musicBobY);
-        canvas.rotate(snowmanRotationDeg);
-        canvas.scale(scale * watchZoom, scale * watchZoom);
+        canvas.translate(snowmanX + windX * AndroidUtilities.dpf2(0.14f), snowmanY + hopY + musicBob);
+        canvas.rotate(snowmanRotDeg);
+        canvas.scale(sxScale, syScale);
 
-        // Sleek translucent mini fling handle bar directly under snowman base
+        // Sleek mini handle bar
         if (!snowmanFlung) {
-            float barW = AndroidUtilities.dpf2(36.0f);
-            float barH = AndroidUtilities.dpf2(5.2f);
-            tmpRect.set(-barW * 0.5f, AndroidUtilities.dpf2(2.5f), barW * 0.5f, AndroidUtilities.dpf2(2.5f) + barH);
-            handlePaint.setColor(ColorUtils.setAlphaComponent(accentColor, draggingSnowman ? 245 : 175));
-            canvas.drawRoundRect(tmpRect, barH * 0.5f, barH * 0.5f, handlePaint);
+            tmpRect.set(-AndroidUtilities.dpf2(18f), AndroidUtilities.dpf2(2.5f), AndroidUtilities.dpf2(18f), AndroidUtilities.dpf2(7.7f));
+            handlePaint.setColor(ColorUtils.setAlphaComponent(accent, activeDrag == DRAG_SNOWMAN ? 245 : 175));
+            canvas.drawRoundRect(tmpRect, AndroidUtilities.dpf2(2.6f), AndroidUtilities.dpf2(2.6f), handlePaint);
             handlePaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, 220));
-            for (int d = -1; d <= 1; d++) {
-                canvas.drawCircle(d * AndroidUtilities.dpf2(5.5f), tmpRect.centerY(), AndroidUtilities.dpf2(1.1f), handlePaint);
-            }
+            for (int d = -1; d <= 1; d++) canvas.drawCircle(d * AndroidUtilities.dpf2(5.5f), tmpRect.centerY(), AndroidUtilities.dpf2(1.1f), handlePaint);
         }
 
-        // Ground contact shadow on composer/snowbank
+        // Shadow
         snowShadowPaint.setColor(Color.argb(64, 18, 36, 58));
-        tmpRect.set(-AndroidUtilities.dpf2(20.0f), -AndroidUtilities.dpf2(3.0f), AndroidUtilities.dpf2(20.0f), AndroidUtilities.dpf2(3.2f));
+        tmpRect.set(-AndroidUtilities.dpf2(20f), -AndroidUtilities.dpf2(3f), AndroidUtilities.dpf2(20f), AndroidUtilities.dpf2(3.2f));
         canvas.drawOval(tmpRect, snowShadowPaint);
 
-        // Studio-proportioned 3 snow spheres (~1.35x richer!)
         float rBottom = AndroidUtilities.dpf2(18.5f);
-        float cyBottom = -rBottom + AndroidUtilities.dpf2(2.0f);
-
-        float rMid = AndroidUtilities.dpf2(14.0f);
-        float cyMid = cyBottom - rBottom - rMid * 0.64f + breath * AndroidUtilities.dpf2(0.65f);
+        float cyBottom = -rBottom + AndroidUtilities.dpf2(2f);
+        float rMid = AndroidUtilities.dpf2(14f);
+        float cyMid = cyBottom - rBottom - rMid * 0.64f + breath * AndroidUtilities.dpf2(0.6f);
         float cxMid = bodyYaw * AndroidUtilities.dpf2(2.4f);
-
-        float rHead = AndroidUtilities.dpf2(11.0f);
-        float cyHead = cyMid - rMid - rHead * 0.64f + breath * AndroidUtilities.dpf2(1.05f);
+        float rHead = AndroidUtilities.dpf2(11f);
+        float cyHead = cyMid - rMid - rHead * 0.64f + breath * AndroidUtilities.dpf2(1.0f);
         float cxHead = cxMid + headYaw * AndroidUtilities.dpf2(2.8f);
 
-        // 1. Back twig arm pass
-        drawTwigArms(canvas, cxMid, cyMid, rMid, barkDark, barkLight, true);
+        // Back twig arm
+        boolean leftIsBack = bodyYaw > 0.05f;
+        if (leftIsBack) drawTwig(canvas, cxMid - rMid * 0.86f, cyMid - rMid * 0.22f, shL, elL, barkDark, barkLight, false, isNightHours && activeDrag != DRAG_SNOWMAN);
+        else if (Math.abs(bodyYaw) > 0.05f) drawTwig(canvas, cxMid + rMid * 0.86f, cyMid - rMid * 0.22f, shR, elR, barkDark, barkLight, snowState == STATE_THROW_BALL && throwProg < 0.5f, false);
 
-        // 2. Bottom snow sphere + ambient occlusion shadow under torso
-        drawShadedSnowSphere(canvas, 0.0f, cyBottom, rBottom, snowBright, snowMid, snowShade);
-        snowShadowPaint.setColor(Color.argb(46, 118, 152, 188));
-        tmpRect.set(cxMid - rMid * 0.78f, cyMid + rMid * 0.52f, cxMid + rMid * 0.78f, cyMid + rMid * 1.15f);
-        canvas.drawOval(tmpRect, snowShadowPaint);
+        // Bottom & middle snow spheres
+        drawShadedSphere(canvas, 0f, cyBottom, rBottom, snowBright, snowMid, snowShade);
+        drawShadedSphere(canvas, cxMid, cyMid, rMid, snowBright, snowMid, snowShade);
 
-        // 3. Torso snow sphere + real snow resting on shoulders + 2.5D rotating coal buttons
-        drawShadedSnowSphere(canvas, cxMid, cyMid, rMid, snowBright, snowMid, snowShade);
         if (snowmanShoulderSnow > 0.04f) {
-            int sAlpha = (int) (245 * Math.min(1.0f, snowmanShoulderSnow * 1.4f));
             float sThick = AndroidUtilities.dpf2(1.4f + 3.8f * snowmanShoulderSnow);
-            snowFillPaint.setColor(ColorUtils.setAlphaComponent(snowBright, sAlpha));
+            snowFillPaint.setColor(ColorUtils.setAlphaComponent(snowBright, (int) (244 * Math.min(1f, snowmanShoulderSnow * 1.4f))));
             tmpRect.set(cxMid - rMid * 0.96f, cyMid - rMid * 0.56f - sThick * 0.5f, cxMid - rMid * 0.34f, cyMid - rMid * 0.14f + sThick * 0.5f);
             canvas.drawOval(tmpRect, snowFillPaint);
             tmpRect.set(cxMid + rMid * 0.34f, cyMid - rMid * 0.56f - sThick * 0.5f, cxMid + rMid * 0.96f, cyMid - rMid * 0.14f + sThick * 0.5f);
             canvas.drawOval(tmpRect, snowFillPaint);
         }
-        float torsoShiftX = (float) Math.sin(bodyYaw * 0.92f) * (rMid * 0.52f);
-        drawCoalButton(canvas, cxMid + torsoShiftX, cyMid - AndroidUtilities.dpf2(3.0f), AndroidUtilities.dpf2(1.85f), coalColor);
-        drawCoalButton(canvas, cxMid + torsoShiftX * 0.92f, cyMid + AndroidUtilities.dpf2(3.2f), AndroidUtilities.dpf2(1.85f), coalColor);
-        drawCoalButton(canvas, torsoShiftX * 0.68f, cyBottom - AndroidUtilities.dpf2(4.0f), AndroidUtilities.dpf2(1.95f), coalColor);
 
-        // 4. Front twig arm pass (including snowball in hand during wind-up!)
-        drawTwigArms(canvas, cxMid, cyMid, rMid, barkDark, barkLight, false);
+        // Coal buttons
+        float torsoShift = (float) Math.sin(bodyYaw * 0.92f) * (rMid * 0.52f);
+        drawCoal(canvas, cxMid + torsoShift, cyMid - AndroidUtilities.dpf2(3f), AndroidUtilities.dpf2(1.85f), coal);
+        drawCoal(canvas, cxMid + torsoShift * 0.92f, cyMid + AndroidUtilities.dpf2(3.2f), AndroidUtilities.dpf2(1.85f), coal);
+        drawCoal(canvas, torsoShift * 0.68f, cyBottom - AndroidUtilities.dpf2(4f), AndroidUtilities.dpf2(1.95f), coal);
 
-        // 5. Detailed knitted scarf with stripe bands & fluttering tail
+        // Front twig arm(s)
+        if (!leftIsBack) drawTwig(canvas, cxMid - rMid * 0.86f, cyMid - rMid * 0.22f, shL, elL, barkDark, barkLight, false, isNightHours && activeDrag != DRAG_SNOWMAN);
+        if (leftIsBack || Math.abs(bodyYaw) <= 0.05f) drawTwig(canvas, cxMid + rMid * 0.86f, cyMid - rMid * 0.22f, shR, elR, barkDark, barkLight, snowState == STATE_THROW_BALL && throwProg < 0.5f, false);
+
+        // Scarf
         float neckY = (cyMid - rMid * 0.72f + cyHead + rHead * 0.72f) * 0.5f;
-        scarfPaint.setColor(accentColor);
-        tmpRect.set(cxMid - rMid * 0.90f, neckY - AndroidUtilities.dpf2(3.3f), cxMid + rMid * 0.90f, neckY + AndroidUtilities.dpf2(3.4f));
+        scarfPaint.setColor(accent);
+        tmpRect.set(cxMid - rMid * 0.9f, neckY - AndroidUtilities.dpf2(3.3f), cxMid + rMid * 0.9f, neckY + AndroidUtilities.dpf2(3.4f));
         canvas.drawRoundRect(tmpRect, AndroidUtilities.dpf2(3.5f), AndroidUtilities.dpf2(3.5f), scarfPaint);
-        // Knit highlight stripes on scarf collar
         scarfPaint.setColor(accentLight);
         for (int s = -2; s <= 2; s++) {
             float sx = cxMid + s * AndroidUtilities.dpf2(4.4f);
-            canvas.drawRect(sx - AndroidUtilities.dpf2(0.8f), neckY - AndroidUtilities.dpf2(3.0f), sx + AndroidUtilities.dpf2(0.8f), neckY + AndroidUtilities.dpf2(3.1f), scarfPaint);
+            canvas.drawRect(sx - AndroidUtilities.dpf2(0.8f), neckY - AndroidUtilities.dpf2(3f), sx + AndroidUtilities.dpf2(0.8f), neckY + AndroidUtilities.dpf2(3.1f), scarfPaint);
         }
-        // Fluttering scarf tail
-        float tailFlutter = (float) Math.sin(phaseTime * 4.4f) * AndroidUtilities.dpf2(2.6f) + windX * AndroidUtilities.dpf2(0.32f);
-        float knotX = cxMid + torsoShiftX * 0.55f + AndroidUtilities.dpf2(4.4f);
+        float flutter = (float) Math.sin(clockSec * 3.9f) * AndroidUtilities.dpf2(2.2f) + windX * AndroidUtilities.dpf2(0.32f);
+        float knotX = cxMid + torsoShift * 0.55f + AndroidUtilities.dpf2(4.4f);
         scarfPath.reset();
         scarfPath.moveTo(knotX - AndroidUtilities.dpf2(2.6f), neckY + AndroidUtilities.dpf2(1.6f));
-        scarfPath.quadTo(knotX + AndroidUtilities.dpf2(3.6f) + tailFlutter * 0.5f, neckY + AndroidUtilities.dpf2(9.0f), knotX + AndroidUtilities.dpf2(2.0f) + tailFlutter, neckY + AndroidUtilities.dpf2(15.5f));
-        scarfPath.lineTo(knotX - AndroidUtilities.dpf2(3.4f) + tailFlutter, neckY + AndroidUtilities.dpf2(14.5f));
+        scarfPath.quadTo(knotX + AndroidUtilities.dpf2(3.6f) + flutter * 0.5f, neckY + AndroidUtilities.dpf2(9f), knotX + AndroidUtilities.dpf2(2f) + flutter, neckY + AndroidUtilities.dpf2(15.5f));
+        scarfPath.lineTo(knotX - AndroidUtilities.dpf2(3.4f) + flutter, neckY + AndroidUtilities.dpf2(14.5f));
         scarfPath.close();
         scarfPaint.setColor(accentDark);
         canvas.drawPath(scarfPath, scarfPaint);
 
-        // 6. Rotatable 2.5D Studio Head
+        // Head
         canvas.save();
         canvas.translate(cxHead, cyHead);
-        canvas.rotate(headRollDeg);
+        canvas.rotate(headRoll);
+        drawShadedSphere(canvas, 0f, 0f, rHead, snowBright, snowMid, snowShade);
 
-        drawShadedSnowSphere(canvas, 0.0f, 0.0f, rHead, snowBright, snowMid, snowShade);
+        float faceX = (float) Math.sin(headYaw * 1.05f) * (rHead * 0.50f);
+        float faceY = headPitch * (rHead * 0.34f);
+        float eyeSp = rHead * 0.37f * (0.72f + 0.28f * (float) Math.cos(headYaw));
+        float eyeY = -rHead * 0.16f + faceY;
+        float lx = faceX - eyeSp, rx = faceX + eyeSp;
+        boolean watch = snowState == STATE_WATCH_USER && activeDrag != DRAG_SNOWMAN;
+        float er = AndroidUtilities.dpf2(watch ? 2.25f : 1.95f);
 
-        float faceShiftX = (float) Math.sin(headYaw * 1.05f) * (rHead * 0.50f);
-        float faceShiftY = headPitch * (rHead * 0.34f);
-        float eyeSpacing = rHead * 0.37f * (0.72f + 0.28f * (float) Math.cos(headYaw));
-        float eyeY = -rHead * 0.16f + faceShiftY;
-        float leftEyeX = faceShiftX - eyeSpacing;
-        float rightEyeX = faceShiftX + eyeSpacing;
-
-        boolean staringAtUser = (behaviorState == BEHAVIOR_WATCH_USER && !draggingSnowman);
-        float eyeRadius = AndroidUtilities.dpf2(staringAtUser ? 2.25f : 1.95f);
-
-        // Expressive animated eyebrows
-        twigPaint.setColor(coalColor);
+        twigPaint.setColor(coal);
         twigPaint.setStrokeWidth(AndroidUtilities.dpf2(1.2f));
-        float browLift = staringAtUser ? AndroidUtilities.dpf2(0.9f) : (draggingSnowman ? AndroidUtilities.dpf2(1.5f) : 0.0f);
-        canvas.drawLine(leftEyeX - eyeRadius, eyeY - eyeRadius - AndroidUtilities.dpf2(1.6f) - browLift,
-                leftEyeX + eyeRadius * 0.8f, eyeY - eyeRadius - AndroidUtilities.dpf2(2.1f) - browLift * 0.5f, twigPaint);
-        canvas.drawLine(rightEyeX - eyeRadius * 0.8f, eyeY - eyeRadius - AndroidUtilities.dpf2(2.1f) - browLift * 0.5f,
-                rightEyeX + eyeRadius, eyeY - eyeRadius - AndroidUtilities.dpf2(1.6f) - browLift, twigPaint);
+        float bl = activeDrag == DRAG_SNOWMAN ? AndroidUtilities.dpf2(1.5f) : (watch ? AndroidUtilities.dpf2(0.8f) : 0f);
+        canvas.drawLine(lx - er, eyeY - er - AndroidUtilities.dpf2(1.6f) - bl, lx + er * 0.8f, eyeY - er - AndroidUtilities.dpf2(2.1f) - bl * 0.5f, twigPaint);
+        canvas.drawLine(rx - er * 0.8f, eyeY - er - AndroidUtilities.dpf2(2.1f) - bl * 0.5f, rx + er, eyeY - er - AndroidUtilities.dpf2(1.6f) - bl, twigPaint);
 
-        if (blinkProgress > 0.35f) {
-            twigPaint.setColor(coalColor);
+        if (blinkVal > 0.35f) {
             twigPaint.setStrokeWidth(AndroidUtilities.dpf2(1.5f));
-            canvas.drawLine(leftEyeX - eyeRadius, eyeY, leftEyeX + eyeRadius, eyeY, twigPaint);
-            canvas.drawLine(rightEyeX - eyeRadius, eyeY, rightEyeX + eyeRadius, eyeY, twigPaint);
+            canvas.drawLine(lx - er, eyeY, lx + er, eyeY, twigPaint);
+            canvas.drawLine(rx - er, eyeY, rx + er, eyeY, twigPaint);
         } else {
-            detailPaint.setColor(coalColor);
-            canvas.drawCircle(leftEyeX, eyeY, eyeRadius, detailPaint);
-            canvas.drawCircle(rightEyeX, eyeY, eyeRadius, detailPaint);
-
-            // Dual glossy catchlights tracking user's phone tilt
-            float glintX = staringAtUser
-                    ? subtlePupilTiltX * AndroidUtilities.dpf2(0.85f)
-                    : Utilities.clamp(headYaw * AndroidUtilities.dpf2(0.75f), 1.2f, -1.2f);
-            float glintY = staringAtUser ? -AndroidUtilities.dpf2(0.45f) : (headPitch * AndroidUtilities.dpf2(0.55f) - AndroidUtilities.dpf2(0.4f));
+            detailPaint.setColor(coal);
+            canvas.drawCircle(lx, eyeY, er, detailPaint);
+            canvas.drawCircle(rx, eyeY, er, detailPaint);
+            float gx = watch ? subtlePupilTiltX * AndroidUtilities.dpf2(0.85f) : Utilities.clamp(headYaw * AndroidUtilities.dpf2(0.75f), 1.2f, -1.2f);
+            float gy = watch ? -AndroidUtilities.dpf2(0.45f) : (headPitch * AndroidUtilities.dpf2(0.55f) - AndroidUtilities.dpf2(0.4f));
             detailPaint.setColor(Color.WHITE);
-            canvas.drawCircle(leftEyeX + glintX, eyeY + glintY, AndroidUtilities.dpf2(0.82f), detailPaint);
-            canvas.drawCircle(rightEyeX + glintX, eyeY + glintY, AndroidUtilities.dpf2(0.82f), detailPaint);
-            canvas.drawCircle(leftEyeX - glintX * 0.4f, eyeY + AndroidUtilities.dpf2(0.65f), AndroidUtilities.dpf2(0.36f), detailPaint);
-            canvas.drawCircle(rightEyeX - glintX * 0.4f, eyeY + AndroidUtilities.dpf2(0.65f), AndroidUtilities.dpf2(0.36f), detailPaint);
+            canvas.drawCircle(lx + gx, eyeY + gy, AndroidUtilities.dpf2(0.82f), detailPaint);
+            canvas.drawCircle(rx + gx, eyeY + gy, AndroidUtilities.dpf2(0.82f), detailPaint);
         }
 
-        // Soft rosy winter cheeks
-        detailPaint.setColor(Color.argb(staringAtUser ? 82 : 46, 245, 114, 126));
-        canvas.drawCircle(leftEyeX - AndroidUtilities.dpf2(2.0f), eyeY + AndroidUtilities.dpf2(3.2f), AndroidUtilities.dpf2(2.1f), detailPaint);
-        canvas.drawCircle(rightEyeX + AndroidUtilities.dpf2(2.0f), eyeY + AndroidUtilities.dpf2(3.2f), AndroidUtilities.dpf2(2.1f), detailPaint);
-
-        // Mouth: surprised O-mouth when dragged/flung, warm coal-dot smile otherwise
-        detailPaint.setColor(coalColor);
-        float smileY = eyeY + AndroidUtilities.dpf2(5.6f);
-        if (draggingSnowman || snowmanFlung) {
-            twigPaint.setColor(coalColor);
+        // Cheeks & smile
+        detailPaint.setColor(Color.argb(watch ? 82 : 46, 245, 114, 126));
+        canvas.drawCircle(lx - AndroidUtilities.dpf2(2f), eyeY + AndroidUtilities.dpf2(3.2f), AndroidUtilities.dpf2(2.1f), detailPaint);
+        canvas.drawCircle(rx + AndroidUtilities.dpf2(2f), eyeY + AndroidUtilities.dpf2(3.2f), AndroidUtilities.dpf2(2.1f), detailPaint);
+        detailPaint.setColor(coal);
+        float smY = eyeY + AndroidUtilities.dpf2(5.6f);
+        if (activeDrag == DRAG_SNOWMAN || snowmanFlung) {
             twigPaint.setStrokeWidth(AndroidUtilities.dpf2(1.4f));
-            canvas.drawCircle(faceShiftX, smileY, AndroidUtilities.dpf2(2.1f), twigPaint);
+            canvas.drawCircle(faceX, smY, AndroidUtilities.dpf2(2.1f), twigPaint);
         } else {
             for (int s = -2; s <= 2; s++) {
-                float sx = faceShiftX + s * AndroidUtilities.dpf2(1.75f) * (0.78f + 0.22f * (float) Math.cos(headYaw));
-                float sy = smileY - (4 - s * s) * AndroidUtilities.dpf2(-0.22f);
-                canvas.drawCircle(sx, sy, AndroidUtilities.dpf2(0.75f), detailPaint);
+                float px = faceX + s * AndroidUtilities.dpf2(1.75f) * (0.78f + 0.22f * (float) Math.cos(headYaw));
+                canvas.drawCircle(px, smY + (4 - s * s) * AndroidUtilities.dpf2(0.22f), AndroidUtilities.dpf2(0.75f), detailPaint);
             }
         }
 
-        // 2.5D Carrot Nose (foreshortens straight at viewer when watching you, elongates in profile)
-        float noseBaseX = faceShiftX;
-        float noseBaseY = eyeY + AndroidUtilities.dpf2(2.5f);
+        // Carrot nose
+        float nbY = eyeY + AndroidUtilities.dpf2(2.5f);
         if (Math.abs(headYaw) < 0.16f) {
-            detailPaint.setColor(carrotDark);
-            canvas.drawCircle(noseBaseX, noseBaseY + AndroidUtilities.dpf2(0.4f), AndroidUtilities.dpf2(2.5f), detailPaint);
-            detailPaint.setColor(carrotLight);
-            canvas.drawCircle(noseBaseX + subtlePupilTiltX * AndroidUtilities.dpf2(0.55f), noseBaseY, AndroidUtilities.dpf2(1.35f), detailPaint);
+            detailPaint.setColor(Color.rgb(228, 96, 24));
+            canvas.drawCircle(faceX, nbY + AndroidUtilities.dpf2(0.4f), AndroidUtilities.dpf2(2.5f), detailPaint);
+            detailPaint.setColor(Color.rgb(255, 158, 56));
+            canvas.drawCircle(faceX + subtlePupilTiltX * AndroidUtilities.dpf2(0.5f), nbY, AndroidUtilities.dpf2(1.35f), detailPaint);
         } else {
-            float noseOutX = noseBaseX + (float) Math.sin(headYaw * 1.15f) * AndroidUtilities.dpf2(9.2f);
-            float noseOutY = noseBaseY + AndroidUtilities.dpf2(0.8f) + headPitch * AndroidUtilities.dpf2(2.6f);
+            float nox = faceX + (float) Math.sin(headYaw * 1.15f) * AndroidUtilities.dpf2(9.2f);
+            float noy = nbY + AndroidUtilities.dpf2(0.8f) + headPitch * AndroidUtilities.dpf2(2.6f);
             carrotPath.reset();
-            carrotPath.moveTo(noseBaseX, noseBaseY - AndroidUtilities.dpf2(1.9f));
-            carrotPath.lineTo(noseOutX, noseOutY);
-            carrotPath.lineTo(noseBaseX, noseBaseY + AndroidUtilities.dpf2(1.9f));
+            carrotPath.moveTo(faceX, nbY - AndroidUtilities.dpf2(1.9f));
+            carrotPath.lineTo(nox, noy);
+            carrotPath.lineTo(faceX, nbY + AndroidUtilities.dpf2(1.9f));
             carrotPath.close();
-            detailPaint.setColor(carrotDark);
+            detailPaint.setColor(Color.rgb(228, 96, 24));
             canvas.drawPath(carrotPath, detailPaint);
-            snowHighlightPaint.setColor(carrotLight);
-            snowHighlightPaint.setStrokeWidth(AndroidUtilities.dpf2(1.0f));
-            canvas.drawLine(noseBaseX, noseBaseY - AndroidUtilities.dpf2(0.7f), noseOutX * 0.85f + noseBaseX * 0.15f, noseOutY - AndroidUtilities.dpf2(0.3f), snowHighlightPaint);
         }
 
-        // Cozy winter earmuffs / headphones when voice note or music is playing!
+        // Music headphones
         if (musicPlayingNow) {
-            twigPaint.setColor(accentColor);
+            twigPaint.setColor(accent);
             twigPaint.setStrokeWidth(AndroidUtilities.dpf2(2.4f));
             tmpRect.set(-rHead * 1.08f, -rHead * 1.08f, rHead * 1.08f, rHead * 0.92f);
-            canvas.drawArc(tmpRect, -172.0f, 164.0f, false, twigPaint);
-            scarfPaint.setColor(accentColor);
+            canvas.drawArc(tmpRect, -172f, 164f, false, twigPaint);
+            scarfPaint.setColor(accent);
             canvas.drawCircle(-rHead * 1.04f, -rHead * 0.06f, AndroidUtilities.dpf2(3.4f), scarfPaint);
             canvas.drawCircle(rHead * 1.04f, -rHead * 0.06f, AndroidUtilities.dpf2(3.4f), scarfPaint);
-            detailPaint.setColor(accentLight);
-            canvas.drawCircle(-rHead * 1.04f, -rHead * 0.06f, AndroidUtilities.dpf2(1.7f), detailPaint);
-            canvas.drawCircle(rHead * 1.04f, -rHead * 0.06f, AndroidUtilities.dpf2(1.7f), detailPaint);
         }
 
-        // Studio winter top hat with curved brim, theme band & snow dusting on crown
-        float hatBaseY = -rHead * 0.76f;
-        detailPaint.setColor(coalColor);
-        tmpRect.set(-rHead * 1.02f, hatBaseY - AndroidUtilities.dpf2(2.2f), rHead * 1.02f, hatBaseY + AndroidUtilities.dpf2(1.5f));
+        // Top hat + real accumulated hat snow
+        float hatY = -rHead * 0.76f;
+        detailPaint.setColor(coal);
+        tmpRect.set(-rHead * 1.02f, hatY - AndroidUtilities.dpf2(2.2f), rHead * 1.02f, hatY + AndroidUtilities.dpf2(1.5f));
         canvas.drawRoundRect(tmpRect, AndroidUtilities.dpf2(2.4f), AndroidUtilities.dpf2(2.4f), detailPaint);
-        tmpRect.set(-rHead * 0.68f, hatBaseY - AndroidUtilities.dpf2(11.4f), rHead * 0.68f, hatBaseY);
+        tmpRect.set(-rHead * 0.68f, hatY - AndroidUtilities.dpf2(11.4f), rHead * 0.68f, hatY);
         canvas.drawRoundRect(tmpRect, AndroidUtilities.dpf2(2.8f), AndroidUtilities.dpf2(2.8f), detailPaint);
-        scarfPaint.setColor(accentColor);
-        tmpRect.set(-rHead * 0.68f, hatBaseY - AndroidUtilities.dpf2(4.2f), rHead * 0.68f, hatBaseY - AndroidUtilities.dpf2(1.4f));
+        scarfPaint.setColor(accent);
+        tmpRect.set(-rHead * 0.68f, hatY - AndroidUtilities.dpf2(4.2f), rHead * 0.68f, hatY - AndroidUtilities.dpf2(1.4f));
         canvas.drawRect(tmpRect, scarfPaint);
-        // Real flake-accumulated plush snow crest resting on top of the hat & brim!
+
         if (snowmanHatSnow > 0.03f) {
-            int hatAlpha = (int) (248 * Math.min(1.0f, snowmanHatSnow * 1.6f));
-            float crestH = AndroidUtilities.dpf2(1.8f + 5.8f * snowmanHatSnow);
-            snowFillPaint.setColor(ColorUtils.setAlphaComponent(snowBright, hatAlpha));
-            tmpRect.set(-rHead * 0.68f, hatBaseY - AndroidUtilities.dpf2(11.4f) - crestH, rHead * 0.66f, hatBaseY - AndroidUtilities.dpf2(9.2f));
-            canvas.drawOval(tmpRect, snowFillPaint);
-            // Tiny snow puffs on hat brim edges
-            tmpRect.set(-rHead * 1.00f, hatBaseY - AndroidUtilities.dpf2(2.6f) - crestH * 0.35f, -rHead * 0.52f, hatBaseY - AndroidUtilities.dpf2(0.8f));
-            canvas.drawOval(tmpRect, snowFillPaint);
-            tmpRect.set(rHead * 0.52f, hatBaseY - AndroidUtilities.dpf2(2.6f) - crestH * 0.35f, rHead * 1.00f, hatBaseY - AndroidUtilities.dpf2(0.8f));
+            float ch = AndroidUtilities.dpf2(1.8f + 5.8f * snowmanHatSnow);
+            snowFillPaint.setColor(ColorUtils.setAlphaComponent(snowBright, (int) (248 * Math.min(1f, snowmanHatSnow * 1.6f))));
+            tmpRect.set(-rHead * 0.68f, hatY - AndroidUtilities.dpf2(11.4f) - ch, rHead * 0.66f, hatY - AndroidUtilities.dpf2(9.2f));
             canvas.drawOval(tmpRect, snowFillPaint);
         }
 
-        canvas.restore(); // end head
-        canvas.restore(); // end snowman root
+        canvas.restore();
+        canvas.restore();
     }
 
-    private void drawCoalButton(Canvas canvas, float cx, float cy, float r, int coalColor) {
-        detailPaint.setColor(coalColor);
+    private void drawCoal(Canvas canvas, float cx, float cy, float r, int coal) {
+        detailPaint.setColor(coal);
         canvas.drawCircle(cx, cy, r, detailPaint);
         detailPaint.setColor(Color.argb(120, 255, 255, 255));
         canvas.drawCircle(cx - r * 0.32f, cy - r * 0.32f, r * 0.32f, detailPaint);
     }
 
-    private void drawShadedSnowSphere(Canvas canvas, float cx, float cy, float r, int bright, int mid, int shade) {
+    private void drawShadedSphere(Canvas canvas, float cx, float cy, float r, int bright, int mid, int shade) {
         RadialGradient grad = new RadialGradient(
-                cx - r * 0.34f,
-                cy - r * 0.36f,
-                r * 1.42f,
-                new int[]{bright, mid, shade},
-                new float[]{0.0f, 0.64f, 1.0f},
-                Shader.TileMode.CLAMP
+                cx - r * 0.34f, cy - r * 0.36f, r * 1.42f,
+                new int[]{bright, mid, shade}, new float[]{0f, 0.64f, 1f}, Shader.TileMode.CLAMP
         );
         bodyPaint.setShader(grad);
         canvas.drawCircle(cx, cy, r, bodyPaint);
         bodyPaint.setShader(null);
-
-        // Subtle crisp winter rim highlight
-        snowHighlightPaint.setColor(Color.argb(150, 255, 255, 255));
-        snowHighlightPaint.setStrokeWidth(AndroidUtilities.dpf2(1.1f));
-        tmpRect.set(cx - r + AndroidUtilities.dpf2(1.2f), cy - r + AndroidUtilities.dpf2(1.2f), cx + r - AndroidUtilities.dpf2(1.2f), cy + r - AndroidUtilities.dpf2(1.2f));
-        canvas.drawArc(tmpRect, -155.0f, 70.0f, false, snowHighlightPaint);
     }
 
-    private void drawTwigArms(Canvas canvas, float cxMid, float cyMid, float rMid, int barkDark, int barkLight, boolean backPass) {
-        boolean leftIsBack = bodyYaw > 0.05f;
-        boolean drawLeft = (backPass == leftIsBack);
-        boolean drawRight = (backPass != leftIsBack);
-        if (Math.abs(bodyYaw) <= 0.05f) {
-            if (backPass) {
-                return;
-            }
-            drawLeft = true;
-            drawRight = true;
-        }
+    private void drawTwig(Canvas canvas, float sx, float sy, float upperDeg, float foreDeg, int barkDark, int barkLight, boolean holdingBall, boolean holdingLantern) {
+        float l1 = AndroidUtilities.dpf2(12f), l2 = AndroidUtilities.dpf2(10.8f), tl = AndroidUtilities.dpf2(5.2f);
+        double r1 = Math.toRadians(upperDeg), r2 = Math.toRadians(foreDeg);
+        float ex = sx + (float) Math.cos(r1) * l1, ey = sy + (float) Math.sin(r1) * l1;
+        float hx = ex + (float) Math.cos(r2) * l2, hy = ey + (float) Math.sin(r2) * l2;
 
-        float shoulderY = cyMid - rMid * 0.22f;
-        float idleWave = (float) Math.sin(phaseTime * 2.8f) * 9.0f;
-        float dragFlail = draggingSnowman ? (float) Math.sin(phaseTime * 19.0f) * 36.0f : 0.0f;
-
-        if (drawLeft) {
-            float sx = cxMid - rMid * 0.86f;
-            float shDeg = -152.0f + idleWave + dragFlail;
-            float elDeg = shDeg - 22.0f + (float) Math.sin(phaseTime * 3.4f) * 10.0f;
-            if (musicPlayingNow && !draggingSnowman) {
-                float beat = (float) Math.sin(phaseTime * 6.4f) * 24.0f;
-                shDeg = -132.0f + beat * 0.55f;
-                elDeg = -115.0f + beat;
-            } else if (behaviorState == BEHAVIOR_READ_CHAT && !draggingSnowman) {
-                shDeg = -132.0f + headPitch * 28.0f;
-                elDeg = shDeg - 28.0f;
-            }
-            drawSingleTwigLimb(canvas, sx, shoulderY, shDeg, elDeg, barkDark, barkLight, false, isNightHours && !draggingSnowman && !snowmanFlung);
-        }
-
-        if (drawRight) {
-            float sx = cxMid + rMid * 0.86f;
-            float shDeg = -28.0f - idleWave - dragFlail;
-            float elDeg = shDeg + 20.0f;
-            boolean holdingBall = false;
-            if (behaviorState == BEHAVIOR_THROW_SNOWBALL && !draggingSnowman) {
-                if (throwAnimProgress < 0.48f) {
-                    // Scoop & wind up arm back while holding a bright snowball!
-                    float p = throwAnimProgress / 0.48f;
-                    shDeg = 18.0f - p * 98.0f;
-                    elDeg = shDeg - 32.0f;
-                    holdingBall = true;
-                } else {
-                    // Crisp forward throwing follow-through!
-                    float p = Math.min(1.0f, (throwAnimProgress - 0.48f) / 0.35f);
-                    shDeg = -80.0f - p * 46.0f;
-                    elDeg = shDeg - 18.0f;
-                }
-            } else if (musicPlayingNow && !draggingSnowman) {
-                float beat = (float) Math.sin(phaseTime * 6.4f + 1.2f) * 24.0f;
-                shDeg = -48.0f + beat * 0.55f;
-                elDeg = -65.0f + beat;
-            } else if (behaviorState == BEHAVIOR_WATCH_USER && !draggingSnowman) {
-                float wave = (float) Math.sin(phaseTime * 7.6f) * 24.0f;
-                shDeg = -52.0f + wave * 0.45f;
-                elDeg = -70.0f + wave;
-            }
-            drawSingleTwigLimb(canvas, sx, shoulderY, shDeg, elDeg, barkDark, barkLight, holdingBall, false);
-        }
-    }
-
-    private void drawSingleTwigLimb(Canvas canvas, float sx, float sy, float upperDeg, float foreDeg, int barkDark, int barkLight, boolean holdingSnowball, boolean holdingLantern) {
-        float len1 = AndroidUtilities.dpf2(12.0f);
-        float len2 = AndroidUtilities.dpf2(10.8f);
-        float twigLen = AndroidUtilities.dpf2(5.2f);
-
-        double r1 = Math.toRadians(upperDeg);
-        float ex = sx + (float) Math.cos(r1) * len1;
-        float ey = sy + (float) Math.sin(r1) * len1;
-
-        double r2 = Math.toRadians(foreDeg);
-        float hx = ex + (float) Math.cos(r2) * len2;
-        float hy = ey + (float) Math.sin(r2) * len2;
-
-        // Pass 1: dark bark base
         twigPaint.setColor(barkDark);
         twigPaint.setStrokeWidth(AndroidUtilities.dpf2(2.7f));
         canvas.drawLine(sx, sy, ex, ey, twigPaint);
         twigPaint.setStrokeWidth(AndroidUtilities.dpf2(2.15f));
         canvas.drawLine(ex, ey, hx, hy, twigPaint);
 
-        // Pass 2: warm sunlit wood highlight along upper grain
         twigPaint.setColor(barkLight);
         twigPaint.setStrokeWidth(AndroidUtilities.dpf2(1.0f));
         canvas.drawLine(sx, sy - AndroidUtilities.dpf2(0.5f), ex, ey - AndroidUtilities.dpf2(0.5f), twigPaint);
-        canvas.drawLine(ex, ey - AndroidUtilities.dpf2(0.4f), hx, hy - AndroidUtilities.dpf2(0.4f), twigPaint);
 
-        // Bark offshoot & 3 forked wooden twig fingers
         twigPaint.setColor(barkDark);
         twigPaint.setStrokeWidth(AndroidUtilities.dpf2(1.45f));
-        double spurAng = r1 + 0.65;
-        canvas.drawLine(
-                (sx + ex) * 0.5f,
-                (sy + ey) * 0.5f,
-                (sx + ex) * 0.5f + (float) Math.cos(spurAng) * AndroidUtilities.dpf2(4.2f),
-                (sy + ey) * 0.5f + (float) Math.sin(spurAng) * AndroidUtilities.dpf2(4.2f),
-                twigPaint
-        );
         for (int f = -1; f <= 1; f++) {
-            double fang = r2 + f * 0.48;
-            canvas.drawLine(hx, hy, hx + (float) Math.cos(fang) * twigLen, hy + (float) Math.sin(fang) * twigLen, twigPaint);
+            double fa = r2 + f * 0.48;
+            canvas.drawLine(hx, hy, hx + (float) Math.cos(fa) * tl, hy + (float) Math.sin(fa) * tl, twigPaint);
         }
 
-        // Bright 3D snowball held in hand during wind-up!
-        if (holdingSnowball) {
-            drawShadedSnowSphere(canvas, hx, hy, AndroidUtilities.dpf2(4.5f), Color.WHITE, Color.rgb(228, 240, 252), Color.rgb(176, 200, 224));
+        if (holdingBall) {
+            drawShadedSphere(canvas, hx, hy, AndroidUtilities.dpf2(4.5f), Color.WHITE, Color.rgb(228, 240, 252), Color.rgb(176, 200, 224));
         }
-        // Warm glowing miniature winter night lantern (20:00-06:59)!
         if (holdingLantern) {
-            float lx = hx;
-            float ly = hy + AndroidUtilities.dpf2(6.5f);
-            float flicker = 0.88f + 0.12f * (float) Math.sin(phaseTime * 9.5f);
-            float glowR = AndroidUtilities.dpf2(19.0f) * flicker;
-            RadialGradient aura = new RadialGradient(
-                    lx, ly, glowR,
-                    new int[]{Color.argb(125, 255, 214, 112), Color.argb(46, 255, 176, 64), Color.argb(0, 255, 160, 40)},
-                    new float[]{0.0f, 0.52f, 1.0f},
-                    Shader.TileMode.CLAMP
-            );
-            bodyPaint.setShader(aura);
-            canvas.drawCircle(lx, ly, glowR, bodyPaint);
+            float lx = hx, ly = hy + AndroidUtilities.dpf2(6.5f);
+            float fl = 0.88f + 0.12f * (float) Math.sin(clockSec * 9.5f);
+            float gr = AndroidUtilities.dpf2(19f) * fl;
+            bodyPaint.setShader(new RadialGradient(lx, ly, gr,
+                    new int[]{Color.argb(125, 255, 214, 112), Color.argb(42, 255, 176, 64), Color.argb(0, 255, 160, 40)},
+                    new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawCircle(lx, ly, gr, bodyPaint);
             bodyPaint.setShader(null);
-
-            // Lantern wire & dark metal cap/base + warm amber core
-            twigPaint.setColor(Color.rgb(52, 56, 64));
-            twigPaint.setStrokeWidth(AndroidUtilities.dpf2(1.0f));
-            canvas.drawLine(hx, hy, lx, ly - AndroidUtilities.dpf2(3.6f), twigPaint);
             detailPaint.setColor(Color.rgb(255, 224, 128));
             tmpRect.set(lx - AndroidUtilities.dpf2(3.1f), ly - AndroidUtilities.dpf2(3.4f), lx + AndroidUtilities.dpf2(3.1f), ly + AndroidUtilities.dpf2(3.6f));
             canvas.drawRoundRect(tmpRect, AndroidUtilities.dpf2(1.6f), AndroidUtilities.dpf2(1.6f), detailPaint);
-            detailPaint.setColor(Color.rgb(46, 50, 58));
-            canvas.drawRect(lx - AndroidUtilities.dpf2(3.8f), ly - AndroidUtilities.dpf2(4.4f), lx + AndroidUtilities.dpf2(3.8f), ly - AndroidUtilities.dpf2(3.0f), detailPaint);
-            canvas.drawRect(lx - AndroidUtilities.dpf2(3.6f), ly + AndroidUtilities.dpf2(3.2f), lx + AndroidUtilities.dpf2(3.6f), ly + AndroidUtilities.dpf2(4.4f), detailPaint);
         }
     }
 
-    private void drawSnowballAndSplats(Canvas canvas, float dt, int w, int h) {
-        // 1. Melting frosted glass splats on screen
+    private void drawSnowballAndSplats(Canvas canvas, float dt, int w) {
         for (int i = 0; i < MAX_SPLATS; i++) {
-            if (splatLife[i] <= 0.01f) {
-                continue;
-            }
+            if (splatLife[i] <= 0.01f) continue;
             splatLife[i] -= dt;
-            if (splatLife[i] <= 0.0f) {
-                continue;
-            }
-            splatY[i] += dt * AndroidUtilities.dpf2(5.5f); // melts slowly downward!
-            float lifeFrac = Utilities.clamp(splatLife[i] / 3.8f, 1.0f, 0.0f);
-            int a = (int) (198 * Math.min(1.0f, lifeFrac * 1.45f));
-            float r = splatRadius[i] * (0.78f + 0.22f * lifeFrac);
-
-            snowFillPaint.setColor(ColorUtils.setAlphaComponent(Color.rgb(244, 250, 255), a));
+            if (splatLife[i] <= 0f) continue;
+            splatY[i] += dt * AndroidUtilities.dpf2(5.2f);
+            float lf = Utilities.clamp(splatLife[i] / 4.2f, 1f, 0f);
+            float r = splatRadius[i] * (0.78f + 0.22f * lf);
+            snowFillPaint.setColor(ColorUtils.setAlphaComponent(Color.rgb(244, 250, 255), (int) (198 * Math.min(1f, lf * 1.45f))));
             canvas.drawCircle(splatX[i], splatY[i], r * 0.72f, snowFillPaint);
-            // Organic snow splat droplets around center
             for (int d = 0; d < 7; d++) {
-                double ang = (splatSeed[i] * 0.7) + d * (Math.PI * 2.0 / 7.0);
-                float dist = r * (0.62f + ((d % 3) * 0.18f));
-                float dr = r * (0.20f + ((d % 2) * 0.10f));
-                canvas.drawCircle(
-                        splatX[i] + (float) Math.cos(ang) * dist,
-                        splatY[i] + (float) Math.sin(ang) * dist,
-                        dr,
-                        snowFillPaint
-                );
+                double ang = splatSeed[i] * 0.7 + d * (Math.PI * 2.0 / 7.0);
+                float dist = r * (0.62f + (d % 3) * 0.18f);
+                canvas.drawCircle(splatX[i] + (float) Math.cos(ang) * dist, splatY[i] + (float) Math.sin(ang) * dist, r * (0.20f + (d % 2) * 0.10f), snowFillPaint);
             }
         }
-
-        // 2. Flying snowball projectile
-        if (!ballActive) {
-            return;
-        }
+        if (!ballActive) return;
         ballTime += dt;
-        float t = Utilities.clamp(ballTime / Math.max(0.15f, ballDuration), 1.0f, 0.0f);
-        float arcLift = ballAtScreen
-                ? ((float) Math.sin(t * Math.PI) * AndroidUtilities.dp(46))
-                : ((float) Math.sin(t * Math.PI) * AndroidUtilities.dp(92));
+        float t = Utilities.clamp(ballTime / Math.max(0.15f, ballDuration), 1f, 0f);
+        float arc = (throwTargetMode == 0 ? 46f : 92f) * AndroidUtilities.density * (float) Math.sin(t * Math.PI);
         float bx = ballStartX + (ballTargetX - ballStartX) * t;
-        float by = ballStartY + (ballTargetY - ballStartY) * t - arcLift;
-        float br = ballAtScreen
-                ? AndroidUtilities.dpf2(4.8f + 13.5f * (t * t)) // 3D perspective zoom straight toward screen!
-                : AndroidUtilities.dpf2(5.8f - 1.2f * t);
+        float by = ballStartY + (ballTargetY - ballStartY) * t - arc;
+        float br = throwTargetMode == 0 ? AndroidUtilities.dpf2(4.8f + 13.5f * t * t) : AndroidUtilities.dpf2(5.6f - t);
+        drawShadedSphere(canvas, bx, by, br, Color.WHITE, Color.rgb(228, 240, 252), Color.rgb(172, 196, 222));
 
-        drawShadedSnowSphere(canvas, bx, by, br, Color.WHITE, Color.rgb(228, 240, 252), Color.rgb(172, 196, 222));
-
-        if (t >= 1.0f) {
+        if (t >= 1f) {
             ballActive = false;
-            spawnSnowBurst(bx, by, 24, ballAtScreen ? 1.15f : 0.78f);
-            if (ballAtScreen) {
+            spawnParticle(bx, by, 22, throwTargetMode == 0 ? 1.15f : 0.78f, Color.WHITE);
+            if (throwTargetMode == 0) {
                 addGlassSplat(bx, by);
-            } else if (ballTargetMsgId != -1) {
-                depositBubbleSnow(ballTargetMsgId, 0.24f);
+            } else if (throwTargetMode == 1 && ballTargetMsgId != -1) {
+                depositBubbleSnow(ballTargetMsgId, 0.25f);
+            } else if (throwTargetMode == 2 && isPonyEnabled()) {
+                ponyHopVel = -AndroidUtilities.dp(150);
+                ponyMagicGlow = 1.0f;
+                sayAsPony("Haha! Harika atıştı!", 2.8f);
             }
         }
     }
 
-    private void drawSnowBursts(Canvas canvas, float dt) {
-        int snowWhite = ColorUtils.blendARGB(Color.WHITE, Theme.getColor(Theme.key_windowBackgroundWhiteBlueText), 0.08f);
+    private void drawBurstParticles(Canvas canvas, float dt) {
         for (int i = 0; i < MAX_BURST_PARTICLES; i++) {
-            if (burstLife[i] <= 0.01f) {
-                continue;
-            }
+            if (burstLife[i] <= 0.01f) continue;
             burstLife[i] -= dt;
-            if (burstLife[i] <= 0.0f) {
-                continue;
-            }
+            if (burstLife[i] <= 0f) continue;
             burstX[i] += burstVx[i] * dt;
             burstY[i] += burstVy[i] * dt;
-            burstVy[i] += AndroidUtilities.dp(270) * dt;
-            int a = (int) (242 * Utilities.clamp(burstLife[i], 1.0f, 0.0f));
-            snowFillPaint.setColor(ColorUtils.setAlphaComponent(snowWhite, a));
+            burstVy[i] += AndroidUtilities.dp(275) * dt;
+            snowFillPaint.setColor(ColorUtils.setAlphaComponent(burstColor[i], (int) (242 * Utilities.clamp(burstLife[i], 1f, 0f))));
             canvas.drawCircle(burstX[i], burstY[i], burstRadius[i], snowFillPaint);
         }
     }

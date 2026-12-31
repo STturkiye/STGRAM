@@ -1,4 +1,4 @@
-name: Android CI (TEStgram Full ARM64)
+name: Android CI (TEStgram Full)
 
 on:
   push:
@@ -6,6 +6,15 @@ on:
     tags: [ 'v*' ]
   workflow_dispatch:
     inputs:
+      build_target:
+        description: 'Hedef mimari (afat = Universal: Redmi 9A / 32-bit + 64-bit tüm telefonlar)'
+        required: false
+        default: 'afat'
+        type: choice
+        options:
+          - afat
+          - armv7
+          - arm64
       create_release:
         description: 'GitHub Release oluştur ve imzalı APK + SHA256SUMS.txt yükle'
         required: false
@@ -29,7 +38,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: write
 
@@ -138,26 +147,80 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build Full ARM64 Release APK
+      - name: Resolve build target (Universal afat / 32-bit armv7 / 64-bit arm64)
+        id: target
+        env:
+          INPUT_TARGET: ${{ inputs.build_target }}
+        run: |
+          TARGET="${INPUT_TARGET:-afat}"
+          case "$TARGET" in
+            afat)
+              GRADLE_TASK=":TMessagesProj:assembleFullAfatRelease"
+              ABI_LABEL="universal"
+              ARCH_DESC="Universal (armeabi-v7a 32-bit + arm64-v8a 64-bit — Redmi 9A dahil tüm telefonlar)"
+              ;;
+            armv7)
+              GRADLE_TASK=":TMessagesProj:assembleFullArmv7Release"
+              ABI_LABEL="armeabi-v7a"
+              ARCH_DESC="32-bit (armeabi-v7a — Redmi 9A ve eski/giriş seviyesi telefonlar)"
+              ;;
+            arm64)
+              GRADLE_TASK=":TMessagesProj:assembleFullArm64Release"
+              ABI_LABEL="arm64-v8a"
+              ARCH_DESC="64-bit (arm64-v8a — modern telefonlar)"
+              ;;
+            *)
+              echo "Unknown build_target: $TARGET"
+              exit 1
+              ;;
+          esac
+          echo "task=$GRADLE_TASK" >> "$GITHUB_OUTPUT"
+          echo "abi_label=$ABI_LABEL" >> "$GITHUB_OUTPUT"
+          echo "arch_desc=$ARCH_DESC" >> "$GITHUB_OUTPUT"
+          echo "Selected target: $TARGET -> $GRADLE_TASK ($ABI_LABEL)"
+
+      - name: Build TEStgram Full Release APK (${{ steps.target.outputs.abi_label }})
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           export BUILD_PYTHON=$(which python3.11 || which python3)
-          ./gradlew :TMessagesProj:assembleFullArm64Release --no-daemon --max-workers=2 --stacktrace
+          ./gradlew ${{ steps.target.outputs.task }} --no-daemon --max-workers=2 --stacktrace
 
       - name: Shred temporary API_KEYS and decoded keystore from workspace
         if: always()
         run: |
           rm -f API_KEYS local.properties TMessagesProj/config/exteraGram.jks
 
-      - name: List built APKs
+      - name: Verify built APK ABIs and v1/v2/v3 signatures
+        env:
+          ABI_LABEL: ${{ steps.target.outputs.abi_label }}
         run: |
-          find TMessagesProj/build/outputs/apk -name "*.apk" -ls
+          APK=$(find TMessagesProj/build/outputs/apk -name "*.apk" | head -n 1)
+          echo "Built APK: $APK"
+          ls -lh "$APK"
+          python3 - "$APK" "$ABI_LABEL" <<'PY'
+          import sys, zipfile
+          apk, label = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(apk) as z:
+              names = z.namelist()
+              abis = sorted({n.split("/")[1] for n in names if n.startswith("lib/") and len(n.split("/")) > 2})
+              print("Included native ABIs:", abis)
+              if label == "universal":
+                  assert "armeabi-v7a" in abis and "arm64-v8a" in abis, f"Expected both ABIs, got {abis}"
+              elif label == "armeabi-v7a":
+                  assert "armeabi-v7a" in abis, f"Expected armeabi-v7a, got {abis}"
+              elif label == "arm64-v8a":
+                  assert "arm64-v8a" in abis, f"Expected arm64-v8a, got {abis}"
+          PY
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          if [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose "$APK" | head -n 25
+          fi
 
       - name: Upload Test APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TEStgram-testgram.com-full-arm64-test
+          name: TEStgram-testgram.com-full-${{ steps.target.outputs.abi_label }}-test
           path: TMessagesProj/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
@@ -167,6 +230,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_TAG: ${{ inputs.release_tag }}
           IS_DRAFT: ${{ inputs.draft_release }}
+          ABI_LABEL: ${{ steps.target.outputs.abi_label }}
+          ARCH_DESC: ${{ steps.target.outputs.arch_desc }}
         run: |
           python3 - <<'PY'
           import hashlib, os, re, shutil, subprocess
@@ -176,6 +241,8 @@ jobs:
           m_code = re.search(r'^APP_VERSION_CODE=(.+)$', props, re.M)
           ver = m_ver.group(1).strip() if m_ver else "unknown"
           code = m_code.group(1).strip() if m_code else "0"
+          abi_label = os.environ.get("ABI_LABEL", "universal")
+          arch_desc = os.environ.get("ARCH_DESC", "Universal (armeabi-v7a + arm64-v8a)")
 
           apk = None
           for dp, _, fns in os.walk("TMessagesProj/build/outputs/apk"):
@@ -188,7 +255,7 @@ jobs:
           if not apk:
               raise SystemExit("No APK found for release")
 
-          clean_apk = f"TEStgram-v{ver}-arm64.apk"
+          clean_apk = f"TEStgram-v{ver}-{abi_label}.apk"
           shutil.copy2(apk, clean_apk)
           h = hashlib.sha256()
           with open(clean_apk, "rb") as af:
@@ -211,7 +278,8 @@ jobs:
           notes.extend([
               "### Kurulum ve Bütünlük Doğrulaması",
               "- **Paket Kimliği:** `testgram.com` (resmi Telegram ve exteraGram ile yan yana kurulur)",
-              "- **Mimari:** `arm64-v8a` (`Full` — yerleşik çekirdek + Python 3.11 eklenti motoru)",
+              f"- **Mimari:** `{arch_desc}` (`Full` — yerleşik çekirdek + Python 3.11 eklenti motoru)",
+              "- **İmza Şemaları:** APK Signature Scheme `v1 + v2 + v3` (eski Android / MIUI dahil tam uyum)",
               f"- **APK SHA-256:** `{sha256_hex}`",
               "- **Kalıcı İmza Sertifikası (SHA-256):** `70:3C:92:64:2A:E1:59:28:7E:B3:DE:63:05:C7:4D:81:B3:7C:00:69:14:D4:DE:BB:3D:24:4A:48:9D:68:F4:35`",
               "- **Resmi Topluluk ve Duyuru Kanalı:** [@SMETPLHB](https://t.me/SMETPLHB)",

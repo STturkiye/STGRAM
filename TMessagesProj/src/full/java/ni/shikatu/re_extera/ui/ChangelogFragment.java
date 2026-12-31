@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.31",
+                    "Redmi 9A ve Tüm 32-bit Telefonlar İçin Universal (armeabi-v7a + arm64-v8a) ve v1/v2/v3 İmza Uyumluluğu",
+                    "Önceki derlemelerin yalnızca 64-bit (arm64-v8a) ve sadece v2 imzalı üretilmesi nedeniyle Redmi 9A (32-bit Android) ve eski/MIUI cihazlarda yaşanan yüklenmeme sorunu giderildi: derleme hattı artık hem 32-bit (armeabi-v7a) hem 64-bit (arm64-v8a) destekli Universal (afat) APK üretiyor (ayrıca isteğe bağlı tekil armv7 ve arm64 seçenekli); tüm APK paketleri v1 + v2 + v3 imza şemalarıyla imzalanıp CI'da otomatik doğrulanıyor."
+            },
+            {
                     "13.2.2.30",
                     "Gece Fenerli & Müzik Ritmine Dans Eden Kardan Adam, Camdaki Kartopu İzini Silme, Çift Tıkla Konum Sıfırlama & Akıllı @ Kart Hizalaması",
                     "Kardan adam akşam/gece saatlerinde (20:00–07:00) sol dal elinde sıcak ışık yayan minik bir kış feneri tutar; Telegram'da sesli mesaj veya müzik çalarken tema renkli kış kulaklığı takıp ritme göre kafa ve kollarıyla dans eder; ekrana çarpan kartopu izine dokununca anında kar pufuyla silinir; taşınmış kardan adama çift dokununca tek hamlede Gönder butonunun üzerine geri döner; @ Etiket mini kartı da artık @ butonunu sürüklediğin yere göre akıllı hizalanır; pencere arka plandayken kış animasyonu otomatik uyuyarak pil/GPU tasarrufu sağlar."

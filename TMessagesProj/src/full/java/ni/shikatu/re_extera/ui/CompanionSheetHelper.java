@@ -3,7 +3,10 @@ package ni.shikatu.re_extera.ui;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -13,6 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import androidx.core.graphics.ColorUtils;
 import ni.shikatu.re_extera.dev.DcBenchmarkFragment;
 import ni.shikatu.re_extera.settings.Settings;
 import ni.shikatu.re_extera.settings.newui.AdditionalFragment;
@@ -361,8 +365,7 @@ public final class CompanionSheetHelper {
                 } else if (actionIdx == 2) {
                     chat.presentFragment(new PrivacyCenterFragment());
                 } else {
-                    showInfoCard(chat, p.name + " · 4-4-4 Nefes Rehberi",
-                            "1. Burnundan 4 saniye yavaşça nefes al.\n2. Nefesini 4 saniye sakinçe tut.\n3. Ağzından 4 saniye yumuşakça ver.\n4. Bunu 3 kez tekrarla; omuzların gevşeyecek.");
+                    showBreathingExerciseDialog(chat, p);
                 }
                 break;
 
@@ -393,6 +396,146 @@ public final class CompanionSheetHelper {
         new AlertDialog.Builder(ctx)
                 .setTitle(title)
                 .setMessage(message)
+                .setPositiveButton("Tamam", null)
+                .show();
+    }
+
+    /**
+     * Animated circular Canvas 4-4-4 breathing guide for Orman Melodisi (3 cycles = 36s).
+     * Uses 100% Telegram Theme.key_* colors and zero raw Unicode emojis.
+     */
+    private static void showBreathingExerciseDialog(ChatActivity chat, PonyCompanionData.PonyProfile p) {
+        final Context ctx = chat.getParentActivity();
+        if (ctx == null) return;
+
+        LinearLayout container = new LinearLayout(ctx);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setGravity(Gravity.CENTER_HORIZONTAL);
+        container.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(12), AndroidUtilities.dp(20), AndroidUtilities.dp(8));
+
+        final TextView phaseLabel = new TextView(ctx);
+        phaseLabel.setText("Hazır ol, sakin bir nefes al...");
+        phaseLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
+        phaseLabel.setTypeface(AndroidUtilities.bold());
+        phaseLabel.setGravity(Gravity.CENTER);
+        phaseLabel.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        container.addView(phaseLabel, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
+
+        final long startMs = SystemClock.uptimeMillis();
+        final View ringView = new View(ctx) {
+            private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF arcRect = new RectF();
+            private boolean finished = false;
+            private String lastPhaseText = "";
+
+            {
+                ringPaint.setStyle(Paint.Style.STROKE);
+                ringPaint.setStrokeCap(Paint.Cap.ROUND);
+                textPaint.setTypeface(AndroidUtilities.bold());
+                textPaint.setTextAlign(Paint.Align.CENTER);
+            }
+
+            private void setPhaseOnce(String msg) {
+                if (!msg.equals(lastPhaseText)) {
+                    lastPhaseText = msg;
+                    phaseLabel.setText(msg);
+                }
+            }
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                int w = getWidth();
+                int h = getHeight();
+                if (w <= 0 || h <= 0) return;
+
+                float elapsedSec = (SystemClock.uptimeMillis() - startMs) / 1000.0f;
+                final float totalSec = 36.0f; // 3 cycles x 12s (4s inhale, 4s hold, 4s exhale)
+                float cx = w * 0.5f;
+                float cy = h * 0.5f;
+                float maxR = Math.min(w, h) * 0.41f;
+                float minR = maxR * 0.46f;
+
+                int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+                int gray = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
+                int textCol = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
+
+                String centerText;
+                float curR;
+                float phaseFrac;
+                if (elapsedSec >= totalSec) {
+                    finished = true;
+                    curR = maxR * 0.72f;
+                    phaseFrac = 1.0f;
+                    centerText = "Tamamlandı";
+                    setPhaseOnce("Harika. 3 döngü tamamlandı, şimdi daha sakinsin.");
+                } else {
+                    int cycle = ((int) (elapsedSec / 12.0f)) + 1;
+                    float inCycle = elapsedSec % 12.0f;
+                    if (inCycle < 4.0f) {
+                        phaseFrac = inCycle / 4.0f;
+                        float eased = 0.5f - 0.5f * (float) Math.cos(phaseFrac * Math.PI);
+                        curR = minR + (maxR - minR) * eased;
+                        int secLeft = Math.max(1, 4 - (int) inCycle);
+                        centerText = "Al · " + secLeft;
+                        setPhaseOnce("Döngü " + cycle + "/3 — Burnundan yavaşça nefes al");
+                    } else if (inCycle < 8.0f) {
+                        phaseFrac = (inCycle - 4.0f) / 4.0f;
+                        float gentle = 0.03f * (float) Math.sin(phaseFrac * Math.PI * 2.0f);
+                        curR = maxR * (1.0f + gentle);
+                        int secLeft = Math.max(1, 4 - (int) (inCycle - 4.0f));
+                        centerText = "Tut · " + secLeft;
+                        setPhaseOnce("Döngü " + cycle + "/3 — Nefesini sakinçe tut");
+                    } else {
+                        phaseFrac = (inCycle - 8.0f) / 4.0f;
+                        float eased = 0.5f - 0.5f * (float) Math.cos(phaseFrac * Math.PI);
+                        curR = maxR - (maxR - minR) * eased;
+                        int secLeft = Math.max(1, 4 - (int) (inCycle - 8.0f));
+                        centerText = "Ver · " + secLeft;
+                        setPhaseOnce("Döngü " + cycle + "/3 — Ağzından yumuşakça ver");
+                    }
+                }
+
+                // Soft outer track
+                ringPaint.setColor(Theme.multAlpha(gray, 0.22f));
+                ringPaint.setStrokeWidth(AndroidUtilities.dpf2(6f));
+                canvas.drawCircle(cx, cy, maxR, ringPaint);
+
+                // Phase progress arc
+                arcRect.set(cx - maxR, cy - maxR, cx + maxR, cy + maxR);
+                ringPaint.setColor(accent);
+                ringPaint.setStrokeWidth(AndroidUtilities.dpf2(6f));
+                canvas.drawArc(arcRect, -90f, phaseFrac * 360f, false, ringPaint);
+
+                // Soft pulsing inner circle
+                fillPaint.setColor(ColorUtils.setAlphaComponent(accent, 42));
+                canvas.drawCircle(cx, cy, curR * 1.08f, fillPaint);
+                fillPaint.setColor(ColorUtils.setAlphaComponent(accent, 96));
+                canvas.drawCircle(cx, cy, curR * 0.88f, fillPaint);
+
+                textPaint.setTextSize(AndroidUtilities.dpf2(18f));
+                textPaint.setColor(textCol);
+                Paint.FontMetrics fm = textPaint.getFontMetrics();
+                canvas.drawText(centerText, cx, cy - (fm.ascent + fm.descent) * 0.5f, textPaint);
+
+                if (!finished && getWindowVisibility() == View.VISIBLE) {
+                    postInvalidateOnAnimation();
+                }
+            }
+        };
+        container.addView(ringView, LayoutHelper.createLinear(180, 180, Gravity.CENTER_HORIZONTAL, 0, 6, 0, 8));
+
+        TextView noteTv = new TextView(ctx);
+        noteTv.setText("Omuzlarını gevşet ve dairenin ritmini takip et.");
+        noteTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        noteTv.setGravity(Gravity.CENTER);
+        noteTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        container.addView(noteTv, LayoutHelper.createLinear(-1, -2, 0, 4, 0, 4, 4));
+
+        new AlertDialog.Builder(ctx)
+                .setTitle(p.name + " · 4-4-4 Nefes Rehberi")
+                .setView(container)
                 .setPositiveButton("Tamam", null)
                 .show();
     }

@@ -57,6 +57,8 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private static final int BASE_FG_FLAKES = 46;
     private static final int MAX_BURST_PARTICLES = 72;
     private static final int MAX_TRAIL_POINTS = 18;
+    private static final int MAX_RAINBOW_TRAIL = 14;
+    private static final int MAX_HOOF_PRINTS = 12;
     private static final int COMPOSER_BINS = 48;
     private static final int MAX_SPLATS = 3;
     private static final int MAX_VISIBLE_BUBBLES = 24;
@@ -203,6 +205,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private float throwProg = 0.0f;
     private boolean throwReleased = false;
     private int throwTargetMode = 0; // 0 = screen glass, 1 = bubble, 2 = near pony
+    private boolean ballDeflected = false;
     private float nextAutoThrowSec = 14.0f;
     private boolean ballActive = false;
     private float ballTime = 0.0f;
@@ -237,6 +240,23 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private String ponySpeechText = null;
     private float ponySpeechLife = 0.0f;
     private float ponyNextSpeechSec = 7.5f;
+    private float ponyShieldLife = 0.0f;
+    private float rainbowGustLife = 0.0f;
+    private float rainbowEmitTimer = 0.0f;
+    private float hoofEmitTimer = 0.0f;
+    private float spindriftTimer = 0.0f;
+
+    // Rainbow flight trail (Gokkusagi Ruzgari)
+    private final float[] rbX = new float[MAX_RAINBOW_TRAIL];
+    private final float[] rbY = new float[MAX_RAINBOW_TRAIL];
+    private final float[] rbLife = new float[MAX_RAINBOW_TRAIL];
+    private int rbHead = 0;
+
+    // Hoof prints on snowbank (Gunes Hasadi)
+    private final float[] hoofX = new float[MAX_HOOF_PRINTS];
+    private final float[] hoofY = new float[MAX_HOOF_PRINTS];
+    private final float[] hoofLife = new float[MAX_HOOF_PRINTS];
+    private int hoofHead = 0;
 
     // Unified touch interaction
     private static final int DRAG_NONE = 0;
@@ -482,6 +502,20 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         trailY[trailHead] = y;
         trailLife[trailHead] = 0.34f;
         trailHead = (trailHead + 1) % MAX_TRAIL_POINTS;
+    }
+
+    private void pushRainbowTrailPoint(float x, float y) {
+        rbX[rbHead] = x;
+        rbY[rbHead] = y;
+        rbLife[rbHead] = 0.55f;
+        rbHead = (rbHead + 1) % MAX_RAINBOW_TRAIL;
+    }
+
+    private void pushHoofPrint(float x, float y) {
+        hoofX[hoofHead] = x;
+        hoofY[hoofHead] = y;
+        hoofLife[hoofHead] = 3.2f;
+        hoofHead = (hoofHead + 1) % MAX_HOOF_PRINTS;
     }
 
     private boolean isTouchOnShovelableSnow(float x, float y) {
@@ -843,6 +877,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
     private void launchSnowballProjectile(int w, float topClip) {
         ballActive = true;
+        ballDeflected = false;
         ballTime = 0f;
         ballStartX = snowmanX + AndroidUtilities.dp(15);
         ballStartY = snowmanY - AndroidUtilities.dp(36);
@@ -961,10 +996,12 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         // 3. Foreground snowfall landing flake-by-flake
         drawForegroundSnowfall(canvas, dt, w, h, topClip);
 
-        // 4. Shovel ribbon trail
+        // 4. Shovel ribbon trail + pony snow hoof prints / rainbow trail
         drawShovelTrail(canvas, dt);
+        ponyRenderer.drawHoofPrints(canvas, hoofX, hoofY, hoofLife, MAX_HOOF_PRINTS);
+        ponyRenderer.drawRainbowTrail(canvas, rbX, rbY, rbLife, MAX_RAINBOW_TRAIL);
 
-        // 5. AI Pony Companion (+ live speech bubble)
+        // 5. AI Pony Companion (+ magic shield + live speech bubble)
         if (isPonyEnabled()) {
             PonyCompanionData.PonyProfile profile = PonyCompanionData.getProfile(Settings.getActivePonyId());
             ponyRenderer.drawPony(
@@ -976,6 +1013,10 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                     ponySnowHead, ponyMagicGlow,
                     activeDrag == DRAG_PONY, musicPlayingNow
             );
+            if (ponyShieldLife > 0.01f) {
+                ponyRenderer.drawMagicShield(canvas, profile, ponyX, ponyY + ponyHopY - AndroidUtilities.dp(26),
+                        ponyShieldLife / 1.15f, clockSec);
+            }
             if (ponySpeechLife > 0.01f && ponySpeechText != null) {
                 ponyRenderer.drawSpeechBubble(canvas, ponySpeechText, ponyX, ponyY + ponyHopY - AndroidUtilities.dp(56), w);
             }
@@ -1145,6 +1186,32 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         for (int i = 1; i < COMPOSER_BINS - 1; i++) {
             float avg = (composerBins[i - 1] + composerBins[i] + composerBins[i + 1]) / 3f;
             composerBins[i] += (avg - composerBins[i]) * Math.min(0.18f, dt * 0.8f);
+        }
+
+        // Wind-blown spindrift powder particles skimming off tall snowbank crests
+        if (Math.abs(windX) > 4.2f) {
+            spindriftTimer -= dt;
+            if (spindriftTimer <= 0f) {
+                spindriftTimer = Math.max(0.06f, 0.22f - Math.abs(windX) * 0.004f);
+                int pickBin = rng.nextInt(COMPOSER_BINS);
+                if (composerBins[pickBin] > 0.22f) {
+                    float span = Math.max(1f, composerRightX - composerLeftX);
+                    float sx = composerLeftX + (pickBin / (float) (COMPOSER_BINS - 1)) * span;
+                    float sy = composerTopY - composerBins[pickBin] * AndroidUtilities.dpf2(25f);
+                    for (int pIdx = 0; pIdx < MAX_BURST_PARTICLES; pIdx++) {
+                        if (burstLife[pIdx] <= 0.01f) {
+                            burstX[pIdx] = sx;
+                            burstY[pIdx] = sy;
+                            burstVx[pIdx] = windX * AndroidUtilities.dpf2(8.2f) + (rng.nextFloat() - 0.5f) * AndroidUtilities.dp(18);
+                            burstVy[pIdx] = -AndroidUtilities.dp(24 + rng.nextInt(28));
+                            burstRadius[pIdx] = AndroidUtilities.dpf2(1.4f + rng.nextFloat() * 1.6f);
+                            burstLife[pIdx] = 0.42f + rng.nextFloat() * 0.28f;
+                            burstColor[pIdx] = Color.WHITE;
+                            break;
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -1334,6 +1401,16 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         if (ponyX == 0f && ponyY == 0f) { ponyX = ponyAnchorX; ponyY = ponyAnchorY; }
         ponyMagicGlow = Math.max(0.28f, ponyMagicGlow - dt * 0.45f);
         if (ponySpeechLife > 0f) ponySpeechLife = Math.max(0f, ponySpeechLife - dt);
+        if (ponyShieldLife > 0f) ponyShieldLife = Math.max(0f, ponyShieldLife - dt);
+        if (rainbowGustLife > 0f) rainbowGustLife = Math.max(0f, rainbowGustLife - dt);
+
+        // Decay rainbow flight trail & snow hoof prints
+        for (int i = 0; i < MAX_RAINBOW_TRAIL; i++) {
+            if (rbLife[i] > 0f) rbLife[i] = Math.max(0f, rbLife[i] - dt);
+        }
+        for (int i = 0; i < MAX_HOOF_PRINTS; i++) {
+            if (hoofLife[i] > 0f) hoofLife[i] = Math.max(0f, hoofLife[i] - dt);
+        }
 
         PonyCompanionData.PonyProfile p = PonyCompanionData.getProfile(Settings.getActivePonyId());
         if (activeDrag != DRAG_PONY) {
@@ -1368,9 +1445,26 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         }
 
         ponyWingDeg = p.hasWings
-                ? (float) Math.sin(clockSec * (ponyWalkAmt > 0.2f ? 9.5f : 3.4f)) * (ponyWalkAmt > 0.2f ? 26f : 12f)
+                ? (float) Math.sin(clockSec * ((ponyWalkAmt > 0.2f || rainbowGustLife > 0f) ? 11.5f : 3.4f)) * ((ponyWalkAmt > 0.2f || rainbowGustLife > 0f) ? 30f : 12f)
                 : 0f;
         ponyHeadPitch = (float) Math.sin(clockSec * 0.88f) * 4.5f;
+
+        // Emit rainbow flight trail behind Gokkusagi Ruzgari during flight or wing-gust
+        if (p.id == PonyCompanionData.PONY_RAINBOW && (ponyWalkAmt > 0.25f || rainbowGustLife > 0f || activeDrag == DRAG_PONY)) {
+            rainbowEmitTimer -= dt;
+            if (rainbowEmitTimer <= 0f) {
+                rainbowEmitTimer = 0.045f;
+                pushRainbowTrailPoint(ponyX - ponyFacing * AndroidUtilities.dp(18), ponyY + ponyHopY - AndroidUtilities.dp(22));
+            }
+        }
+        // Emit subtle snow hoof-prints behind Gunes Hasadi when trotting across snow
+        if (p.id == PonyCompanionData.PONY_APPLEJACK && ponyWalkAmt > 0.35f && Math.abs(ponyY - composerTopY) < AndroidUtilities.dp(30)) {
+            hoofEmitTimer -= dt;
+            if (hoofEmitTimer <= 0f && sampleComposerSnowHeightPx(ponyX) > AndroidUtilities.dpf2(2.0f)) {
+                hoofEmitTimer = 0.24f;
+                pushHoofPrint(ponyX, ponyY + AndroidUtilities.dp(2));
+            }
+        }
 
         ponyNextBlink -= dt;
         if (ponyNextBlink <= 0f) { ponyBlink = 1f; ponyNextBlink = 2.9f + rng.nextFloat() * 4.2f; }
@@ -1838,16 +1932,75 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         drawShadedSphere(canvas, bx, by, br, Color.WHITE, Color.rgb(228, 240, 252), Color.rgb(172, 196, 222));
 
         if (t >= 1f) {
+            if (ballDeflected) {
+                ballActive = false;
+                ballDeflected = false;
+                spawnParticle(bx, by, 20, 0.92f, PonyCompanionData.getProfile(Settings.getActivePonyId()).emblemColor);
+                spawnParticle(bx, by, 14, 0.72f, Color.WHITE);
+                if (snowmanPresent && !snowmanFlung) {
+                    hopVel = -AndroidUtilities.dp(135);
+                    squashY = 0.76f;
+                    snowmanHatSnow = Math.min(1f, snowmanHatSnow + 0.14f);
+                }
+                return;
+            }
             ballActive = false;
-            spawnParticle(bx, by, 22, throwTargetMode == 0 ? 1.15f : 0.78f, Color.WHITE);
             if (throwTargetMode == 0) {
+                spawnParticle(bx, by, 22, 1.15f, Color.WHITE);
                 addGlassSplat(bx, by);
             } else if (throwTargetMode == 1 && ballTargetMsgId != -1) {
+                spawnParticle(bx, by, 20, 0.78f, Color.WHITE);
                 depositBubbleSnow(ballTargetMsgId, 0.25f);
             } else if (throwTargetMode == 2 && isPonyEnabled()) {
-                ponyHopVel = -AndroidUtilities.dp(150);
+                PonyCompanionData.PonyProfile activeP = PonyCompanionData.getProfile(Settings.getActivePonyId());
                 ponyMagicGlow = 1.0f;
-                sayAsPony("Haha! Harika atıştı!", 2.8f);
+                if (activeP.id == PonyCompanionData.PONY_TWILIGHT || activeP.id == PonyCompanionData.PONY_RARITY) {
+                    // Raise magic shield & deflect the snowball right back at the snowman!
+                    ponyShieldLife = 1.15f;
+                    spawnParticle(bx, by, 18, 0.85f, activeP.emblemColor);
+                    if (snowmanPresent && !snowmanFlung) {
+                        ballActive = true;
+                        ballDeflected = true;
+                        ballTime = 0f;
+                        ballDuration = 0.56f;
+                        ballStartX = bx;
+                        ballStartY = by;
+                        ballTargetX = snowmanX;
+                        ballTargetY = snowmanY - AndroidUtilities.dp(46);
+                    }
+                    sayAsPony(activeP.id == PonyCompanionData.PONY_RARITY ? "Zarif bir büyü kalkanı!" : "Kalkan aktif! İade ediyorum.", 3.0f);
+                } else if (activeP.id == PonyCompanionData.PONY_RAINBOW) {
+                    // Rainbow wing-gust: pushes wind sideways & sweeps a streak of snow!
+                    rainbowGustLife = 1.1f;
+                    ponyHopVel = -AndroidUtilities.dp(175);
+                    float gustDir = snowmanX < ponyX ? -1f : 1f;
+                    gyroWindImpulse = Utilities.clamp(gyroWindImpulse + gustDir * 24f, 38f, -38f);
+                    shovelSnowSegment(ponyX - gustDir * AndroidUtilities.dp(24), composerTopY - AndroidUtilities.dp(8),
+                            ponyX + gustDir * AndroidUtilities.dp(62), composerTopY - AndroidUtilities.dp(8));
+                    spawnCelebrationConfetti(bx, by);
+                    sayAsPony("Gökkuşağı rüzgârı!", 2.8f);
+                } else if (activeP.id == PonyCompanionData.PONY_PINKIE) {
+                    // Confetti party burst!
+                    ponyHopVel = -AndroidUtilities.dp(205);
+                    spawnCelebrationConfetti(bx, by);
+                    sayAsPony("Yaşasın! Parti konfetisi!", 2.9f);
+                } else if (activeP.id == PonyCompanionData.PONY_APPLEJACK) {
+                    // Shakes snow off & pushes a sturdy little snow mound
+                    ponyHopVel = -AndroidUtilities.dp(135);
+                    ponySnowHead *= 0.25f;
+                    spawnParticle(bx, by, 18, 0.85f, Color.WHITE);
+                    shovelSnowSegment(ponyX, composerTopY - AndroidUtilities.dp(6),
+                            ponyX + ponyFacing * AndroidUtilities.dp(36), composerTopY - AndroidUtilities.dp(6));
+                    sayAsPony("İyi atıştı, biraz kar küredim!", 2.8f);
+                } else {
+                    // Orman Melodisi gently calms the wind with soft pastel sparkles
+                    ponyHopVel = -AndroidUtilities.dp(120);
+                    windX *= 0.45f;
+                    gyroWindImpulse *= 0.35f;
+                    spawnParticle(bx, by, 16, 0.65f, activeP.emblemColor);
+                    spawnParticle(bx, by, 10, 0.50f, Color.WHITE);
+                    sayAsPony("Nazik olalım, rüzgârı yatıştırdım.", 3.0f);
+                }
             }
         }
     }

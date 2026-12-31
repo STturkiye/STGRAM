@@ -13,6 +13,7 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import ni.shikatu.re_extera.settings.Settings;
 import ni.shikatu.re_extera.settings.newui.BasePreferencesActivityExtended;
+import ni.shikatu.re_extera.utils.SettingsRegistryHelper;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -73,7 +74,9 @@ public class CompanionStudioFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asShadow("Her karakterin kendine özgü animasyonu, konuşma tarzı, yapay zeka arkadaş rolü ve gerçek TEStgram yardımcı kısayolları vardır. Tamamen cihaz içinde çalışır."));
 
         items.add(UItem.asHeader("Sahne Ayarları"));
-        items.add(UItem.asButton(ID_MODE, R.drawable.msg_theme, "Gösterim Modu", MODE_LABELS[Math.max(0, Math.min(3, mode))]));
+        UItem modeItem = UItem.asButton(ID_MODE, R.drawable.msg_theme, "Gösterim Modu", MODE_LABELS[Math.max(0, Math.min(3, mode))]);
+        SettingsRegistryHelper.addLinkAliasForOption("companions", this, modeItem);
+        items.add(modeItem);
         items.add(UItem.asCheck(ID_SPEECH_BUBBLES, "Akıllı Mini Konuşma Balonları").setChecked(Settings.getCompanionSpeechBubbles()));
         items.add(UItem.asButton(ID_RESET_POSITIONS, R.drawable.msg_reset, "Karakter Konumlarını Sıfırla"));
         items.add(UItem.asShadow());

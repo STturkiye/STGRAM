@@ -197,6 +197,103 @@ public final class PonyCompanionRenderer {
         canvas.restore();
     }
 
+    /**
+     * Translucent glowing magic barrier dome raised by Bilge Yildiz / Safir Elmas
+     * when deflecting an incoming snowball back at the snowman.
+     */
+    public void drawMagicShield(Canvas canvas, PonyCompanionData.PonyProfile p, float cx, float cy, float lifeFrac, float timeSec) {
+        if (p == null || lifeFrac <= 0.01f) {
+            return;
+        }
+        float pulse = 0.94f + 0.06f * (float) Math.sin(timeSec * 14f);
+        float alphaCurve = Math.max(0f, Math.min(1f, lifeFrac * 1.4f));
+        float r = AndroidUtilities.dpf2(31f + (1f - lifeFrac) * 9f) * pulse;
+        int tint = p.emblemColor;
+
+        RadialGradient grad = new RadialGradient(
+                cx, cy, Math.max(4f, r),
+                new int[]{
+                        ColorUtils.setAlphaComponent(tint, (int) (28 * alphaCurve)),
+                        ColorUtils.setAlphaComponent(tint, (int) (85 * alphaCurve)),
+                        ColorUtils.setAlphaComponent(Color.WHITE, (int) (195 * alphaCurve))
+                },
+                new float[]{0f, 0.72f, 1f},
+                Shader.TileMode.CLAMP
+        );
+        fillPaint.setShader(grad);
+        canvas.drawCircle(cx, cy, r, fillPaint);
+        fillPaint.setShader(null);
+
+        strokePaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, (int) (220 * alphaCurve)));
+        strokePaint.setStrokeWidth(AndroidUtilities.dpf2(1.8f));
+        canvas.drawCircle(cx, cy, r, strokePaint);
+
+        strokePaint.setColor(ColorUtils.setAlphaComponent(tint, (int) (185 * alphaCurve)));
+        strokePaint.setStrokeWidth(AndroidUtilities.dpf2(1.1f));
+        rect.set(cx - r * 0.88f, cy - r * 0.88f, cx + r * 0.88f, cy + r * 0.88f);
+        canvas.drawArc(rect, timeSec * 140f, 110f, false, strokePaint);
+        canvas.drawArc(rect, timeSec * 140f + 180f, 110f, false, strokePaint);
+
+        fillPaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, (int) (235 * alphaCurve)));
+        for (int k = 0; k < 4; k++) {
+            float ang = timeSec * 3.2f + k * 1.5708f;
+            float sx = cx + (float) Math.cos(ang) * r;
+            float sy = cy + (float) Math.sin(ang) * r;
+            if (p.id == PonyCompanionData.PONY_RARITY) {
+                drawMiniDiamond(canvas, sx, sy, AndroidUtilities.dpf2(3.6f * alphaCurve));
+            } else {
+                drawMiniStar(canvas, sx, sy, AndroidUtilities.dpf2(4.0f * alphaCurve));
+            }
+        }
+    }
+
+    /**
+     * Silky 6-band fading rainbow flight trail behind Gokkusagi Ruzgari.
+     */
+    public void drawRainbowTrail(Canvas canvas, float[] xs, float[] ys, float[] lifes, int count) {
+        if (count < 2) {
+            return;
+        }
+        int[] bands = {
+                Color.rgb(236, 62, 74), Color.rgb(252, 148, 42), Color.rgb(252, 224, 62),
+                Color.rgb(86, 198, 92), Color.rgb(54, 152, 236), Color.rgb(142, 78, 212)
+        };
+        strokePaint.setStrokeCap(Paint.Cap.ROUND);
+        for (int i = 0; i < count; i++) {
+            float l = lifes[i];
+            if (l <= 0.02f) {
+                continue;
+            }
+            float frac = Math.min(1f, l / 0.55f);
+            float r = AndroidUtilities.dpf2(2.6f * frac + 0.8f);
+            for (int b = 0; b < bands.length; b++) {
+                float oy = (b - 2.5f) * AndroidUtilities.dpf2(3.0f);
+                fillPaint.setShader(null);
+                fillPaint.setColor(ColorUtils.setAlphaComponent(bands[b], (int) (145 * frac)));
+                canvas.drawCircle(xs[i], ys[i] + oy, r, fillPaint);
+            }
+        }
+    }
+
+    /**
+     * Subtle crisp snow hoof-print indentations left when Gunes Hasadi trots on snow.
+     */
+    public void drawHoofPrints(Canvas canvas, float[] xs, float[] ys, float[] lifes, int count) {
+        fillPaint.setShader(null);
+        int shade = Color.rgb(166, 194, 222);
+        for (int i = 0; i < count; i++) {
+            float l = lifes[i];
+            if (l <= 0.02f) {
+                continue;
+            }
+            float frac = Math.min(1f, l / 3.2f);
+            fillPaint.setColor(ColorUtils.setAlphaComponent(shade, (int) (135 * frac)));
+            rect.set(xs[i] - AndroidUtilities.dpf2(3.6f), ys[i] - AndroidUtilities.dpf2(1.4f),
+                    xs[i] + AndroidUtilities.dpf2(3.6f), ys[i] + AndroidUtilities.dpf2(1.6f));
+            canvas.drawOval(rect, fillPaint);
+        }
+    }
+
     public void drawSpeechBubble(Canvas canvas, String text, float anchorX, float anchorTopY, int viewW) {
         if (text == null || text.isEmpty()) {
             return;

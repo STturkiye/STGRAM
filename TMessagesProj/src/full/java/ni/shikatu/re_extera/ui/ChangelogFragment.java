@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.33",
+                    "Midilli–Kardan Adam Canlı Etkileşimleri, Gökkuşağı Rüzgâr İzi, Büyü Kalkanı & Canlı 4-4-4 Nefes Rehberi",
+                    "Her midilli arkadaşı artık kardan adamın attığı kartopuna kendi rolüne göre canlı tepki veriyor: Bilge Yıldız ve Safir Elmas yarı saydam büyü kalkanı açıp kartopunu kardan adama geri sektiriyor; Gökkuşağı Rüzgârı arkasında 6 şeritli gökkuşağı izi bırakarak kar yığınını yana savuruyor; Neşe Balonu konfeti patlatıp zıplıyor; Güneş Hasadı kar üstünde ayak izleri bırakıp kar kümesi itiyor; Orman Melodisi fırtınayı yumuşatıp 3 döngülü canlı dairesel Canvas 4-4-4 nefes rehberini açıyor; ayrıca güçlü rüzgârda kar yığını tepelerinden ince kar savrulma (spindrift) parçacıkları ve stgramSettings?s=companions derin bağlantısı eklendi."
+            },
+            {
                     "13.2.2.32",
                     "Yay Fizikli Akıcı Kardan Adam, Gelişmiş 48-Bölgeli Kar Küreme & 6 Rollü Yapay Zeka Midilli Arkadaşı Stüdyosu",
                     "Kardan adam animasyonu robotik döngü hissinden tamamen kurtarılıp ikinci derece yay fiziği (sıçrama, ezilip uzama, kesintisiz eklemli kol geçişleri, çift göz kırpma ve altındaki karı küreyince yerçekimiyle düşme) ile baştan yazıldı; kar küreme motoru 48 ince bölgeye, doğrusal fırça interpolasyonuna, yanlara kar yığma fiziğine, parlayan kar süpürme izine ve titreşimli geri bildirime yükseltildi; her biri özgün Canvas çizimine, farklı role, arkadaşlık bağı seviyesine (Seviye 1–10), cihaz içi yerel yapay zeka sohbet paneline ve gerçek TEStgram kısayollarına sahip 6 midilli arkadaşı (Bilge Yıldız, Gökkuşağı Rüzgârı, Neşe Balonu, Güneş Hasadı, Orman Melodisi, Safir Elmas) ve Görünüm altında Arkadaş Stüdyosu eklendi; kardan adam ve midilli ekranda etkileşimli şekilde birlikte oynayabilir."

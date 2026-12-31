@@ -282,7 +282,7 @@ jobs:
               "- **İmza Şemaları:** APK Signature Scheme `v1 + v2 + v3` (eski Android / MIUI dahil tam uyum)",
               f"- **APK SHA-256:** `{sha256_hex}`",
               "- **Kalıcı İmza Sertifikası (SHA-256):** `70:3C:92:64:2A:E1:59:28:7E:B3:DE:63:05:C7:4D:81:B3:7C:00:69:14:D4:DE:BB:3D:24:4A:48:9D:68:F4:35`",
-              "- **Resmi Topluluk ve Duyuru Kanalı:** [@SMETPLHB](https://t.me/SMETPLHB)",
+              "- **Resmi Güncelleme ve Duyuru Kanalı:** [@stgramua](https://t.me/stgramua)",
               "- **Lisans:** [GNU GPL v3.0](LICENSE) + [ADDITIONAL_TERMS.md](ADDITIONAL_TERMS.md) (`exteraGram` ve `Telegram for Android` açık kaynak çekirdeği temel alınarak geliştirilen bağımsız topluluk sürümüdür).",
           ])
           open("release_notes.md", "w", encoding="utf-8").write("\n".join(notes))

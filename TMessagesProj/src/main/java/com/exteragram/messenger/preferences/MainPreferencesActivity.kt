@@ -83,7 +83,7 @@ class MainPreferencesActivity : BasePreferencesActivity() {
         items.add(UItem.asShadow())
 
         items.add(UItem.asHeader(getString(R.string.Links)))
-        items.add(uButton(PreferenceItem.COMMUNITY, getString(R.string.StgramCommunity), R.drawable.msg_groups, "@SMETPLHB", linkAlias = "community"))
+        items.add(uButton(PreferenceItem.COMMUNITY, getString(R.string.StgramCommunity), R.drawable.msg_groups, "@stgramua", linkAlias = "community"))
         items.add(uButton(PreferenceItem.CROWDIN, getString(R.string.Crowdin), R.drawable.msg_translate, "Crowdin", linkAlias = "crowdin"))
         items.add(uButton(PreferenceItem.SOURCE_CODE, getString(R.string.SourceCode), R.drawable.msg_info, "exteraGram (GPL-3.0)", showDivider = false, linkAlias = "sourceCode"))
         items.add(UItem.asShadow(getString(R.string.BasedOnExteraNotice)))
@@ -128,6 +128,6 @@ class MainPreferencesActivity : BasePreferencesActivity() {
         topInset + ActionBar.getCurrentActionBarHeight() - AndroidUtilities.dp(20f)
 
     private companion object {
-        const val STGRAM_COMMUNITY_URL = "https://t.me/SMETPLHB"
+        const val STGRAM_COMMUNITY_URL = "https://t.me/stgramua"
     }
 }

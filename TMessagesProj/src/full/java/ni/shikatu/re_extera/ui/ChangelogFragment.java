@@ -31,7 +31,7 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
             {
                     "13.2.2.31",
                     "Redmi 9A ve Tüm 32-bit Telefonlar İçin Universal (armeabi-v7a + arm64-v8a) ve v1/v2/v3 İmza Uyumluluğu",
-                    "Önceki derlemelerin yalnızca 64-bit (arm64-v8a) ve sadece v2 imzalı üretilmesi nedeniyle Redmi 9A (32-bit Android) ve eski/MIUI cihazlarda yaşanan yüklenmeme sorunu giderildi: derleme hattı artık hem 32-bit (armeabi-v7a) hem 64-bit (arm64-v8a) destekli Universal (afat) APK üretiyor (ayrıca isteğe bağlı tekil armv7 ve arm64 seçenekli); tüm APK paketleri v1 + v2 + v3 imza şemalarıyla imzalanıp CI'da otomatik doğrulanıyor."
+                    "Önceki derlemelerin yalnızca 64-bit (arm64-v8a) ve sadece v2 imzalı üretilmesi nedeniyle Redmi 9A (32-bit Android) ve eski/MIUI cihazlarda yaşanan yüklenmeme sorunu giderildi: derleme hattı artık hem 32-bit (armeabi-v7a) hem 64-bit (arm64-v8a) destekli Universal (afat) APK üretiyor (ayrıca isteğe bağlı tekil armv7 ve arm64 seçenekli); tüm APK paketleri v1 + v2 + v3 imza şemalarıyla imzalanıp CI'da otomatik doğrulanıyor; resmi güncelleme ve duyuru kanalı @stgramua olarak güncellendi."
             },
             {
                     "13.2.2.30",
@@ -221,7 +221,7 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(
                 ID_COMMUNITY,
                 StgramDrawables.createIcon(StgramDrawables.ICON_SHIELD, Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4), 22),
-                "STGRAM Topluluğu (@SMETPLHB) — Kanalı Aç"
+                "STGRAM Güncelleme Kanalı (@stgramua) — Kanalı Aç"
         ));
         items.add(UItem.asShadow("Paket: testgram.com · 6 özel eklenti STturkiye/STGRAM-plugins deposunda ayrı yönetilir."));
     }
@@ -298,7 +298,7 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
     @Override
     public void onClick(UItem item, View view, int position, float x, float y) {
         if (item.id == ID_COMMUNITY && getParentActivity() != null) {
-            Browser.openUrl(getParentActivity(), "https://t.me/SMETPLHB");
+            Browser.openUrl(getParentActivity(), "https://t.me/stgramua");
         }
     }
 }

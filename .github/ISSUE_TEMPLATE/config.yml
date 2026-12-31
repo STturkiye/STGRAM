@@ -3,6 +3,6 @@ contact_links:
   - name: Güvenlik Açığı Bildirimi (Özel / Sorumlu Bildirim)
     url: https://github.com/STturkiye/STGRAM/blob/testgram/SECURITY.md
     about: Güvenlik veya gizlilik açıklarını genel issue açmadan SECURITY.md yönergeleriyle bildirin.
-  - name: TEStgram Resmi Duyuru ve Topluluk Kanalı (@SMETPLHB)
-    url: https://t.me/SMETPLHB
+  - name: TEStgram Resmi Güncelleme ve Duyuru Kanalı (@stgramua)
+    url: https://t.me/stgramua
     about: Güncellemeler, eklenti kataloğu ve topluluk sohbeti için Telegram kanalımıza katılın.

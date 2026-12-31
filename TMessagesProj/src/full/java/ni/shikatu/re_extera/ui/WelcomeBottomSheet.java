@@ -25,7 +25,7 @@ import org.telegram.ui.Components.LayoutHelper;
  */
 public final class WelcomeBottomSheet {
     private static final String GITHUB_URL = "https://github.com/STturkiye/STGRAM";
-    private static final String CHANNEL_URL = "https://t.me/SMETPLHB";
+    private static final String CHANNEL_URL = "https://t.me/stgramua";
     private static final HashSet<Long> SHOWN_THIS_SESSION = new HashSet<>();
 
     private WelcomeBottomSheet() {}
@@ -104,7 +104,7 @@ public final class WelcomeBottomSheet {
                 ctx,
                 rp,
                 R.drawable.msg_channel,
-                "Resmi Duyuru Kanalı (@SMETPLHB)",
+                "Resmi Duyuru Kanalı (@stgramua)",
                 "Yeni sürümler, test duyuruları ve destek",
                 Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, rp),
                 v -> Browser.openUrl(ctx, CHANNEL_URL)

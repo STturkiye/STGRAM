@@ -44,7 +44,7 @@ public class AboutLicenseRoadmapFragment extends BasePreferencesActivityExtended
     private static final String URL_EXTERAGRAM = "https://github.com/exteraSquad/exteraGram";
     private static final String URL_TELEGRAM = "https://github.com/DrKLO/Telegram";
     private static final String URL_GPL3 = "https://www.gnu.org/licenses/gpl-3.0.html";
-    private static final String URL_COMMUNITY = "https://t.me/SMETPLHB";
+    private static final String URL_COMMUNITY = "https://t.me/stgramua";
 
     private static final String[][] ROADMAP_STAGES = {
             {
@@ -103,7 +103,7 @@ public class AboutLicenseRoadmapFragment extends BasePreferencesActivityExtended
         items.add(UItem.asButton(ID_LINK_TELEGRAM, R.drawable.msg_link2, "Telegram for Android Çekirdeği", "DrKLO/Telegram"));
         items.add(UItem.asButton(ID_LINK_GPL3, R.drawable.msg_log, "GNU General Public License v3.0", "gnu.org/licenses/gpl-3.0"));
         items.add(UItem.asButton(ID_ATTRIBUTION_REEXTERA, R.drawable.msg_info, "re:extera ve Bileşen Telif Bildirimleri", "Detayları Gör"));
-        items.add(UItem.asButton(ID_LINK_COMMUNITY, R.drawable.msg_groups, "STGRAM Topluluğu ve Duyurular", "@SMETPLHB"));
+        items.add(UItem.asButton(ID_LINK_COMMUNITY, R.drawable.msg_groups, "STGRAM Güncelleme ve Duyurular", "@stgramua"));
         items.add(UItem.asShadow(
                 "Yasal Bildirim (ADDITIONAL_TERMS.md §1–§3 ve GPL-3.0 §5(d)): TEStgram (" + pkgName + "), "
                 + "exteraGram (https://github.com/exteraSquad/exteraGram) ve Telegram for Android açık kaynak kodları temel alınarak "

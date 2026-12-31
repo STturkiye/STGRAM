@@ -10,8 +10,8 @@ Güvenlik yamaları aktif geliştirme serisi üzerindeki en güncel yayın aday�
 
 | Sürüm Serisi | Paket Kimliği | Durum |
 |---|---|---|
-| **`13.2.2.27+` (`v1.0` serisi)** | `testgram.com` | **Aktif Güvenlik Desteği** |
-| `< 13.2.2.27` (Eski test yapıları) | `testgram.com` / eski test paketleri | Desteklenmiyor (Güncellenmesi önerilir) |
+| **`13.2.2.31+` (`v1.0` serisi)** | `testgram.com` | **Aktif Güvenlik Desteği** |
+| `< 13.2.2.31` (Eski test yapıları) | `testgram.com` / eski test paketleri | Desteklenmiyor (Güncellenmesi önerilir) |
 
 ---
 
@@ -50,7 +50,7 @@ Güvenlik yamaları aktif geliştirme serisi üzerindeki en güncel yayın aday�
 
 TEStgram'da bir güvenlik veya gizlilik açığı tespit ederseniz, kullanıcıları riske atmamak için lütfen açığı **herkese açık bir tartışma veya genel issue olarak paylaşmadan önce** aşağıdaki adımları izleyin:
 
-1. **Bildirim Kanalı:** Resmi topluluk ve geliştirici iletişim kanalı olan [`@SMETPLHB`](https://t.me/SMETPLHB) üzerinden geliştirici ekibine doğrudan ulaşın.
+1. **Bildirim Kanalı:** Resmi güncelleme ve geliştirici iletişim kanalı olan [`@stgramua`](https://t.me/stgramua) üzerinden geliştirici ekibine doğrudan ulaşın.
 2. **Eklenecek Bilgiler:**
    - Etkilenen sürüm numarası (`Hakkında, Lisans ve Yol Haritası > Tanı Özeti Kopyala` çıktısı; kişisel veri içermez),
    - Sorunun bulunduğu sınıf/bileşen ve yeniden üretme (reproduction) adımları,

@@ -56,7 +56,7 @@ import org.telegram.ui.Components.UniversalAdapter;
 
 public class SettingsFragmentNew extends BasePreferencesActivityExtended {
     private static final int ICON_SIZE = 28;
-    private static final String STGRAM_COMMUNITY_URL = "https://t.me/SMETPLHB";
+    private static final String STGRAM_COMMUNITY_URL = "https://t.me/stgramua";
     private static final String STGRAM_GITHUB_URL = "https://github.com/STturkiye/STGRAM";
     private static final String EXTERAGRAM_SOURCE_URL = "https://github.com/exteraSquad/exteraGram";
 
@@ -381,7 +381,7 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         items.add(UItem.asShadow());
         items.add(UItem.asHeader(LocaleController.getString(R.string.Links)));
         items.add(UItemUtils.setLinkAlias(
-                UItem.asButton(IDs.LINK_COMMUNITY_ID.getId(), R.drawable.msg_groups, "STGRAM Topluluğu", "@SMETPLHB"),
+                UItem.asButton(IDs.LINK_COMMUNITY_ID.getId(), R.drawable.msg_groups, "STGRAM Duyuru ve Güncellemeler", "@stgramua"),
                 "stgramCommunity",
                 this
         ));

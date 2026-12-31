@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.34",
+                    "Sıfır Bellek Tahsisli 120Hz Çizim Motoru, Güneş Hasadı Kar Küreme Yürüyüşü, Canlı Sohbet Özeti & Metin Biçimlendirici",
+                    "Kış sahnesi ve midilli çizicisinde her karede yeniden oluşturulan tüm RadialGradient nesneleri Matrix tabanlı önbelleğe alınarak GC baskısı ve takılmalar (özellikle Redmi 9A / 32-bit cihazlarda) büyük ölçüde azaltıldı; Güneş Hasadı artık isteğe bağlı veya kar yüksekliği arttığında mesaj yazma çubuğu boyunca gerçekten yürüyüp kar yığınını küreyerek ayak izi bırakıyor; kar tepelerine yumuşak rüzgârla yerleşme ve erime eğrisi eklendi; Bilge Yıldız için canlı sohbet özeti kartı (tek tıkla kopyala) ve Safir Elmas için native BottomSheet metin biçimlendirme stüdyosu (Kalın, İtalik, Kod, Alıntı, Üstü Çizili) eklendi."
+            },
+            {
                     "13.2.2.33",
                     "Midilli–Kardan Adam Canlı Etkileşimleri, Gökkuşağı Rüzgâr İzi, Büyü Kalkanı & Canlı 4-4-4 Nefes Rehberi",
                     "Her midilli arkadaşı artık kardan adamın attığı kartopuna kendi rolüne göre canlı tepki veriyor: Bilge Yıldız ve Safir Elmas yarı saydam büyü kalkanı açıp kartopunu kardan adama geri sektiriyor; Gökkuşağı Rüzgârı arkasında 6 şeritli gökkuşağı izi bırakarak kar yığınını yana savuruyor; Neşe Balonu konfeti patlatıp zıplıyor; Güneş Hasadı kar üstünde ayak izleri bırakıp kar kümesi itiyor; Orman Melodisi fırtınayı yumuşatıp 3 döngülü canlı dairesel Canvas 4-4-4 nefes rehberini açıyor; ayrıca güçlü rüzgârda kar yığını tepelerinden ince kar savrulma (spindrift) parçacıkları ve stgramSettings?s=companions derin bağlantısı eklendi."

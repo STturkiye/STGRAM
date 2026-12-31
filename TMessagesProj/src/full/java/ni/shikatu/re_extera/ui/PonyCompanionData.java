@@ -96,7 +96,7 @@ public final class PonyCompanionData {
                             "Sohbet İstatistiklerini Aç",
                             "Özel Sohbet Notu Al",
                             "Kayıtlı Yer İmlerini Aç",
-                            "Kısa Bilgi Kartı Ver"
+                            "Canlı Sohbet Özeti"
                     },
                     new String[]{
                             "Bir not almak ister misin?",
@@ -204,7 +204,7 @@ public final class PonyCompanionData {
                             "Okunmamış Merkezini Aç",
                             "Sohbet ve Kanal Temizliği",
                             "Yedekleme ve Sistem",
-                            "Pratik Düzen İpucu"
+                            "Karı Küremeye Yardım Et"
                     },
                     new String[]{
                             "İşleri sırayla ve sağlam hallederiz.",
@@ -275,7 +275,7 @@ public final class PonyCompanionData {
                     new String[]{
                             "Tema ve Parçacık Stüdyosu",
                             "Uygulama İkon Koleksiyonu",
-                            "Şık Metin Biçimlendirme",
+                            "Şık Metin Biçimlendir",
                             "Günün Stil Önerisi"
                     },
                     new String[]{

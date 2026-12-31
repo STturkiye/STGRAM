@@ -23,14 +23,17 @@ import ni.shikatu.re_extera.settings.newui.AdditionalFragment;
 import ni.shikatu.re_extera.settings.newui.CustomizationFragment;
 import ni.shikatu.re_extera.utils.GhostMenuHelper;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.RecyclerListView;
 import com.exteragram.messenger.appicons.ui.AppIconsActivity;
 
 /**
@@ -43,6 +46,7 @@ public final class CompanionSheetHelper {
         void onRequestCelebrate();
         void onRequestSay(String text);
         void onRequestCharacterChanged();
+        void onRequestPlowSnow();
     }
 
     private CompanionSheetHelper() {}
@@ -302,8 +306,7 @@ public final class CompanionSheetHelper {
                 if (actionIdx == 0) chat.presentFragment(new ChatStatsFragment());
                 else if (actionIdx == 1) chat.presentFragment(new ChatNotesFragment());
                 else if (actionIdx == 2) chat.presentFragment(new BookmarksFragment());
-                else showInfoCard(chat, p.name + " · Bilgi Kartı",
-                        "TEStgram üzerinde uzun basma ile sohbet sabitleyebilir, sürüklenebilir > ve @ butonlarını istediğin köşeye taşıyabilir ve tüm verilerini AES-256-GCM şifreli .stgram dosyası olarak yedekleyebilirsin.");
+                else showLiveChatSummaryDialog(chat, p);
                 break;
 
             case PonyCompanionData.PONY_RAINBOW:
@@ -348,8 +351,15 @@ public final class CompanionSheetHelper {
                 if (actionIdx == 0) chat.presentFragment(new UnreadHubFragment());
                 else if (actionIdx == 1) chat.presentFragment(new ChatCleanerFragment());
                 else if (actionIdx == 2) chat.presentFragment(new AdditionalFragment());
-                else showInfoCard(chat, p.name + " · Pratik Düzen İpucu",
-                        "Düzenli aralıklarla Sohbet ve Kanal Temizliği ile kullanılmayan grupları ayıklayıp Yedekleme ve Sistem menüsünden şifreli yedek almak telefonunu rahatlatır.");
+                else {
+                    if (cb != null) {
+                        cb.onRequestPlowSnow();
+                        cb.onRequestSay("Hadi bu karı güzelce temizleyeyim!");
+                    } else {
+                        showInfoCard(chat, p.name + " · Pratik Düzen İpucu",
+                                "Düzenli aralıklarla Sohbet ve Kanal Temizliği ile kullanılmayan grupları ayıklayıp Yedekleme ve Sistem menüsünden şifreli yedek almak telefonunu rahatlatır.");
+                    }
+                }
                 break;
 
             case PonyCompanionData.PONY_FLUTTERSHY:
@@ -378,7 +388,7 @@ public final class CompanionSheetHelper {
                         chat.presentFragment(new CustomizationFragment());
                     }
                 } else if (actionIdx == 2) {
-                    chat.presentFragment(new QuickRepliesFragment());
+                    showTextFormatterStudio(chat, p);
                 } else {
                     showInfoCard(chat, p.name + " · Günün Stil Önerisi",
                             "Koyu veya AMOLED temada STGRAM Gece Hayaleti ikonunu ve 6 köşeli kar kristalini birlikte kullanmak göz yormayan çok şık bir uyum sağlar.");
@@ -388,6 +398,144 @@ public final class CompanionSheetHelper {
             default:
                 break;
         }
+    }
+
+    /**
+     * Live chat quick summary card for Bilge Yildiz (open dialog ID, type, unread, note & vault status).
+     */
+    private static void showLiveChatSummaryDialog(final ChatActivity chat, PonyCompanionData.PonyProfile p) {
+        final Context ctx = chat.getParentActivity();
+        if (ctx == null) return;
+        long did = chat.getDialogId();
+        String typeLabel = did == 0 ? "Bilinmiyor" : (did > 0 ? "Kişisel Sohbet" : "Grup / Kanal");
+        int unread = 0;
+        String title = "";
+        try {
+            MessagesController mc = MessagesController.getInstance(chat.getCurrentAccount());
+            if (did > 0) {
+                TLRPC.User u = mc.getUser(did);
+                if (u != null) title = u.first_name != null ? u.first_name : "";
+            } else if (did < 0) {
+                TLRPC.Chat c = mc.getChat(-did);
+                if (c != null) {
+                    typeLabel = c.broadcast ? "Kanal" : "Grup";
+                    title = c.title != null ? c.title : "";
+                }
+            }
+            TLRPC.Dialog dlg = mc.dialogs_dict.get(did);
+            if (dlg != null) unread = dlg.unread_count;
+        } catch (Throwable ignored) {}
+
+        int visibleItems = 0;
+        try {
+            RecyclerListView lv = chat.getChatListView();
+            if (lv != null) visibleItems = lv.getChildCount();
+        } catch (Throwable ignored) {}
+
+        String note = "";
+        try { note = ChatNotesFragment.getNote(did); } catch (Throwable ignored) {}
+        boolean hasNote = note != null && !note.trim().isEmpty();
+        boolean locked = false;
+        try { locked = ChatVaultFragment.isChatLocked(did); } catch (Throwable ignored) {}
+
+        final StringBuilder sb = new StringBuilder();
+        if (!title.isEmpty()) sb.append("Sohbet: ").append(title).append("\n");
+        sb.append("Tür: ").append(typeLabel).append("\n");
+        sb.append("Sohbet ID: ").append(did).append("\n");
+        sb.append("Okunmamış Mesaj: ").append(unread).append("\n");
+        sb.append("Ekranda Görünen Öğe: ").append(visibleItems).append("\n");
+        sb.append("Kasa Kilidi: ").append(locked ? "Aktif (Kilitli)" : "Açık").append("\n");
+        sb.append("Özel Not: ").append(hasNote ? "Var (" + note.trim().length() + " karakter)" : "Yok");
+        final String summary = sb.toString();
+
+        new AlertDialog.Builder(ctx)
+                .setTitle(p.name + " · Canlı Sohbet Özeti")
+                .setMessage(summary)
+                .setPositiveButton("Tamam", null)
+                .setNeutralButton("Kopyala", new AlertDialog.OnButtonClickListener() {
+                    @Override
+                    public void onClick(AlertDialog dialog, int which) {
+                        if (AndroidUtilities.addToClipboard(summary)) {
+                            BulletinFactory.of(chat).createCopyBulletin("Sohbet özeti kopyalandı").show();
+                        }
+                    }
+                })
+                .show();
+    }
+
+    /**
+     * Elegant native BottomSheet text formatting studio for Safir Elmas.
+     * Lets users wrap any text in Bold / Italic / Code / Quote / Strikethrough & copy instantly.
+     */
+    private static void showTextFormatterStudio(final ChatActivity chat, PonyCompanionData.PonyProfile p) {
+        final Context ctx = chat.getParentActivity();
+        if (ctx == null) return;
+        final BottomSheet.Builder builder = new BottomSheet.Builder(ctx, true, chat.getResourceProvider());
+        final BottomSheet[] sheetRef = new BottomSheet[1];
+
+        LinearLayout root = new LinearLayout(ctx);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(18));
+
+        TextView head = new TextView(ctx);
+        head.setText(p.name + " · Şık Metin Biçimlendir");
+        head.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
+        head.setTypeface(AndroidUtilities.bold());
+        head.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        root.addView(head, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 6));
+
+        TextView sub = new TextView(ctx);
+        sub.setText("Metnini yazıp bir stil seç; Telegram Markdown biçimiyle panoya kopyalanır.");
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        sub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        root.addView(sub, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
+
+        final EditText input = new EditText(ctx);
+        input.setHint("Biçimlendirilecek metni yaz...");
+        input.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
+        input.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
+        input.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+        GradientDrawable ibg = new GradientDrawable();
+        ibg.setCornerRadius(AndroidUtilities.dp(12));
+        ibg.setStroke(Math.max(1, AndroidUtilities.dp(1)), Theme.getColor(Theme.key_divider));
+        ibg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        input.setBackground(ibg);
+        root.addView(input, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
+
+        final String[] styleNames = {"Kalın (**metin**)", "İtalik (__metin__)", "Eş Aralıklı Kod (`metin`)", "Alıntı (> metin)", "Üstü Çizili (~~metin~~)"};
+        final String[] prefixes = {"**", "__", "`", "> ", "~~"};
+        final String[] suffixes = {"**", "__", "`", "", "~~"};
+
+        for (int i = 0; i < styleNames.length; i++) {
+            final int idx = i;
+            TextView btn = new TextView(ctx);
+            btn.setText(styleNames[i]);
+            btn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+            btn.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            btn.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(11), AndroidUtilities.dp(12), AndroidUtilities.dp(11));
+            btn.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 10, 10));
+            btn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    String raw = input.getText().toString().trim();
+                    if (raw.isEmpty()) {
+                        BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_info, "Önce bir metin yaz").show();
+                        return;
+                    }
+                    String formatted = prefixes[idx] + raw + suffixes[idx];
+                    if (AndroidUtilities.addToClipboard(formatted)) {
+                        if (sheetRef[0] != null) sheetRef[0].dismiss();
+                        BulletinFactory.of(chat).createCopyBulletin("Biçimli metin kopyalandı").show();
+                    }
+                }
+            });
+            root.addView(btn, LayoutHelper.createLinear(-1, -2, 0, 0, 1, 0, 1));
+        }
+
+        builder.setCustomView(root);
+        sheetRef[0] = builder.create();
+        chat.showDialog(sheetRef[0]);
     }
 
     private static void showInfoCard(ChatActivity chat, String title, String message) {

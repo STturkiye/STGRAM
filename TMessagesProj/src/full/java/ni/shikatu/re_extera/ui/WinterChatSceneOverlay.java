@@ -3,6 +3,7 @@ package ni.shikatu.re_extera.ui;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
@@ -93,6 +94,12 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private final Path scarfPath = new Path();
     private final Path carrotPath = new Path();
     private final RectF tmpRect = new RectF();
+    private final Matrix shaderMatrix = new Matrix();
+
+    // Cached zero-allocation unit RadialGradients (eliminates per-frame GC churn at 120Hz)
+    private RadialGradient cachedSnowSphereGrad;
+    private int cachedSnowBright = 0, cachedSnowMid = 0, cachedSnowShade = 0;
+    private RadialGradient cachedLanternGrad;
 
     // Foreground snowflakes
     private final float[] flakeX = new float[MAX_FG_FLAKES];
@@ -245,6 +252,10 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private float rainbowEmitTimer = 0.0f;
     private float hoofEmitTimer = 0.0f;
     private float spindriftTimer = 0.0f;
+    private boolean ponyPlowingActive = false;
+    private float ponyPlowTargetX = 0.0f;
+    private float ponyPlowPrevX = 0.0f;
+    private float ponyAutoPlowCooldown = 22.0f;
 
     // Rainbow flight trail (Gokkusagi Ruzgari)
     private final float[] rbX = new float[MAX_RAINBOW_TRAIL];
@@ -457,6 +468,19 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private boolean isPonyEnabled() {
         int m = Settings.getCompanionMode();
         return m == 0 || m == 2;
+    }
+
+    private void startPonyPlowWalk() {
+        if (!isPonyEnabled() || composerRightX - composerLeftX < AndroidUtilities.dp(80)) return;
+        float margin = AndroidUtilities.dp(34);
+        float leftStop = composerLeftX + margin;
+        float rightStop = Math.max(leftStop + AndroidUtilities.dp(20), composerRightX - margin - AndroidUtilities.dp(56));
+        float distLeft = Math.abs(ponyX - leftStop);
+        float distRight = Math.abs(ponyX - rightStop);
+        ponyPlowTargetX = distLeft > distRight ? leftStop : rightStop;
+        ponyPlowPrevX = ponyX;
+        ponyPlowingActive = true;
+        ponyAutoPlowCooldown = 36.0f;
     }
 
     private void clearAllSnow() {
@@ -747,9 +771,15 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                             }
                             @Override
                             public void onRequestCharacterChanged() {
+                                ponyPlowingActive = false;
                                 ponyMagicGlow = 1.0f;
                                 ponyHopVel = -AndroidUtilities.dp(150);
                                 spawnCelebrationConfetti(ponyX, ponyY - AndroidUtilities.dp(32));
+                                invalidate();
+                            }
+                            @Override
+                            public void onRequestPlowSnow() {
+                                startPonyPlowWalk();
                                 invalidate();
                             }
                         });
@@ -1182,10 +1212,15 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         }
         SnowflakesEffect.setReactivePhysics(speedFactor, densityBoost, windX);
 
-        // Very gentle settling relaxation across the 48 snow bins
+        // Soft settling, wind erosion & tall-peak gentle compaction across the 48 snow bins
+        float windDiffBoost = 1.0f + Math.min(2.2f, Math.abs(windX) * 0.08f);
+        float smoothStep = Math.min(0.22f, dt * 0.85f * windDiffBoost);
         for (int i = 1; i < COMPOSER_BINS - 1; i++) {
             float avg = (composerBins[i - 1] + composerBins[i] + composerBins[i + 1]) / 3f;
-            composerBins[i] += (avg - composerBins[i]) * Math.min(0.18f, dt * 0.8f);
+            composerBins[i] += (avg - composerBins[i]) * smoothStep;
+            if (composerBins[i] > 0.72f) {
+                composerBins[i] = Math.max(0.72f, composerBins[i] - dt * 0.0024f);
+            }
         }
 
         // Wind-blown spindrift powder particles skimming off tall snowbank crests
@@ -1414,26 +1449,64 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
         PonyCompanionData.PonyProfile p = PonyCompanionData.getProfile(Settings.getActivePonyId());
         if (activeDrag != DRAG_PONY) {
-            if (customPonyNormX < 0f) {
-                ponyWanderTimer -= dt;
-                if (ponyWanderTimer <= 0f) {
-                    ponyWanderTimer = 4.2f + rng.nextFloat() * 5.0f;
-                    float range = Math.max(AndroidUtilities.dp(48), w - AndroidUtilities.dp(175));
-                    ponyTargetOffsetX = rng.nextFloat() * range * 0.65f;
+            if (ponyPlowingActive) {
+                float dx = ponyPlowTargetX - ponyX;
+                if (Math.abs(dx) > AndroidUtilities.dp(5)) {
+                    ponyFacing = dx > 0f ? 1f : -1f;
+                    float move = Math.signum(dx) * Math.min(Math.abs(dx), AndroidUtilities.dp(74) * dt);
+                    ponyX += move;
+                    ponyY += ((composerTopY - sampleComposerSnowHeightPx(ponyX) * 0.55f + AndroidUtilities.dp(2)) - ponyY) * Math.min(1f, dt * 10f);
+                    ponyWalkAmt = 1.0f;
+                    ponyWalkPhase += dt * 10.5f;
+                    if (Math.abs(ponyX - ponyPlowPrevX) > AndroidUtilities.dp(6)) {
+                        float lead = ponyFacing * AndroidUtilities.dp(18);
+                        shovelSnowSegment(ponyPlowPrevX + lead, composerTopY - AndroidUtilities.dp(8),
+                                ponyX + lead, composerTopY - AndroidUtilities.dp(8));
+                        ponyPlowPrevX = ponyX;
+                    }
+                } else {
+                    ponyPlowingActive = false;
+                    ponyHopVel = -AndroidUtilities.dp(120);
+                    sayAsPony("Yol açıldı, tertemiz oldu!", 2.8f);
                 }
-            }
-            float dx = ponyAnchorX - ponyX;
-            if (Math.abs(dx) > AndroidUtilities.dp(3)) {
-                ponyFacing = dx > 0f ? 1f : -1f;
-                float move = Math.signum(dx) * Math.min(Math.abs(dx), AndroidUtilities.dp(46) * dt);
-                ponyX += move;
-                ponyWalkAmt = Math.min(1f, ponyWalkAmt + dt * 4f);
-                ponyWalkPhase += dt * (p.hasWings ? 6.0f : 7.5f);
             } else {
-                ponyWalkAmt = Math.max(0f, ponyWalkAmt - dt * 3.5f);
+                if (p.id == PonyCompanionData.PONY_APPLEJACK && customPonyNormX < 0f) {
+                    ponyAutoPlowCooldown -= dt;
+                    if (ponyAutoPlowCooldown <= 0f) {
+                        float maxSnow = 0f;
+                        for (int i = 0; i < COMPOSER_BINS; i++) {
+                            if (composerBins[i] > maxSnow) maxSnow = composerBins[i];
+                        }
+                        if (maxSnow > 0.78f) {
+                            startPonyPlowWalk();
+                            sayAsPony("Kar bayağı birikmiş, biraz kürüyeyim.", 3.0f);
+                        } else {
+                            ponyAutoPlowCooldown = 12.0f;
+                        }
+                    }
+                }
+                if (customPonyNormX < 0f) {
+                    ponyWanderTimer -= dt;
+                    if (ponyWanderTimer <= 0f) {
+                        ponyWanderTimer = 4.2f + rng.nextFloat() * 5.0f;
+                        float range = Math.max(AndroidUtilities.dp(48), w - AndroidUtilities.dp(175));
+                        ponyTargetOffsetX = rng.nextFloat() * range * 0.65f;
+                    }
+                }
+                float dx = ponyAnchorX - ponyX;
+                if (Math.abs(dx) > AndroidUtilities.dp(3)) {
+                    ponyFacing = dx > 0f ? 1f : -1f;
+                    float move = Math.signum(dx) * Math.min(Math.abs(dx), AndroidUtilities.dp(46) * dt);
+                    ponyX += move;
+                    ponyWalkAmt = Math.min(1f, ponyWalkAmt + dt * 4f);
+                    ponyWalkPhase += dt * (p.hasWings ? 6.0f : 7.5f);
+                } else {
+                    ponyWalkAmt = Math.max(0f, ponyWalkAmt - dt * 3.5f);
+                }
+                ponyY += (ponyAnchorY - ponyY) * Math.min(1f, dt * 8.5f);
             }
-            ponyY += (ponyAnchorY - ponyY) * Math.min(1f, dt * 8.5f);
         } else {
+            ponyPlowingActive = false;
             ponyWalkPhase += dt * 11f;
             ponyWalkAmt = 1f;
         }
@@ -1856,11 +1929,20 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     }
 
     private void drawShadedSphere(Canvas canvas, float cx, float cy, float r, int bright, int mid, int shade) {
-        RadialGradient grad = new RadialGradient(
-                cx - r * 0.34f, cy - r * 0.36f, r * 1.42f,
-                new int[]{bright, mid, shade}, new float[]{0f, 0.64f, 1f}, Shader.TileMode.CLAMP
-        );
-        bodyPaint.setShader(grad);
+        if (cachedSnowSphereGrad == null || cachedSnowBright != bright || cachedSnowMid != mid || cachedSnowShade != shade) {
+            cachedSnowBright = bright;
+            cachedSnowMid = mid;
+            cachedSnowShade = shade;
+            cachedSnowSphereGrad = new RadialGradient(
+                    0f, 0f, 1.0f,
+                    new int[]{bright, mid, shade}, new float[]{0f, 0.64f, 1f}, Shader.TileMode.CLAMP
+            );
+        }
+        float gr = Math.max(1f, r * 1.42f);
+        shaderMatrix.setScale(gr, gr);
+        shaderMatrix.postTranslate(cx - r * 0.34f, cy - r * 0.36f);
+        cachedSnowSphereGrad.setLocalMatrix(shaderMatrix);
+        bodyPaint.setShader(cachedSnowSphereGrad);
         canvas.drawCircle(cx, cy, r, bodyPaint);
         bodyPaint.setShader(null);
     }
@@ -1894,10 +1976,18 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         if (holdingLantern) {
             float lx = hx, ly = hy + AndroidUtilities.dpf2(6.5f);
             float fl = 0.88f + 0.12f * (float) Math.sin(clockSec * 9.5f);
-            float gr = AndroidUtilities.dpf2(19f) * fl;
-            bodyPaint.setShader(new RadialGradient(lx, ly, gr,
-                    new int[]{Color.argb(125, 255, 214, 112), Color.argb(42, 255, 176, 64), Color.argb(0, 255, 160, 40)},
-                    new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP));
+            float gr = Math.max(2f, AndroidUtilities.dpf2(19f) * fl);
+            if (cachedLanternGrad == null) {
+                cachedLanternGrad = new RadialGradient(
+                        0f, 0f, 1.0f,
+                        new int[]{Color.argb(125, 255, 214, 112), Color.argb(42, 255, 176, 64), Color.argb(0, 255, 160, 40)},
+                        new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP
+                );
+            }
+            shaderMatrix.setScale(gr, gr);
+            shaderMatrix.postTranslate(lx, ly);
+            cachedLanternGrad.setLocalMatrix(shaderMatrix);
+            bodyPaint.setShader(cachedLanternGrad);
             canvas.drawCircle(lx, ly, gr, bodyPaint);
             bodyPaint.setShader(null);
             detailPaint.setColor(Color.rgb(255, 224, 128));

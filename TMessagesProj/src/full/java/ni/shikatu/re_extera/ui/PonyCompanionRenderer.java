@@ -2,6 +2,7 @@ package ni.shikatu.re_extera.ui;
 
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
@@ -22,6 +23,17 @@ public final class PonyCompanionRenderer {
     private final Path path = new Path();
     private final Path path2 = new Path();
     private final RectF rect = new RectF();
+    private final Matrix shaderMatrix = new Matrix();
+
+    // Cached zero-allocation unit RadialGradients keyed by colors (eliminates per-frame GC churn)
+    private RadialGradient cachedOvalGrad;
+    private int cachedOvalLight = 0, cachedOvalShade = 0;
+    private RadialGradient cachedCircleGrad;
+    private int cachedCircleLight = 0, cachedCircleShade = 0;
+    private RadialGradient cachedHornGrad;
+    private int cachedHornTint = 0;
+    private RadialGradient cachedShieldGrad;
+    private int cachedShieldTint = 0;
 
     public PonyCompanionRenderer() {
         strokePaint.setStyle(Paint.Style.STROKE);
@@ -210,18 +222,26 @@ public final class PonyCompanionRenderer {
         float r = AndroidUtilities.dpf2(31f + (1f - lifeFrac) * 9f) * pulse;
         int tint = p.emblemColor;
 
-        RadialGradient grad = new RadialGradient(
-                cx, cy, Math.max(4f, r),
-                new int[]{
-                        ColorUtils.setAlphaComponent(tint, (int) (28 * alphaCurve)),
-                        ColorUtils.setAlphaComponent(tint, (int) (85 * alphaCurve)),
-                        ColorUtils.setAlphaComponent(Color.WHITE, (int) (195 * alphaCurve))
-                },
-                new float[]{0f, 0.72f, 1f},
-                Shader.TileMode.CLAMP
-        );
-        fillPaint.setShader(grad);
+        if (cachedShieldGrad == null || cachedShieldTint != tint) {
+            cachedShieldTint = tint;
+            cachedShieldGrad = new RadialGradient(
+                    0f, 0f, 1.0f,
+                    new int[]{
+                            ColorUtils.setAlphaComponent(tint, 32),
+                            ColorUtils.setAlphaComponent(tint, 96),
+                            ColorUtils.setAlphaComponent(Color.WHITE, 210)
+                    },
+                    new float[]{0f, 0.72f, 1f},
+                    Shader.TileMode.CLAMP
+            );
+        }
+        shaderMatrix.setScale(Math.max(4f, r), Math.max(4f, r));
+        shaderMatrix.postTranslate(cx, cy);
+        cachedShieldGrad.setLocalMatrix(shaderMatrix);
+        fillPaint.setShader(cachedShieldGrad);
+        fillPaint.setAlpha((int) (255 * alphaCurve));
         canvas.drawCircle(cx, cy, r, fillPaint);
+        fillPaint.setAlpha(255);
         fillPaint.setShader(null);
 
         strokePaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, (int) (220 * alphaCurve)));
@@ -553,13 +573,19 @@ public final class PonyCompanionRenderer {
         float tipY = by - AndroidUtilities.dpf2(10.5f);
         if (glow > 0.05f) {
             float pulse = 0.85f + 0.15f * (float) Math.sin(t * 7.5f);
-            float gr = AndroidUtilities.dpf2(11.5f) * glow * pulse;
-            RadialGradient aura = new RadialGradient(
-                    (bx + tipX) * 0.5f, (by + tipY) * 0.5f, Math.max(2f, gr),
-                    new int[]{ColorUtils.setAlphaComponent(p.emblemColor, 175), ColorUtils.setAlphaComponent(p.emblemColor, 0)},
-                    null, Shader.TileMode.CLAMP
-            );
-            fillPaint.setShader(aura);
+            float gr = Math.max(2f, AndroidUtilities.dpf2(11.5f) * glow * pulse);
+            if (cachedHornGrad == null || cachedHornTint != p.emblemColor) {
+                cachedHornTint = p.emblemColor;
+                cachedHornGrad = new RadialGradient(
+                        0f, 0f, 1.0f,
+                        new int[]{ColorUtils.setAlphaComponent(p.emblemColor, 175), ColorUtils.setAlphaComponent(p.emblemColor, 0)},
+                        null, Shader.TileMode.CLAMP
+                );
+            }
+            shaderMatrix.setScale(gr, gr);
+            shaderMatrix.postTranslate((bx + tipX) * 0.5f, (by + tipY) * 0.5f);
+            cachedHornGrad.setLocalMatrix(shaderMatrix);
+            fillPaint.setShader(cachedHornGrad);
             canvas.drawCircle((bx + tipX) * 0.5f, (by + tipY) * 0.5f, gr, fillPaint);
             fillPaint.setShader(null);
         }
@@ -679,12 +705,20 @@ public final class PonyCompanionRenderer {
     }
 
     private void drawShadedOval(Canvas canvas, float cx, float cy, float rx, float ry, int light, int shade, int outline) {
-        RadialGradient g = new RadialGradient(
-                cx - rx * 0.25f, cy - ry * 0.35f, Math.max(rx, ry) * 1.45f,
-                new int[]{ColorUtils.blendARGB(light, Color.WHITE, 0.2f), light, shade},
-                new float[]{0f, 0.58f, 1f}, Shader.TileMode.CLAMP
-        );
-        fillPaint.setShader(g);
+        if (cachedOvalGrad == null || cachedOvalLight != light || cachedOvalShade != shade) {
+            cachedOvalLight = light;
+            cachedOvalShade = shade;
+            cachedOvalGrad = new RadialGradient(
+                    0f, 0f, 1.0f,
+                    new int[]{ColorUtils.blendARGB(light, Color.WHITE, 0.2f), light, shade},
+                    new float[]{0f, 0.58f, 1f}, Shader.TileMode.CLAMP
+            );
+        }
+        float gr = Math.max(1f, Math.max(rx, ry) * 1.45f);
+        shaderMatrix.setScale(gr, gr);
+        shaderMatrix.postTranslate(cx - rx * 0.25f, cy - ry * 0.35f);
+        cachedOvalGrad.setLocalMatrix(shaderMatrix);
+        fillPaint.setShader(cachedOvalGrad);
         rect.set(cx - rx, cy - ry, cx + rx, cy + ry);
         canvas.drawOval(rect, fillPaint);
         fillPaint.setShader(null);
@@ -694,12 +728,20 @@ public final class PonyCompanionRenderer {
     }
 
     private void drawShadedCircle(Canvas canvas, float cx, float cy, float r, int light, int shade, int outline) {
-        RadialGradient g = new RadialGradient(
-                cx - r * 0.28f, cy - r * 0.32f, r * 1.4f,
-                new int[]{ColorUtils.blendARGB(light, Color.WHITE, 0.22f), light, shade},
-                new float[]{0f, 0.58f, 1f}, Shader.TileMode.CLAMP
-        );
-        fillPaint.setShader(g);
+        if (cachedCircleGrad == null || cachedCircleLight != light || cachedCircleShade != shade) {
+            cachedCircleLight = light;
+            cachedCircleShade = shade;
+            cachedCircleGrad = new RadialGradient(
+                    0f, 0f, 1.0f,
+                    new int[]{ColorUtils.blendARGB(light, Color.WHITE, 0.22f), light, shade},
+                    new float[]{0f, 0.58f, 1f}, Shader.TileMode.CLAMP
+            );
+        }
+        float gr = Math.max(1f, r * 1.4f);
+        shaderMatrix.setScale(gr, gr);
+        shaderMatrix.postTranslate(cx - r * 0.28f, cy - r * 0.32f);
+        cachedCircleGrad.setLocalMatrix(shaderMatrix);
+        fillPaint.setShader(cachedCircleGrad);
         canvas.drawCircle(cx, cy, r, fillPaint);
         fillPaint.setShader(null);
         strokePaint.setColor(outline);

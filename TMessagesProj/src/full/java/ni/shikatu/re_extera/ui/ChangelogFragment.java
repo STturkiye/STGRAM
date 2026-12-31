@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.35",
+                    "Yumuşak Klavye Takibi, Buhar Nefesi Veren & Rüzgârda Eğilen Kardan Adam, Yerel AI Hesap Makinesi & Gelişmiş Arkadaş Stüdyosu",
+                    "Klavye açılıp kapanırken kar yığını ve karakterler artık sıçramadan yumuşak interpolasyonla mesaj barını takip ediyor; kardan adam güçlü rüzgârda atkısıyla birlikte hafifçe eğiliyor ve soğukta ağız/burun bölgesinden ince beyaz buhar nefesi (frosty breath puff) veriyor; 6 midilli arkadaşının cihaz içi yapay zeka motoruna çevrimdışı 4 işlem / yüzde hesaplayıcı (ör. \"25 * 4\", \"%20 500\"), hafta sonu/ay sonu/yılbaşı geri sayımları ve arkadaşlık seviyesi (1–10) yükseldikçe açılan özel diyaloglar eklendi; Arkadaş Stüdyosu kartları canlı mod rozetleri, seviye durumu ve Tanış / Örnek Söz Gör önizlemesiyle zenginleştirildi."
+            },
+            {
                     "13.2.2.34",
                     "Sıfır Bellek Tahsisli 120Hz Çizim Motoru, Güneş Hasadı Kar Küreme Yürüyüşü, Canlı Sohbet Özeti & Metin Biçimlendirici",
                     "Kış sahnesi ve midilli çizicisinde her karede yeniden oluşturulan tüm RadialGradient nesneleri Matrix tabanlı önbelleğe alınarak GC baskısı ve takılmalar (özellikle Redmi 9A / 32-bit cihazlarda) büyük ölçüde azaltıldı; Güneş Hasadı artık isteğe bağlı veya kar yüksekliği arttığında mesaj yazma çubuğu boyunca gerçekten yürüyüp kar yığınını küreyerek ayak izi bırakıyor; kar tepelerine yumuşak rüzgârla yerleşme ve erime eğrisi eklendi; Bilge Yıldız için canlı sohbet özeti kartı (tek tıkla kopyala) ve Safir Elmas için native BottomSheet metin biçimlendirme stüdyosu (Kalın, İtalik, Kod, Alıntı, Üstü Çizili) eklendi."

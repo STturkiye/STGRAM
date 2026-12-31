@@ -60,6 +60,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private static final int MAX_TRAIL_POINTS = 18;
     private static final int MAX_RAINBOW_TRAIL = 14;
     private static final int MAX_HOOF_PRINTS = 12;
+    private static final int MAX_BREATH_PUFFS = 6;
     private static final int COMPOSER_BINS = 48;
     private static final int MAX_SPLATS = 3;
     private static final int MAX_VISIBLE_BUBBLES = 24;
@@ -159,6 +160,15 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private float composerLeftX = 0.0f;
     private float composerRightX = 0.0f;
     private float composerTopY = 0.0f;
+    private float rawComposerTopY = 0.0f;
+    private boolean composerInitialized = false;
+
+    // Snowman frosty breath puffs
+    private final float[] breathX = new float[MAX_BREATH_PUFFS];
+    private final float[] breathY = new float[MAX_BREATH_PUFFS];
+    private final float[] breathLife = new float[MAX_BREATH_PUFFS];
+    private final float[] breathSize = new float[MAX_BREATH_PUFFS];
+    private float nextBreathPuffSec = 3.2f;
 
     // Time & environment
     private float clockSec = 0.0f;
@@ -1060,8 +1070,9 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         // 7. Thrown snowball + melting splats
         drawSnowballAndSplats(canvas, dt, w);
 
-        // 8. Burst particles (snow / confetti / sparkles)
+        // 8. Burst particles (snow / confetti / sparkles) + snowman frosty breath puffs
         drawBurstParticles(canvas, dt);
+        drawSnowmanBreathPuffs(canvas, dt);
 
         if (getWindowVisibility() == View.VISIBLE) {
             postInvalidateOnAnimation();
@@ -1089,7 +1100,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private void resolveComposerGeometry(int viewW, int viewH, float topClip) {
         composerLeftX = AndroidUtilities.dp(12);
         composerRightX = viewW - AndroidUtilities.dp(12);
-        composerTopY = viewH - AndroidUtilities.dp(56);
+        rawComposerTopY = viewH - AndroidUtilities.dp(56);
         float defaultSnowX = viewW - AndroidUtilities.dp(44);
 
         try {
@@ -1099,11 +1110,11 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                 if (editField != null && editField.getVisibility() == View.VISIBLE && editField.getHeight() > 0) {
                     editField.getLocationInWindow(tmpWinLoc);
                     float editTop = (tmpWinLoc[1] - overlayWinLoc[1]) - AndroidUtilities.dp(5);
-                    if (editTop > topClip + AndroidUtilities.dp(40) && editTop < viewH - AndroidUtilities.dp(20)) composerTopY = editTop;
+                    if (editTop > topClip + AndroidUtilities.dp(40) && editTop < viewH - AndroidUtilities.dp(20)) rawComposerTopY = editTop;
                 } else if (enterView.getHeight() > 0) {
                     enterView.getLocationInWindow(tmpWinLoc);
                     float evTop = (tmpWinLoc[1] - overlayWinLoc[1]) + AndroidUtilities.dp(4);
-                    if (evTop > topClip + AndroidUtilities.dp(40) && evTop < viewH - AndroidUtilities.dp(20)) composerTopY = evTop;
+                    if (evTop > topClip + AndroidUtilities.dp(40) && evTop < viewH - AndroidUtilities.dp(20)) rawComposerTopY = evTop;
                 }
                 View sendBtn = enterView.getSendButton();
                 if (sendBtn != null && sendBtn.getVisibility() == View.VISIBLE && sendBtn.getWidth() > 0) {
@@ -1113,10 +1124,21 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                     if (scx > AndroidUtilities.dp(44) && scx < viewW - AndroidUtilities.dp(16)) {
                         defaultSnowX = Math.min(viewW - AndroidUtilities.dp(42), scx);
                     }
-                    if (st > topClip + AndroidUtilities.dp(40) && st < composerTopY + AndroidUtilities.dp(12)) composerTopY = Math.min(composerTopY, st);
+                    if (st > topClip + AndroidUtilities.dp(40) && st < rawComposerTopY + AndroidUtilities.dp(12)) rawComposerTopY = Math.min(rawComposerTopY, st);
                 }
             }
         } catch (Throwable ignored) {}
+
+        // Smooth glide tracking so keyboard open/close never snaps the snowbank abruptly
+        if (!composerInitialized) {
+            composerTopY = rawComposerTopY;
+            composerInitialized = true;
+        } else {
+            composerTopY += (rawComposerTopY - composerTopY) * 0.30f;
+            if (Math.abs(rawComposerTopY - composerTopY) < 0.75f) {
+                composerTopY = rawComposerTopY;
+            }
+        }
 
         if (!customPosLoaded) {
             customSnowmanNormX = Settings.getSnowmanPosX();
@@ -1742,9 +1764,10 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         float sxScale = scale * (2.0f - squashY);
         float syScale = scale * squashY;
 
+        float windLeanDeg = (activeDrag == DRAG_SNOWMAN || snowmanFlung) ? 0f : Utilities.clamp(windX * 0.16f, 5.5f, -5.5f);
         canvas.save();
         canvas.translate(snowmanX + windX * AndroidUtilities.dpf2(0.14f), snowmanY + hopY + musicBob);
-        canvas.rotate(snowmanRotDeg);
+        canvas.rotate(snowmanRotDeg + windLeanDeg);
         canvas.scale(sxScale, syScale);
 
         // Sleek mini handle bar
@@ -2105,6 +2128,36 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             burstVy[i] += AndroidUtilities.dp(275) * dt;
             snowFillPaint.setColor(ColorUtils.setAlphaComponent(burstColor[i], (int) (242 * Utilities.clamp(burstLife[i], 1f, 0f))));
             canvas.drawCircle(burstX[i], burstY[i], burstRadius[i], snowFillPaint);
+        }
+    }
+
+    /** Delicate rising frosty vapor puffs from the snowman in cold weather. */
+    private void drawSnowmanBreathPuffs(Canvas canvas, float dt) {
+        if (isSnowmanEnabled() && snowmanPresent && !snowmanFlung && activeDrag != DRAG_SNOWMAN) {
+            nextBreathPuffSec -= dt;
+            if (nextBreathPuffSec <= 0f) {
+                nextBreathPuffSec = 4.4f + rng.nextFloat() * 3.0f;
+                for (int i = 0; i < MAX_BREATH_PUFFS; i++) {
+                    if (breathLife[i] <= 0.01f) {
+                        breathX[i] = snowmanX + headYaw * AndroidUtilities.dpf2(8f) + AndroidUtilities.dpf2(2f);
+                        breathY[i] = snowmanY + hopY - AndroidUtilities.dpf2(51f);
+                        breathSize[i] = AndroidUtilities.dpf2(3.2f);
+                        breathLife[i] = 1.65f;
+                        break;
+                    }
+                }
+            }
+        }
+        for (int i = 0; i < MAX_BREATH_PUFFS; i++) {
+            if (breathLife[i] <= 0.01f) continue;
+            breathLife[i] -= dt;
+            if (breathLife[i] <= 0f) continue;
+            float frac = breathLife[i] / 1.65f;
+            breathX[i] += (windX * AndroidUtilities.dpf2(0.8f) + AndroidUtilities.dpf2(7f)) * dt;
+            breathY[i] -= AndroidUtilities.dpf2(15f) * dt;
+            breathSize[i] += AndroidUtilities.dpf2(4.2f) * dt;
+            snowFillPaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, (int) (92 * frac * (1f - Math.abs(frac - 0.55f)))));
+            canvas.drawCircle(breathX[i], breathY[i], breathSize[i], snowFillPaint);
         }
     }
 }

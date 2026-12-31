@@ -1,11 +1,14 @@
 package ni.shikatu.re_extera.ui;
 
 import android.graphics.Color;
+import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 import java.util.Random;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import ni.shikatu.re_extera.settings.Settings;
 
 /**
@@ -80,6 +83,9 @@ public final class PonyCompanionData {
     }
 
     private static final Random RNG = new Random();
+    private static final Pattern PCT_FIRST_RE = Pattern.compile("%\\s*(\\d+(?:[.,]\\d+)?)\\s+(?:of\\s+)?(\\d+(?:[.,]\\d+)?)");
+    private static final Pattern PCT_SECOND_RE = Pattern.compile("(\\d+(?:[.,]\\d+)?)(?:['’a-zçğıöşü]+)?\\s*%\\s*(\\d+(?:[.,]\\d+)?)");
+    private static final Pattern BINARY_MATH_RE = Pattern.compile("^\\s*(-?\\d+(?:[.,]\\d+)?)\\s*([+\\-*/x×÷])\\s*(-?\\d+(?:[.,]\\d+)?)\\s*$");
 
     private static final PonyProfile[] PROFILES = new PonyProfile[]{
             new PonyProfile(
@@ -324,8 +330,22 @@ public final class PonyCompanionData {
         return ((xp % 45) * 100) / 45;
     }
 
+    public static String getBondPerkStatus(int id) {
+        int lvl = getBondLevel(id);
+        if (lvl >= 7) return "Usta Dost (Tüm özel diyaloglar açık)";
+        if (lvl >= 4) return "Yakın Dost (Özel selam ve ipuçları açık)";
+        if (lvl >= 2) return "İyi Arkadaş (Ek sohbet tepkileri açık)";
+        return "Yeni Tanıştınız (Sohbet ederek seviye atla)";
+    }
+
     public static String pickContextualLine(PonyProfile p, String context) {
         if (p == null) return "";
+        int lvl = getBondLevel(p.id);
+        if ("idle".equals(context) && lvl >= 4 && RNG.nextInt(3) == 0) {
+            return lvl >= 7
+                    ? "Seninle vakit geçirmek en sevdiğim şey!"
+                    : "Seviye " + lvl + " dost olduk, hep buradayım.";
+        }
         String[] pool = p.idleLines;
         if ("snow".equals(context)) pool = p.snowLines;
         else if ("scroll".equals(context)) pool = p.scrollLines;
@@ -350,6 +370,14 @@ public final class PonyCompanionData {
 
         if (q.isEmpty()) {
             return pickContextualLine(p, "idle");
+        }
+        String mathAns = tryEvalLocalMath(raw);
+        if (mathAns != null) {
+            return mathAns + " " + getRoleVoiceNote(p);
+        }
+        String cdAns = tryAnswerCountdown(q);
+        if (cdAns != null) {
+            return cdAns;
         }
         if (q.contains("saat") || q.contains("zaman")) {
             return "Şu an saat " + new SimpleDateFormat("HH:mm", Locale.forLanguageTag("tr")).format(new Date()) + ". " + getRoleVoiceNote(p);
@@ -407,6 +435,79 @@ public final class PonyCompanionData {
             return getMotivationLine(p);
         }
         return getContextualDefaultReply(p, raw);
+    }
+
+    private static double parseTrNumber(String s) {
+        return Double.parseDouble(s.replace(',', '.'));
+    }
+
+    private static String fmtNum(double v) {
+        if (Math.abs(v - Math.rint(v)) < 1e-9 && Math.abs(v) < 1e12) {
+            return String.valueOf((long) Math.rint(v));
+        }
+        DecimalFormat df = new DecimalFormat("0.####");
+        return df.format(v);
+    }
+
+    /** Safe offline 4-operation & percentage calculator inside the AI companion. */
+    private static String tryEvalLocalMath(String raw) {
+        try {
+            Matcher m1 = PCT_FIRST_RE.matcher(raw);
+            if (m1.find()) {
+                double pct = parseTrNumber(m1.group(1));
+                double base = parseTrNumber(m1.group(2));
+                return fmtNum(base) + " sayısının %" + fmtNum(pct) + " değeri = " + fmtNum(base * pct / 100.0) + ".";
+            }
+            Matcher m2 = PCT_SECOND_RE.matcher(raw);
+            if (m2.find()) {
+                double base = parseTrNumber(m2.group(1));
+                double pct = parseTrNumber(m2.group(2));
+                return fmtNum(base) + " sayısının %" + fmtNum(pct) + " değeri = " + fmtNum(base * pct / 100.0) + ".";
+            }
+            Matcher mb = BINARY_MATH_RE.matcher(raw);
+            if (mb.matches()) {
+                double a = parseTrNumber(mb.group(1));
+                String op = mb.group(2);
+                double b = parseTrNumber(mb.group(3));
+                double res;
+                if ("+".equals(op)) res = a + b;
+                else if ("-".equals(op)) res = a - b;
+                else if ("*".equals(op) || "x".equals(op) || "×".equals(op)) res = a * b;
+                else {
+                    if (Math.abs(b) < 1e-12) return "Sıfıra bölme tanımsızdır.";
+                    res = a / b;
+                }
+                return "Hızlı hesap: " + fmtNum(a) + " " + op + " " + fmtNum(b) + " = " + fmtNum(res) + ".";
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    private static String tryAnswerCountdown(String q) {
+        Calendar now = Calendar.getInstance();
+        if (q.contains("hafta sonu") || q.contains("haftasonu") || q.contains("cumartesi")) {
+            int dow = now.get(Calendar.DAY_OF_WEEK);
+            if (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY) {
+                return "Zaten hafta sonundayız! Biraz dinlenip keyfini çıkar.";
+            }
+            int daysLeft = Calendar.SATURDAY - dow;
+            if (daysLeft < 0) daysLeft += 7;
+            return "Hafta sonuna " + daysLeft + " gün kaldı.";
+        }
+        if (q.contains("ayın son") || q.contains("ay son") || q.contains("ayın bit")) {
+            int curDay = now.get(Calendar.DAY_OF_MONTH);
+            int maxDay = now.getActualMaximum(Calendar.DAY_OF_MONTH);
+            int rem = Math.max(0, maxDay - curDay);
+            return "Bu ayın bitmesine " + rem + " gün kaldı.";
+        }
+        if (q.contains("yılbaşı") || q.contains("yeni yıl") || q.contains("yilbasi") || q.contains("yeni yil")) {
+            Calendar next = Calendar.getInstance();
+            next.set(now.get(Calendar.YEAR) + 1, Calendar.JANUARY, 1, 0, 0, 0);
+            long diffMs = Math.max(0L, next.getTimeInMillis() - now.getTimeInMillis());
+            long days = diffMs / (1000L * 60L * 60L * 24L);
+            return "Bir sonraki yeni yıla " + days + " gün kaldı.";
+        }
+        return null;
     }
 
     public static String getMotivationLine(PonyProfile p) {

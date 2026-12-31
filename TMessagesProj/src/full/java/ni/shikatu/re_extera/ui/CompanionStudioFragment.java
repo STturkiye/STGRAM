@@ -16,6 +16,7 @@ import ni.shikatu.re_extera.settings.newui.BasePreferencesActivityExtended;
 import ni.shikatu.re_extera.utils.SettingsRegistryHelper;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
@@ -60,13 +61,14 @@ public class CompanionStudioFragment extends BasePreferencesActivityExtended {
         PonyCompanionData.PonyProfile active = PonyCompanionData.getProfile(activeId);
         int mode = Settings.getCompanionMode();
 
+        String[] modeBadges = {"BİRLİKTE", "KARDAN ADAM", "MİDİLLİ", "KAPALI"};
         if (ctx != null) {
             items.add(UItem.asCustom(ID_HERO, StgramDrawables.createHeroBanner(
                     ctx,
                     StgramDrawables.ICON_STAR,
                     "Canlı Sohbet Arkadaşları",
                     "Aktif: " + active.name + " (" + active.title + ") · Seviye " + PonyCompanionData.getBondLevel(activeId),
-                    mode == 3 ? "KAPALI" : "AKTİF",
+                    modeBadges[Math.max(0, Math.min(3, mode))],
                     0,
                     0
             )).setTransparent(true));
@@ -176,10 +178,37 @@ public class CompanionStudioFragment extends BasePreferencesActivityExtended {
         info.addView(pb, LayoutHelper.createLinear(-1, 5));
 
         TextView bondTv = new TextView(ctx);
-        bondTv.setText("Arkadaşlık Bağı: Seviye " + lvl + " / 10");
+        bondTv.setText("Seviye " + lvl + "/10 · " + PonyCompanionData.getBondPerkStatus(p.id));
         bondTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10f);
         bondTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         info.addView(bondTv, LayoutHelper.createLinear(-1, -2, 0, 0, 2, 0, 0));
+
+        TextView previewBtn = new TextView(ctx);
+        previewBtn.setText("Tanış ve Örnek Söz Gör");
+        previewBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f);
+        previewBtn.setTypeface(AndroidUtilities.bold());
+        previewBtn.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        previewBtn.setPadding(0, AndroidUtilities.dp(4), 0, 0);
+        previewBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Context dlgCtx = getParentActivity();
+                if (dlgCtx == null) return;
+                Settings.addPonyBondXp(p.id, 2);
+                String sample = PonyCompanionData.pickContextualLine(p, "time")
+                        + "\n\nYetenekler:\n• " + p.actionLabels[0]
+                        + "\n• " + p.actionLabels[1]
+                        + "\n• " + p.actionLabels[2]
+                        + "\n• " + p.actionLabels[3]
+                        + "\n\nİpucu: Sohbette bana \"25 * 4\" veya \"%20 500\" yazıp anında hesaplatabilirsin.";
+                new AlertDialog.Builder(dlgCtx)
+                        .setTitle(p.name + " · " + p.title)
+                        .setMessage(sample)
+                        .setPositiveButton("Tamam", null)
+                        .show();
+            }
+        });
+        info.addView(previewBtn, LayoutHelper.createLinear(-2, -2, 0, 0, 2, 0, 0));
 
         card.addView(info, LayoutHelper.createLinear(0, -2, 1f));
         card.setOnClickListener(new View.OnClickListener() {

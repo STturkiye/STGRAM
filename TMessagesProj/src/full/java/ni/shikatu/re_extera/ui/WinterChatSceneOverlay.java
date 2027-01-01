@@ -295,6 +295,65 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private static final int DRAG_SNOWMAN = 1;
     private static final int DRAG_PONY = 2;
     private static final int DRAG_SHOVEL = 3;
+    private static final int DRAG_SEC_PONY = 4;
+
+    public static final int EVENT_INCOMING_MSG = 1;
+    public static final int EVENT_OUTGOING_MSG = 2;
+    public static final int EVENT_DELETED_MSG = 3;
+
+    private final SeasonWeatherEngine weatherEngine = new SeasonWeatherEngine();
+    private int lastEffectiveSeason = -1;
+    private final int[] tapBurstColorOut = new int[1];
+
+    // Live mood & 40-trigger reaction state
+    private int activeAutoMood = CompanionWardrobe.MOOD_CHEERFUL;
+    private float moodEmoteLife = 0.0f;
+    private long lastUserInteractionMs = SystemClock.uptimeMillis();
+    private boolean wasChargingState = false;
+    private boolean wasTypingActive = false;
+    private float lastShakeCheckMs = 0f;
+    private float prevAccelMag = 9.81f;
+
+    // Long-press quick menu runnable
+    private boolean longPressConsumed = false;
+    private int longPressTarget = DRAG_NONE;
+    private final Runnable longPressRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (activeDrag == DRAG_NONE || movedPastSlop) return;
+            int target = activeDrag;
+            activeDrag = DRAG_NONE;
+            longPressConsumed = true;
+            recycleVelocityTracker();
+            try { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); } catch (Throwable ignored) {}
+            int targetPonyId = (target == DRAG_SEC_PONY) ? Settings.getSecondaryPonyId() : Settings.getActivePonyId();
+            openQuickSceneControlSheet(targetPonyId);
+        }
+    };
+
+    // Secondary Pony state for Dual Pony Companion Mode (CompanionMode == 4)
+    private float secPonyX = 0f, secPonyY = 0f;
+    private float secPonyAnchorX = 0f, secPonyAnchorY = 0f;
+    private float secPonyRoamX = -1f, secPonyRoamY = -1f;
+    private boolean secPonyAirborne = false;
+    private float secPonyFacing = -1.0f;
+    private float secPonyWalkPhase = 1.7f;
+    private float secPonyWalkAmt = 0.0f;
+    private float secPonyWingDeg = 0.0f;
+    private float secPonyBlink = 0.0f;
+    private float secPonyNextBlink = 4.1f;
+    private float secPonySnowHead = 0.0f;
+    private float secPonyMagicGlow = 0.35f;
+    private float secPonyHopY = 0f, secPonyHopVel = 0f;
+    private float secPonyWanderTimer = 3.8f;
+    private float customSecPonyNormX = -1.0f;
+    private float customSecPonyNormY = -1.0f;
+    private String secPonySpeechText = null;
+    private float secPonySpeechLife = 0.0f;
+    private String pendingSecReplyText = null;
+    private float pendingSecReplyDelay = 0.0f;
+    private float dualBanterCooldown = 14.0f;
+    private long lastSecPonyTapMs = 0L;
     private int activeDrag = DRAG_NONE;
     private float downX = 0f, downY = 0f, lastMoveX = 0f, lastMoveY = 0f;
     private float dragOffX = 0f, dragOffY = 0f;
@@ -346,7 +405,6 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
     public static void attach(final ChatActivity chat) {
         if (chat == null || SafeModeGuard.isSafeModeActive()) return;
-        if (!Settings.getSnowEffectEnabled() || !Settings.getWinterChatSceneEnabled()) return;
         View root = chat.getFragmentView();
         if (!(root instanceof ViewGroup)) return;
         ViewGroup container = (ViewGroup) root;
@@ -356,6 +414,72 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         WinterChatSceneOverlay overlay = new WinterChatSceneOverlay(ctx, chat);
         overlay.setTag(TAG_OVERLAY);
         container.addView(overlay, LayoutHelper.createFrame(-1, -1, Gravity.TOP | Gravity.LEFT));
+    }
+
+    /** Real-time event bridge called from message hooks (incoming, outgoing, deleted). */
+    public static void notifyChatEvent(final ChatActivity chat, final int eventCode) {
+        if (chat == null || !Settings.isAnyChatSceneActive()) return;
+        AndroidUtilities.runOnUIThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    View root = chat.getFragmentView();
+                    if (!(root instanceof ViewGroup)) return;
+                    View v = ((ViewGroup) root).findViewWithTag(TAG_OVERLAY);
+                    if (v instanceof WinterChatSceneOverlay) {
+                        ((WinterChatSceneOverlay) v).onLiveChatEvent(eventCode);
+                    }
+                } catch (Throwable ignored) {}
+            }
+        });
+    }
+
+    private void onLiveChatEvent(int eventCode) {
+        if (!Settings.isAnyChatSceneActive()) return;
+        lastUserInteractionMs = SystemClock.uptimeMillis();
+        PonyCompanionData.PonyProfile p = PonyCompanionData.getProfile(Settings.getActivePonyId());
+        int style = Settings.getCompanionReactionStyle();
+        if (eventCode == EVENT_INCOMING_MSG) {
+            triggerAutoMood(CompanionWardrobe.MOOD_CURIOUS, 3.2f);
+            if (isPonyEnabled() && style == 0 && ponySpeechLife <= 0f && rng.nextInt(3) == 0) {
+                sayAsPony(PonyCompanionData.pickContextualLine(p, "incoming_msg"), 2.8f, false);
+            }
+        } else if (eventCode == EVENT_OUTGOING_MSG) {
+            triggerAutoMood(CompanionWardrobe.MOOD_CHEERFUL, 3.0f);
+            if (isPonyEnabled()) {
+                ponyHopVel = -AndroidUtilities.dp(115);
+                ponyMagicGlow = 0.92f;
+                if (style == 0 && ponySpeechLife <= 0f && rng.nextInt(4) == 0) {
+                    sayAsPony(PonyCompanionData.pickContextualLine(p, "outgoing_msg"), 2.6f, false);
+                }
+            }
+            if (isSnowmanEnabled() && snowmanPresent && !snowmanFlung) {
+                hopVel = -AndroidUtilities.dp(90);
+                squashY = 0.88f;
+            }
+        } else if (eventCode == EVENT_DELETED_MSG) {
+            triggerAutoMood(CompanionWardrobe.MOOD_SURPRISED, 3.8f);
+            if (isPonyEnabled()) {
+                ponyHopVel = -AndroidUtilities.dp(135);
+                if (style == 0) {
+                    sayAsPony(PonyCompanionData.pickContextualLine(p, "deleted_msg"), 3.4f, false);
+                }
+            }
+        }
+        invalidate();
+    }
+
+    private void triggerAutoMood(int mood, float durationSec) {
+        activeAutoMood = mood;
+        moodEmoteLife = Math.max(moodEmoteLife, durationSec);
+    }
+
+    private int resolveDisplayedMood() {
+        int fixed = Settings.getCompanionMoodMode();
+        if (fixed >= 1 && fixed <= 16) {
+            return fixed;
+        }
+        return activeAutoMood;
     }
 
     private WinterChatSceneOverlay(Context context, ChatActivity chat) {
@@ -422,7 +546,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     }
 
     private void updateSensorRegistration() {
-        if (!Settings.getSnowEffectEnabled() || !Settings.getWinterChatSceneEnabled() || !Settings.getGyroSnowEnabled()) {
+        if (!Settings.isAnyChatSceneActive() || !Settings.getGyroSnowEnabled()) {
             unregisterSensors();
             return;
         }
@@ -463,6 +587,20 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             float deltaTilt = ax - accelBaselineX;
             tiltWindTarget = (Math.abs(deltaTilt) < 0.16f) ? 0.0f : Utilities.clamp(deltaTilt * 7.0f, 34.0f, -34.0f);
             subtlePupilTiltX = Utilities.clamp(-ax * 0.14f, 0.90f, -0.90f);
+
+            // Gentle phone shake detector: shakes snow/petals/leaves off characters!
+            if (event.values.length >= 3) {
+                float ay = event.values[1], az = event.values[2];
+                float mag = (float) Math.sqrt(ax * ax + ay * ay + az * az);
+                float jerk = Math.abs(mag - prevAccelMag);
+                prevAccelMag = mag;
+                long nowMs = SystemClock.uptimeMillis();
+                if (jerk > 12.5f && nowMs - lastShakeCheckMs > 2800f) {
+                    lastShakeCheckMs = nowMs;
+                    lastUserInteractionMs = nowMs;
+                    onPhoneShaken();
+                }
+            }
         }
     }
 
@@ -482,11 +620,71 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         }
     }
 
+    private final SeasonWeatherEngine.AccumulationHooks seasonHooks = new SeasonWeatherEngine.AccumulationHooks() {
+        @Override
+        public void onDepositBubble(int msgId, float amount) {
+            depositBubbleSnow(msgId, amount);
+        }
+
+        @Override
+        public void onDepositComposer(float x, float amount) {
+            depositComposerSnowAt(x, amount);
+        }
+
+        @Override
+        public float onSampleComposerHeightPx(float x) {
+            return sampleComposerSnowHeightPx(x);
+        }
+
+        @Override
+        public boolean onCheckCharacterHeadHit(float x, float prevY, float curY) {
+            if (isSnowmanEnabled() && snowmanPresent && !snowmanFlung) {
+                float hatY = snowmanY + hopY - AndroidUtilities.dp(72);
+                if (Math.abs(x - snowmanX) < AndroidUtilities.dp(15) && prevY <= hatY + AndroidUtilities.dp(4) && curY >= hatY - AndroidUtilities.dp(2)) {
+                    snowmanHatSnow = Math.min(1f, snowmanHatSnow + 0.055f);
+                    return true;
+                }
+            }
+            if (isPonyEnabled() && ponyX > 0f) {
+                float py = ponyY + ponyHopY - AndroidUtilities.dp(50);
+                if (Math.abs(x - ponyX) < AndroidUtilities.dp(20) && prevY <= py + AndroidUtilities.dp(4) && curY >= py - AndroidUtilities.dp(2)) {
+                    ponySnowHead = Math.min(1f, ponySnowHead + 0.05f);
+                    return true;
+                }
+            }
+            if (isDualPonyEnabled() && secPonyX > 0f) {
+                float sy = secPonyY + secPonyHopY - AndroidUtilities.dp(50);
+                if (Math.abs(x - secPonyX) < AndroidUtilities.dp(20) && prevY <= sy + AndroidUtilities.dp(4) && curY >= sy - AndroidUtilities.dp(2)) {
+                    secPonySnowHead = Math.min(1f, secPonySnowHead + 0.05f);
+                    return true;
+                }
+            }
+            return false;
+        }
+    };
+
     private void sayAsPony(String msg, float seconds) {
-        if (!Settings.getCompanionSpeechBubbles() || msg == null || msg.isEmpty()) return;
+        sayAsPony(msg, seconds, false);
+    }
+
+    private void sayAsPony(String msg, float seconds, boolean fromDirectUserTap) {
+        if (msg == null || msg.isEmpty()) return;
+        int style = Settings.getCompanionReactionStyle();
+        if (!Settings.getCompanionSpeechBubbles() || style == 1) return; // 1 = visual mime only
+        if (style == 2 && !fromDirectUserTap) return; // 2 = tap-only passive
+        if (style == 3 && !fromDirectUserTap && Settings.isFocusOrQuietActive()) return;
         ponySpeechText = msg;
         ponySpeechLife = seconds;
         ponyMagicGlow = 1.0f;
+    }
+
+    private void sayAsSecondaryPony(String msg, float seconds) {
+        if (msg == null || msg.isEmpty()) return;
+        int style = Settings.getCompanionReactionStyle();
+        if (!Settings.getCompanionSpeechBubbles() || style == 1 || style == 2) return;
+        secPonySpeechText = msg;
+        secPonySpeechLife = seconds;
+        secPonyMagicGlow = 1.0f;
     }
 
     private boolean isSnowmanEnabled() {
@@ -496,7 +694,143 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
     private boolean isPonyEnabled() {
         int m = Settings.getCompanionMode();
-        return m == 0 || m == 2;
+        return m == 0 || m == 2 || m == 4;
+    }
+
+    private boolean isDualPonyEnabled() {
+        return Settings.getCompanionMode() == 4;
+    }
+
+    private void onPhoneShaken() {
+        int effSeason = SeasonWeatherEngine.resolveEffectiveSeason(Settings.getSceneSeason());
+        int burstCol = SeasonWeatherEngine.getSweepParticleColor(effSeason, rng);
+        triggerAutoMood(CompanionWardrobe.MOOD_SURPRISED, 3.4f);
+        if (isSnowmanEnabled() && snowmanPresent && !snowmanFlung) {
+            hopVel = -AndroidUtilities.dp(155);
+            squashY = 0.80f;
+            snowmanHatSnow = 0f;
+            snowmanShoulderSnow = 0f;
+            spawnParticle(snowmanX, snowmanY - AndroidUtilities.dp(60), 14, 0.78f, burstCol);
+        }
+        if (isPonyEnabled() && ponyX > 0f) {
+            ponyHopVel = -AndroidUtilities.dp(165);
+            ponySnowHead = 0f;
+            PonyCompanionData.PonyProfile p = PonyCompanionData.getProfile(Settings.getActivePonyId());
+            spawnParticle(ponyX, ponyY - AndroidUtilities.dp(46), 14, 0.78f, burstCol);
+            sayAsPony(PonyCompanionData.pickContextualLine(p, "shake"), 2.8f, false);
+        }
+        if (isDualPonyEnabled() && secPonyX > 0f) {
+            secPonyHopVel = -AndroidUtilities.dp(155);
+            secPonySnowHead = 0f;
+            spawnParticle(secPonyX, secPonyY - AndroidUtilities.dp(46), 10, 0.72f, burstCol);
+        }
+        invalidate();
+    }
+
+    /** Executes the character's cartoon signature move (double-tap or quick menu). */
+    private void triggerSignatureMove(int ponyId, boolean isSecondary) {
+        PonyCompanionData.PonyProfile p = PonyCompanionData.getProfile(ponyId);
+        Settings.addPonyBondXp(p.id, 4);
+        triggerAutoMood(CompanionWardrobe.MOOD_CELEBRATING, 4.2f);
+        float cx = isSecondary ? secPonyX : ponyX;
+        float cy = isSecondary ? secPonyY : ponyY;
+
+        switch (p.id) {
+            case PonyCompanionData.PONY_RAINBOW: {
+                rainbowGustLife = 1.6f;
+                if (isSecondary) secPonyHopVel = -AndroidUtilities.dp(235);
+                else ponyHopVel = -AndroidUtilities.dp(235);
+                float gustDir = cx < getWidth() * 0.5f ? 1f : -1f;
+                gyroWindImpulse = Utilities.clamp(gyroWindImpulse + gustDir * 32f, 38f, -38f);
+                if (!isSecondary) {
+                    ponyAirborne = true;
+                    ponyRoamTargetX = Utilities.clamp(cx + gustDir * AndroidUtilities.dp(160),
+                            Math.max(AndroidUtilities.dp(50), getWidth() - AndroidUtilities.dp(50)), AndroidUtilities.dp(50));
+                    ponyRoamTargetY = Math.max(AndroidUtilities.dp(120), composerTopY - AndroidUtilities.dp(135));
+                }
+                shovelSnowSegment(cx - gustDir * AndroidUtilities.dp(24), composerTopY - AndroidUtilities.dp(8),
+                        cx + gustDir * AndroidUtilities.dp(96), composerTopY - AndroidUtilities.dp(8));
+                spawnCelebrationConfetti(cx, cy - AndroidUtilities.dp(34));
+                break;
+            }
+            case PonyCompanionData.PONY_PINKIE: {
+                if (isSecondary) secPonyHopVel = -AndroidUtilities.dp(250);
+                else ponyHopVel = -AndroidUtilities.dp(250);
+                spawnCelebrationConfetti(cx, cy - AndroidUtilities.dp(38));
+                spawnCelebrationConfetti(cx, cy - AndroidUtilities.dp(52));
+                break;
+            }
+            case PonyCompanionData.PONY_APPLEJACK: {
+                if (!isSecondary) startPonyPlowWalk();
+                else secPonyHopVel = -AndroidUtilities.dp(185);
+                spawnParticle(cx, cy - AndroidUtilities.dp(28), 16, 0.85f, p.emblemColor);
+                break;
+            }
+            case PonyCompanionData.PONY_FLUTTERSHY: {
+                windX *= 0.25f;
+                gyroWindImpulse = 0f;
+                if (isSecondary) secPonyHopVel = -AndroidUtilities.dp(150);
+                else ponyHopVel = -AndroidUtilities.dp(150);
+                spawnParticle(cx, cy - AndroidUtilities.dp(38), 18, 0.72f, Color.rgb(252, 172, 212));
+                spawnParticle(cx, cy - AndroidUtilities.dp(44), 12, 0.60f, Color.rgb(255, 236, 148));
+                break;
+            }
+            case PonyCompanionData.PONY_RARITY:
+            default: {
+                ponyShieldLife = 1.45f;
+                if (isSecondary) {
+                    secPonyHopVel = -AndroidUtilities.dp(175);
+                    secPonyMagicGlow = 1.0f;
+                } else {
+                    ponyHopVel = -AndroidUtilities.dp(175);
+                    ponyMagicGlow = 1.0f;
+                }
+                spawnParticle(cx, cy - AndroidUtilities.dp(38), 22, 0.92f, p.emblemColor);
+                spawnParticle(cx, cy - AndroidUtilities.dp(38), 12, 0.75f, Color.WHITE);
+                break;
+            }
+        }
+        String line = PonyCompanionData.pickContextualLine(p, "signature");
+        if (isSecondary) sayAsSecondaryPony(line, 3.2f);
+        else sayAsPony(line, 3.2f, true);
+        if (Settings.getCompanionReactionStyle() != 3) {
+            try { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); } catch (Throwable ignored) {}
+        }
+        invalidate();
+    }
+
+    private void openQuickSceneControlSheet(final int ponyId) {
+        final boolean isSec = (isDualPonyEnabled() && ponyId == Settings.getSecondaryPonyId() && ponyId != Settings.getActivePonyId());
+        CompanionSheetHelper.showQuickSceneMenu(chatActivity, ponyId, new CompanionSheetHelper.QuickSceneCallback() {
+            @Override
+            public void onSignatureMove() {
+                triggerSignatureMove(ponyId, isSec);
+            }
+
+            @Override
+            public void onRefreshScene() {
+                int eff = SeasonWeatherEngine.resolveEffectiveSeason(Settings.getSceneSeason());
+                if (!SeasonWeatherEngine.supportsAccumulation(eff)) {
+                    clearAllSnow();
+                }
+                triggerAutoMood(CompanionWardrobe.MOOD_CHEERFUL, 3.2f);
+                invalidate();
+            }
+
+            @Override
+            public void onResetPositions() {
+                customSnowmanNormX = -1f; customSnowmanNormY = -1f;
+                customPonyNormX = -1f; customPonyNormY = -1f;
+                customSecPonyNormX = -1f; customSecPonyNormY = -1f;
+                Settings.setSnowmanPos(-1f, -1f);
+                Settings.setPonyPos(-1f, -1f);
+                Settings.setSecondaryPonyPos(-1f, -1f);
+                ponyHopVel = -AndroidUtilities.dp(135);
+                secPonyHopVel = -AndroidUtilities.dp(135);
+                hopVel = -AndroidUtilities.dp(135);
+                invalidate();
+            }
+        });
     }
 
     private void startPonyPlowWalk() {
@@ -627,19 +961,21 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                 }
                 if (removed > 0.008f) {
                     carvedAny = true;
-                    // Push displaced snow into a visible rounded mound ahead of the finger!
+                    // Push displaced snow/leaves/petals into a visible rounded mound ahead of the finger!
                     int pushOff = dxDir >= 0 ? 5 : -5;
                     int mound = Utilities.clamp(center + pushOff, COMPOSER_BINS - 1, 0);
                     composerBins[mound] = Math.min(1.0f, composerBins[mound] + removed * 0.30f);
                     int m2 = Utilities.clamp(mound + (dxDir >= 0 ? 1 : -1), COMPOSER_BINS - 1, 0);
                     composerBins[m2] = Math.min(1.0f, composerBins[m2] + removed * 0.16f);
                     if (s == steps) {
-                        spawnParticle(x, composerTopY - AndroidUtilities.dp(6), 6, 0.72f, Color.WHITE);
+                        int effS = SeasonWeatherEngine.resolveEffectiveSeason(Settings.getSceneSeason());
+                        spawnParticle(x, composerTopY - AndroidUtilities.dp(6), 6, 0.72f,
+                                SeasonWeatherEngine.getSweepParticleColor(effS, rng));
                     }
                 }
             }
 
-            // Brush snow off any snowy message bubble rim touched by the finger
+            // Brush snow/petals/leaves off any message bubble rim touched by the finger
             for (int i = 0; i < visBubbleCount; i++) {
                 Float depthObj = bubbleSnowMap.get(visMsgId[i]);
                 if (depthObj != null && depthObj.floatValue() > 0.03f) {
@@ -650,7 +986,9 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                         else bubbleSnowMap.put(visMsgId[i], next);
                         carvedAny = true;
                         if (s == steps) {
-                            spawnParticle(x, visTop[i] - AndroidUtilities.dp(2), 6, 0.65f, Color.WHITE);
+                            int effS = SeasonWeatherEngine.resolveEffectiveSeason(Settings.getSceneSeason());
+                            spawnParticle(x, visTop[i] - AndroidUtilities.dp(2), 6, 0.65f,
+                                    SeasonWeatherEngine.getSweepParticleColor(effS, rng));
                         }
                     }
                 }
@@ -670,47 +1008,96 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
     private boolean hitTestSnowman(float x, float y) {
         if (!isSnowmanEnabled() || !snowmanPresent || snowmanFlung) return false;
-        return x >= snowmanX - AndroidUtilities.dp(40) && x <= snowmanX + AndroidUtilities.dp(40)
-                && y >= snowmanY - AndroidUtilities.dp(90) && y <= snowmanY + AndroidUtilities.dp(18);
+        float sc = Settings.getCompanionScaleMultiplier();
+        return x >= snowmanX - AndroidUtilities.dp(40 * sc) && x <= snowmanX + AndroidUtilities.dp(40 * sc)
+                && y >= snowmanY - AndroidUtilities.dp(90 * sc) && y <= snowmanY + AndroidUtilities.dp(18);
     }
 
     private boolean hitTestPony(float x, float y) {
         if (!isPonyEnabled() || ponyX <= 0f) return false;
-        return x >= ponyX - AndroidUtilities.dp(34) && x <= ponyX + AndroidUtilities.dp(34)
-                && y >= ponyY - AndroidUtilities.dp(66) && y <= ponyY + AndroidUtilities.dp(14);
+        float sc = Settings.getCompanionScaleMultiplier();
+        return x >= ponyX - AndroidUtilities.dp(34 * sc) && x <= ponyX + AndroidUtilities.dp(34 * sc)
+                && y >= ponyY - AndroidUtilities.dp(66 * sc) && y <= ponyY + AndroidUtilities.dp(14);
+    }
+
+    private boolean hitTestSecondaryPony(float x, float y) {
+        if (!isDualPonyEnabled() || secPonyX <= 0f) return false;
+        float sc = Settings.getCompanionScaleMultiplier();
+        return x >= secPonyX - AndroidUtilities.dp(34 * sc) && x <= secPonyX + AndroidUtilities.dp(34 * sc)
+                && y >= secPonyY - AndroidUtilities.dp(66 * sc) && y <= secPonyY + AndroidUtilities.dp(14);
+    }
+
+    private void cancelPendingLongPress() {
+        removeCallbacks(longPressRunnable);
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (event == null || !Settings.getSnowEffectEnabled() || !Settings.getWinterChatSceneEnabled()) return false;
+        if (event == null || !Settings.isAnyChatSceneActive()) return false;
         int action = event.getActionMasked();
         float x = event.getX();
         float y = event.getY();
+        lastUserInteractionMs = SystemClock.uptimeMillis();
+        if (activeAutoMood == CompanionWardrobe.MOOD_SLEEPY) {
+            triggerAutoMood(CompanionWardrobe.MOOD_CHEERFUL, 2.5f);
+        }
 
         if (action == MotionEvent.ACTION_POINTER_DOWN && activeDrag != DRAG_NONE) {
+            cancelPendingLongPress();
             recycleVelocityTracker();
             activeDrag = DRAG_NONE;
             return false;
         }
         if (action == MotionEvent.ACTION_DOWN) {
+            longPressConsumed = false;
             if (event.getPointerCount() > 1) return false;
+            int effSeason = SeasonWeatherEngine.resolveEffectiveSeason(Settings.getSceneSeason());
+
             // 1. Tap-to-wipe glass snowball splats
             for (int i = 0; i < MAX_SPLATS; i++) {
                 if (splatLife[i] > 0.05f && Math.hypot(x - splatX[i], y - splatY[i]) <= splatRadius[i] * 1.15f) {
                     spawnParticle(splatX[i], splatY[i], 14, 0.72f, Color.WHITE);
                     splatLife[i] = 0.0f;
+                    triggerAutoMood(CompanionWardrobe.MOOD_SHY, 2.6f);
                     invalidate();
                     return true;
                 }
             }
-            // 2. Pony AI Companion
+            // 1b. Tap glass raindrops or shooting meteors (+5 XP wish!)
+            if (weatherEngine.handleInteractiveTap(x, y, effSeason, tapBurstColorOut)) {
+                spawnParticle(x, y, 16, 0.85f, tapBurstColorOut[0]);
+                if (effSeason == SeasonWeatherEngine.SEASON_STAR_SHOWER && isPonyEnabled()) {
+                    triggerAutoMood(CompanionWardrobe.MOOD_GRATEFUL, 3.6f);
+                    sayAsPony("Kayan yıldızı yakaladın! Dileğin kabul olsun (+5 XP).", 3.4f, true);
+                }
+                invalidate();
+                return true;
+            }
+            // 2. Primary Pony AI Companion
             if (hitTestPony(x, y)) {
                 activeDrag = DRAG_PONY;
                 movedPastSlop = false;
-                downX = x; downY = y;
+                downX = x; downY = y; lastMoveX = x;
                 dragOffX = ponyX - x; dragOffY = ponyY - y;
+                postDelayed(longPressRunnable, 420L);
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-                try { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); } catch (Throwable ignored) {}
+                if (Settings.getCompanionReactionStyle() != 3) {
+                    try { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); } catch (Throwable ignored) {}
+                }
+                invalidate();
+                return true;
+            }
+            // 2b. Secondary Pony Friend (Dual Mode)
+            if (hitTestSecondaryPony(x, y)) {
+                activeDrag = DRAG_SEC_PONY;
+                movedPastSlop = false;
+                downX = x; downY = y; lastMoveX = x;
+                dragOffX = secPonyX - x; dragOffY = secPonyY - y;
+                postDelayed(longPressRunnable, 420L);
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                if (Settings.getCompanionReactionStyle() != 3) {
+                    try { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); } catch (Throwable ignored) {}
+                }
                 invalidate();
                 return true;
             }
@@ -720,24 +1107,40 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                 movedPastSlop = false;
                 downX = x; downY = y;
                 dragOffX = snowmanX - x; dragOffY = snowmanY - y;
+                postDelayed(longPressRunnable, 450L);
                 recycleVelocityTracker();
                 velocityTracker = VelocityTracker.obtain();
                 velocityTracker.addMovement(event);
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-                try { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); } catch (Throwable ignored) {}
+                if (Settings.getCompanionReactionStyle() != 3) {
+                    try { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); } catch (Throwable ignored) {}
+                }
                 invalidate();
                 return true;
             }
-            // 4. Shovel accumulated snow
-            if (isTouchOnShovelableSnow(x, y)) {
+            // 4. Shovel accumulated snow / sakura petals / autumn leaves
+            if (SeasonWeatherEngine.supportsAccumulation(effSeason) && isTouchOnShovelableSnow(x, y)) {
                 activeDrag = DRAG_SHOVEL;
                 lastMoveX = x; lastMoveY = y;
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 shovelSnowSegment(x, y, x, y);
+                triggerAutoMood(CompanionWardrobe.MOOD_PLAYFUL, 2.5f);
                 invalidate();
                 return true;
             }
+            // 5. Passive touch air-wave repulsion on particles (does not consume chat scroll!)
+            if (effSeason > SeasonWeatherEngine.SEASON_OFF) {
+                weatherEngine.triggerTouchAirWave(x, y);
+                invalidate();
+            }
             return false;
+        }
+
+        if (longPressConsumed) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                longPressConsumed = false;
+            }
+            return true;
         }
 
         if (activeDrag == DRAG_NONE) return false;
@@ -756,10 +1159,60 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             return true;
         }
 
+        if (activeDrag == DRAG_SEC_PONY) {
+            if (action == MotionEvent.ACTION_MOVE) {
+                if (!movedPastSlop && Math.hypot(x - downX, y - downY) > AndroidUtilities.dp(8)) {
+                    movedPastSlop = true;
+                    cancelPendingLongPress();
+                    if (secPonySnowHead > 0.1f) {
+                        spawnParticle(secPonyX, secPonyY - AndroidUtilities.dp(50), 8, 0.5f, Color.WHITE);
+                        secPonySnowHead *= 0.4f;
+                    }
+                }
+                if (movedPastSlop) {
+                    int w = getWidth(), h = getHeight();
+                    secPonyFacing = (x >= lastMoveX) ? 1f : -1f;
+                    lastMoveX = x;
+                    secPonyX = Utilities.clamp(x + dragOffX, Math.max(AndroidUtilities.dp(28), w - AndroidUtilities.dp(28)), AndroidUtilities.dp(28));
+                    secPonyY = Utilities.clamp(y + dragOffY, Math.max(AndroidUtilities.dp(88), h - AndroidUtilities.dp(18)), AndroidUtilities.dp(88));
+                }
+                invalidate();
+                return true;
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                cancelPendingLongPress();
+                activeDrag = DRAG_NONE;
+                int w = getWidth(), h = getHeight();
+                if (!movedPastSlop) {
+                    long nowTap = SystemClock.uptimeMillis();
+                    int secId = Settings.getSecondaryPonyId();
+                    if ((nowTap - lastSecPonyTapMs) < 380L) {
+                        lastSecPonyTapMs = 0L;
+                        triggerSignatureMove(secId, true);
+                    } else {
+                        lastSecPonyTapMs = nowTap;
+                        secPonyHopVel = -AndroidUtilities.dp(145);
+                        secPonyMagicGlow = 1.0f;
+                        PonyCompanionData.PonyProfile secP = PonyCompanionData.getProfile(secId);
+                        spawnParticle(secPonyX, secPonyY - AndroidUtilities.dp(34), 10, 0.72f, secP.emblemColor);
+                        openCompanionSheetForPony(secId, true);
+                    }
+                } else if (w > 0 && h > 0) {
+                    customSecPonyNormX = Utilities.clamp(secPonyX / (float) w, 0.94f, 0.06f);
+                    customSecPonyNormY = Utilities.clamp(secPonyY / (float) h, 0.95f, 0.14f);
+                    Settings.setSecondaryPonyPos(customSecPonyNormX, customSecPonyNormY);
+                }
+                invalidate();
+                return true;
+            }
+            return true;
+        }
+
         if (activeDrag == DRAG_PONY) {
             if (action == MotionEvent.ACTION_MOVE) {
                 if (!movedPastSlop && Math.hypot(x - downX, y - downY) > AndroidUtilities.dp(8)) {
                     movedPastSlop = true;
+                    cancelPendingLongPress();
                     if (ponySnowHead > 0.1f) {
                         spawnParticle(ponyX, ponyY - AndroidUtilities.dp(50), 8, 0.5f, Color.WHITE);
                         ponySnowHead *= 0.4f;
@@ -776,71 +1229,22 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                 return true;
             }
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                cancelPendingLongPress();
                 activeDrag = DRAG_NONE;
                 int w = getWidth(), h = getHeight();
                 if (!movedPastSlop) {
                     long nowTap = SystemClock.uptimeMillis();
-                    if (customPonyNormX >= 0f && (nowTap - lastPonyTapMs) < 380L) {
-                        customPonyNormX = -1f; customPonyNormY = -1f;
-                        Settings.setPonyPos(-1f, -1f);
-                        ponyHopVel = -AndroidUtilities.dp(160);
+                    int activeId = Settings.getActivePonyId();
+                    if ((nowTap - lastPonyTapMs) < 380L) {
                         lastPonyTapMs = 0L;
-                        sayAsPony("Başlangıç yerime döndüm!", 2.4f);
+                        triggerSignatureMove(activeId, false);
                     } else {
                         lastPonyTapMs = nowTap;
                         ponyHopVel = -AndroidUtilities.dp(140);
                         ponyMagicGlow = 1.0f;
-                        final PonyCompanionData.PonyProfile activeP = PonyCompanionData.getProfile(Settings.getActivePonyId());
+                        final PonyCompanionData.PonyProfile activeP = PonyCompanionData.getProfile(activeId);
                         spawnParticle(ponyX, ponyY - AndroidUtilities.dp(34), 10, 0.72f, activeP.emblemColor);
-                        CompanionSheetHelper.showCompanionPanel(chatActivity, activeP.id, new CompanionSheetHelper.CompanionCallback() {
-                            @Override
-                            public void onRequestCelebrate() {
-                                spawnCelebrationConfetti(ponyX, ponyY - AndroidUtilities.dp(36));
-                                ponyHopVel = -AndroidUtilities.dp(210);
-                                invalidate();
-                            }
-                            @Override
-                            public void onRequestSay(String text) {
-                                sayAsPony(text, 4.4f);
-                                invalidate();
-                            }
-                            @Override
-                            public void onRequestCharacterChanged() {
-                                ponyPlowingActive = false;
-                                ponyMagicGlow = 1.0f;
-                                ponyHopVel = -AndroidUtilities.dp(150);
-                                spawnCelebrationConfetti(ponyX, ponyY - AndroidUtilities.dp(32));
-                                invalidate();
-                            }
-                            @Override
-                            public void onRequestPlowSnow() {
-                                startPonyPlowWalk();
-                                invalidate();
-                            }
-                            @Override
-                            public void onRequestRainbowGust() {
-                                rainbowGustLife = 1.25f;
-                                ponyHopVel = -AndroidUtilities.dp(175);
-                                float gustDir = ponyX < getWidth() * 0.5f ? 1f : -1f;
-                                gyroWindImpulse = Utilities.clamp(gyroWindImpulse + gustDir * 28f, 38f, -38f);
-                                shovelSnowSegment(ponyX - gustDir * AndroidUtilities.dp(20), composerTopY - AndroidUtilities.dp(8),
-                                        ponyX + gustDir * AndroidUtilities.dp(86), composerTopY - AndroidUtilities.dp(8));
-                                spawnCelebrationConfetti(ponyX, ponyY - AndroidUtilities.dp(28));
-                                invalidate();
-                            }
-                            @Override
-                            public void onRequestResetPositions() {
-                                customSnowmanNormX = -1f;
-                                customSnowmanNormY = -1f;
-                                customPonyNormX = -1f;
-                                customPonyNormY = -1f;
-                                ponyPlowingActive = false;
-                                hopVel = -AndroidUtilities.dp(130);
-                                ponyHopVel = -AndroidUtilities.dp(130);
-                                spawnParticle(snowmanX, snowmanY - AndroidUtilities.dp(24), 12, 0.6f, Color.WHITE);
-                                invalidate();
-                            }
-                        });
+                        openCompanionSheetForPony(activeP.id, false);
                     }
                 } else if (w > 0 && h > 0) {
                     customPonyNormX = Utilities.clamp(ponyX / (float) w, 0.94f, 0.06f);
@@ -859,6 +1263,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             float dx = x - downX;
             if (!movedPastSlop && Math.hypot(dx, y - downY) > AndroidUtilities.dp(8)) {
                 movedPastSlop = true;
+                cancelPendingLongPress();
                 if (snowmanHatSnow > 0.12f || snowmanShoulderSnow > 0.12f) {
                     spawnParticle(snowmanX, snowmanY - AndroidUtilities.dp(62), 10, 0.55f, Color.WHITE);
                     snowmanHatSnow *= 0.4f;
@@ -877,6 +1282,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         }
 
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            cancelPendingLongPress();
             float vx = 0f, vy = 0f;
             if (velocityTracker != null) {
                 velocityTracker.computeCurrentVelocity(1000, AndroidUtilities.dp(3400));
@@ -937,6 +1343,65 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             return true;
         }
         return false;
+    }
+
+    private void openCompanionSheetForPony(final int targetId, final boolean isSec) {
+        CompanionSheetHelper.showCompanionPanel(chatActivity, targetId, new CompanionSheetHelper.CompanionCallback() {
+            @Override
+            public void onRequestCelebrate() {
+                float cx = isSec ? secPonyX : ponyX;
+                float cy = isSec ? secPonyY : ponyY;
+                spawnCelebrationConfetti(cx, cy - AndroidUtilities.dp(36));
+                if (isSec) secPonyHopVel = -AndroidUtilities.dp(210);
+                else ponyHopVel = -AndroidUtilities.dp(210);
+                triggerAutoMood(CompanionWardrobe.MOOD_CELEBRATING, 4.0f);
+                invalidate();
+            }
+
+            @Override
+            public void onRequestSay(String text) {
+                if (isSec) sayAsSecondaryPony(text, 4.4f);
+                else sayAsPony(text, 4.4f, true);
+                invalidate();
+            }
+
+            @Override
+            public void onRequestCharacterChanged() {
+                ponyPlowingActive = false;
+                ponyMagicGlow = 1.0f;
+                ponyHopVel = -AndroidUtilities.dp(150);
+                spawnCelebrationConfetti(ponyX, ponyY - AndroidUtilities.dp(32));
+                triggerAutoMood(CompanionWardrobe.MOOD_CHEERFUL, 3.5f);
+                invalidate();
+            }
+
+            @Override
+            public void onRequestPlowSnow() {
+                startPonyPlowWalk();
+                invalidate();
+            }
+
+            @Override
+            public void onRequestRainbowGust() {
+                triggerSignatureMove(PonyCompanionData.PONY_RAINBOW, isSec);
+            }
+
+            @Override
+            public void onRequestResetPositions() {
+                customSnowmanNormX = -1f; customSnowmanNormY = -1f;
+                customPonyNormX = -1f; customPonyNormY = -1f;
+                customSecPonyNormX = -1f; customSecPonyNormY = -1f;
+                Settings.setSnowmanPos(-1f, -1f);
+                Settings.setPonyPos(-1f, -1f);
+                Settings.setSecondaryPonyPos(-1f, -1f);
+                ponyPlowingActive = false;
+                hopVel = -AndroidUtilities.dp(130);
+                ponyHopVel = -AndroidUtilities.dp(130);
+                secPonyHopVel = -AndroidUtilities.dp(130);
+                spawnParticle(snowmanX, snowmanY - AndroidUtilities.dp(24), 12, 0.6f, Color.WHITE);
+                invalidate();
+            }
+        });
     }
 
     private void recycleVelocityTracker() {
@@ -1051,7 +1516,8 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (!Settings.getSnowEffectEnabled() || !Settings.getWinterChatSceneEnabled()) {
+        if (!Settings.isAnyChatSceneActive()) {
+            if (sensorsRegistered) unregisterSensors();
             SnowflakesEffect.resetReactivePhysics();
             return;
         }
@@ -1061,6 +1527,15 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
+
+        weatherEngine.pollBatteryState(getContext());
+        int effSeason = SeasonWeatherEngine.resolveEffectiveSeason(Settings.getSceneSeason());
+        if (lastEffectiveSeason != effSeason) {
+            if (lastEffectiveSeason != -1 && !SeasonWeatherEngine.supportsAccumulation(effSeason)) {
+                clearAllSnow();
+            }
+            lastEffectiveSeason = effSeason;
+        }
 
         getLocationInWindow(overlayWinLoc);
         float topClip = resolveTopClipY();
@@ -1073,61 +1548,109 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         lastFrameMs = now;
         clockSec += dt;
 
-        updateEnvironmentAndPhysics(dt, now, w, h, topClip);
+        updateEnvironmentAndPhysics(dt, now, w, h, topClip, effSeason);
         if (isSnowmanEnabled()) updateSnowmanKinematics(dt, now, w, h, topClip);
-        if (isPonyEnabled()) updatePonyCompanion(dt, w, h, topClip);
+        if (isPonyEnabled()) updatePonyCompanion(dt, w, h, topClip, effSeason);
+        if (isDualPonyEnabled()) updateSecondaryPonyCompanion(dt, w, h, topClip);
 
-        // 1. Snow on visible message bubbles
-        drawMessageBubbleSnowCaps(canvas, w, topClip);
+        // 1. Accumulated piles on visible message bubbles & composer (Snow / Sakura / Autumn)
+        if (SeasonWeatherEngine.supportsAccumulation(effSeason)) {
+            drawMessageBubbleSnowCaps(canvas, w, topClip, effSeason);
+            drawComposerSnowbank(canvas, effSeason);
+        }
 
-        // 2. Smooth 48-bin snowbank on top of composer bar
-        drawComposerSnowbank(canvas);
+        // 2. Foreground atmosphere (Season 1 crisp Snow Crystals OR Seasons 2..8 Multi-Season Engine!)
+        if (effSeason == SeasonWeatherEngine.SEASON_WINTER_SNOW && !weatherEngine.isLowBatteryPaused()) {
+            drawForegroundSnowfall(canvas, dt, w, h, topClip);
+        } else if (effSeason >= SeasonWeatherEngine.SEASON_BLIZZARD) {
+            weatherEngine.updateAndDrawSeasonParticles(
+                    canvas, effSeason, dt, clockSec, w, h, topClip,
+                    composerLeftX, composerRightX, composerTopY,
+                    windX, speedFactor, densityBoost,
+                    flakeX, flakeY, flakeSize, flakeSpeed, flakePhase, flakeAlpha, flakeDepth, MAX_FG_FLAKES,
+                    visLeft, visRight, visTop, visMsgId, visBubbleCount,
+                    seasonHooks
+            );
+        }
 
-        // 3. Foreground snowfall landing flake-by-flake
-        drawForegroundSnowfall(canvas, dt, w, h, topClip);
-
-        // 4. Shovel ribbon trail + pony snow hoof prints / rainbow trail
+        // 3. Shovel ribbon trail + pony snow hoof prints / rainbow trail
         drawShovelTrail(canvas, dt);
         ponyRenderer.drawHoofPrints(canvas, hoofX, hoofY, hoofLife, MAX_HOOF_PRINTS);
         ponyRenderer.drawRainbowTrail(canvas, rbX, rbY, rbLife, MAX_RAINBOW_TRAIL);
 
-        // 5. AI Pony Companion (+ magic shield + live speech bubble)
+        float scaleMult = Settings.getCompanionScaleMultiplier();
+        int dispMood = resolveDisplayedMood();
+        float emoteAlpha = Settings.getCompanionMoodMode() > 0
+                ? 0.92f
+                : Utilities.clamp(moodEmoteLife / 1.1f, 1.0f, 0.0f);
+
+        // 4. Secondary AI Pony Partner (Dual Pony Mode == 4)
+        if (isDualPonyEnabled()) {
+            int secId = Settings.getSecondaryPonyId();
+            PonyCompanionData.PonyProfile secProfile = PonyCompanionData.getProfile(secId);
+            ponyRenderer.drawPony(
+                    canvas, secProfile,
+                    secPonyX, secPonyY + secPonyHopY,
+                    0.85f * scaleMult, secPonyFacing,
+                    clockSec + 1.3f, secPonyWalkPhase, secPonyWalkAmt,
+                    secPonyWingDeg, 0f, secPonyBlink,
+                    secPonySnowHead, secPonyMagicGlow,
+                    activeDrag == DRAG_SEC_PONY, musicPlayingNow,
+                    secPonyAirborne || secPonyHopY < -AndroidUtilities.dp(8),
+                    Settings.getPonyAccessory(secId),
+                    dispMood, emoteAlpha * 0.85f,
+                    secPonySpeechLife > 0.05f
+            );
+            if (secPonySpeechLife > 0.01f && secPonySpeechText != null) {
+                ponyRenderer.drawSpeechBubble(canvas, secPonySpeechText, secPonyX,
+                        secPonyY + secPonyHopY - AndroidUtilities.dp(56 * scaleMult), w);
+            }
+        }
+
+        // 5. Primary AI Pony Companion (+ wardrobe + 16-mood emote + magic shield + live speech bubble)
         if (isPonyEnabled()) {
-            PonyCompanionData.PonyProfile profile = PonyCompanionData.getProfile(Settings.getActivePonyId());
+            int activeId = Settings.getActivePonyId();
+            PonyCompanionData.PonyProfile profile = PonyCompanionData.getProfile(activeId);
             ponyRenderer.drawPony(
                     canvas, profile,
                     ponyX, ponyY + ponyHopY,
-                    0.88f, ponyFacing,
+                    0.88f * scaleMult, ponyFacing,
                     clockSec, ponyWalkPhase, ponyWalkAmt,
                     ponyWingDeg, ponyHeadPitch, ponyBlink,
                     ponySnowHead, ponyMagicGlow,
                     activeDrag == DRAG_PONY, musicPlayingNow,
-                    ponyAirborne || ponyHopY < -AndroidUtilities.dp(8)
+                    ponyAirborne || ponyHopY < -AndroidUtilities.dp(8),
+                    Settings.getPonyAccessory(activeId),
+                    dispMood, emoteAlpha,
+                    ponySpeechLife > 0.05f
             );
             if (ponyShieldLife > 0.01f) {
-                ponyRenderer.drawMagicShield(canvas, profile, ponyX, ponyY + ponyHopY - AndroidUtilities.dp(26),
+                ponyRenderer.drawMagicShield(canvas, profile, ponyX, ponyY + ponyHopY - AndroidUtilities.dp(26 * scaleMult),
                         ponyShieldLife / 1.15f, clockSec);
             }
             if (isNightHours && activeDrag != DRAG_PONY) {
-                ponyRenderer.drawNightMoonHalo(canvas, ponyX + ponyFacing * AndroidUtilities.dp(18),
-                        ponyY + ponyHopY - AndroidUtilities.dp(56), clockSec);
+                ponyRenderer.drawNightMoonHalo(canvas, ponyX + ponyFacing * AndroidUtilities.dp(18 * scaleMult),
+                        ponyY + ponyHopY - AndroidUtilities.dp(56 * scaleMult), clockSec);
             }
             if (ponySpeechLife > 0.01f && ponySpeechText != null) {
-                ponyRenderer.drawSpeechBubble(canvas, ponySpeechText, ponyX, ponyY + ponyHopY - AndroidUtilities.dp(56), w);
+                ponyRenderer.drawSpeechBubble(canvas, ponySpeechText, ponyX,
+                        ponyY + ponyHopY - AndroidUtilities.dp(56 * scaleMult), w);
             }
         }
 
-        // 6. Living Spring-Damped Snowman
+        // 6. Living Spring-Damped Snowman (+ wearable Wardrobe Accessory!)
         if (isSnowmanEnabled() && snowmanPresent) {
-            drawLivingSnowman(canvas);
+            drawLivingSnowman(canvas, scaleMult);
         }
 
         // 7. Thrown snowball + melting splats
         drawSnowballAndSplats(canvas, dt, w);
 
-        // 8. Burst particles (snow / confetti / sparkles) + snowman frosty breath puffs
+        // 8. Burst particles + snowman frosty breath puffs
         drawBurstParticles(canvas, dt);
-        drawSnowmanBreathPuffs(canvas, dt);
+        if (effSeason == SeasonWeatherEngine.SEASON_WINTER_SNOW || effSeason == SeasonWeatherEngine.SEASON_BLIZZARD) {
+            drawSnowmanBreathPuffs(canvas, dt);
+        }
 
         if (getWindowVisibility() == View.VISIBLE) {
             postInvalidateOnAnimation();
@@ -1200,6 +1723,8 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             customSnowmanNormY = Settings.getSnowmanPosY();
             customPonyNormX = Settings.getPonyPosX();
             customPonyNormY = Settings.getPonyPosY();
+            customSecPonyNormX = Settings.getSecondaryPonyPosX();
+            customSecPonyNormY = Settings.getSecondaryPonyPosY();
             customPosLoaded = true;
         }
 
@@ -1224,6 +1749,17 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             float maxWander = Math.max(AndroidUtilities.dp(90), viewW - AndroidUtilities.dp(150));
             ponyAnchorX = Utilities.clamp(AndroidUtilities.dp(78) + ponyTargetOffsetX, maxWander, AndroidUtilities.dp(52));
             ponyAnchorY = composerTopY - sampleComposerSnowHeightPx(ponyAnchorX) * 0.65f + AndroidUtilities.dp(2);
+        }
+
+        if (customSecPonyNormX >= 0f && customSecPonyNormY >= 0f) {
+            secPonyAnchorX = Utilities.clamp(customSecPonyNormX * viewW, Math.max(AndroidUtilities.dp(32), viewW - AndroidUtilities.dp(32)), AndroidUtilities.dp(32));
+            float sDesiredY = Utilities.clamp(customSecPonyNormY * viewH, Math.max(topClip + AndroidUtilities.dp(74), composerTopY + AndroidUtilities.dp(2)), Math.max(topClip + AndroidUtilities.dp(74), AndroidUtilities.dp(88)));
+            secPonyAnchorY = Math.abs(sDesiredY - composerTopY) < AndroidUtilities.dp(22)
+                    ? composerTopY - sampleComposerSnowHeightPx(secPonyAnchorX) * 0.65f + AndroidUtilities.dp(2)
+                    : sDesiredY;
+        } else {
+            secPonyAnchorX = Utilities.clamp(viewW - AndroidUtilities.dp(96), Math.max(AndroidUtilities.dp(90), viewW - AndroidUtilities.dp(52)), AndroidUtilities.dp(60));
+            secPonyAnchorY = composerTopY - sampleComposerSnowHeightPx(secPonyAnchorX) * 0.65f + AndroidUtilities.dp(2);
         }
     }
 
@@ -1271,7 +1807,10 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         }
     }
 
-    private void updateEnvironmentAndPhysics(float dt, long now, int w, int h, float topClip) {
+    private void updateEnvironmentAndPhysics(float dt, long now, int w, int h, float topClip, int effSeason) {
+        if (moodEmoteLife > 0f) {
+            moodEmoteLife = Math.max(0f, moodEmoteLife - dt);
+        }
         if (now - lastHourCheckMs > 30000L || lastHourCheckMs == 0L) {
             lastHourCheckMs = now;
             try {
@@ -1287,6 +1826,55 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             } catch (Throwable ignored) {
                 musicPlayingNow = false;
             }
+            // Charging transition reaction
+            boolean chargingNow = weatherEngine.isDeviceCharging();
+            if (chargingNow && !wasChargingState) {
+                wasChargingState = true;
+                triggerAutoMood(CompanionWardrobe.MOOD_CHEERFUL, 3.6f);
+                if (isPonyEnabled()) {
+                    ponyHopVel = -AndroidUtilities.dp(135);
+                    sayAsPony(PonyCompanionData.pickContextualLine(
+                            PonyCompanionData.getProfile(Settings.getActivePonyId()), "charging"), 2.8f, false);
+                }
+            } else if (!chargingNow) {
+                wasChargingState = false;
+            }
+
+            // Typing & focus observer
+            boolean typingNow = false;
+            try {
+                ChatActivityEnterView ev = chatActivity.getChatActivityEnterView();
+                if (ev != null && ev.getEditField() != null && ev.getEditField().getText() != null) {
+                    typingNow = ev.getEditField().getText().length() > 0 && ev.getEditField().isFocused();
+                }
+            } catch (Throwable ignored) {}
+            if (typingNow && !wasTypingActive) {
+                wasTypingActive = true;
+                lastUserInteractionMs = now;
+                triggerAutoMood(CompanionWardrobe.MOOD_FOCUSED, 2.8f);
+            } else if (!typingNow) {
+                wasTypingActive = false;
+            }
+        }
+
+        // Automatic mood progression (Sleepy after 40s idle, Shivering in Blizzard, Protective in Ghost)
+        if (moodEmoteLife <= 0.05f) {
+            if (effSeason == SeasonWeatherEngine.SEASON_BLIZZARD || Math.abs(windX) > 18f) {
+                activeAutoMood = CompanionWardrobe.MOOD_SHIVERING;
+                moodEmoteLife = 1.6f;
+            } else if (now - lastUserInteractionMs > 40000L && !musicPlayingNow) {
+                activeAutoMood = CompanionWardrobe.MOOD_SLEEPY;
+                moodEmoteLife = 2.4f;
+            } else if (weatherEngine.getCachedBatteryPct() <= 20 && !weatherEngine.isDeviceCharging()) {
+                activeAutoMood = CompanionWardrobe.MOOD_RESTING;
+            } else if (Settings.getGhostModeEnabledGlobal() && rng.nextInt(320) == 0) {
+                activeAutoMood = CompanionWardrobe.MOOD_PROTECTIVE;
+                moodEmoteLife = 2.2f;
+            } else if (isNightHours) {
+                activeAutoMood = CompanionWardrobe.MOOD_CALM;
+            } else {
+                activeAutoMood = CompanionWardrobe.MOOD_CHEERFUL;
+            }
         }
 
         boolean recentlyScrolled = (now - lastScrollUptimeMs) < 340L;
@@ -1298,15 +1886,16 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         float targetDen = sustainedScrollSec > 0.68f ? Utilities.clamp((sustainedScrollSec - 0.68f) * 0.44f, 0.90f, 0f) : 0f;
         densityBoost += (targetDen - densityBoost) * Math.min(1f, dt * (targetDen > densityBoost ? 2.5f : 1.0f));
 
+        float turbWind = weatherEngine.computeTurbulenceWind(dt, effSeason);
         if (Settings.getGyroSnowEnabled()) {
             gyroWindImpulse *= (float) Math.pow(0.14, dt);
             if (Math.abs(gyroWindImpulse) < 0.08f) gyroWindImpulse = 0f;
             tiltWindTarget *= (float) Math.pow(0.32, dt);
-            float combined = Utilities.clamp(gyroWindImpulse + tiltWindTarget, 38f, -38f);
+            float combined = Utilities.clamp(gyroWindImpulse + tiltWindTarget + turbWind, 38f, -38f);
             windX += (combined - windX) * Math.min(1f, dt * 8.0f);
             if (Math.abs(windX) < 0.05f && Math.abs(combined) < 0.05f) windX = 0f;
         } else {
-            windX += (0f - windX) * Math.min(1f, dt * 6.0f);
+            windX += (turbWind - windX) * Math.min(1f, dt * 5.0f);
         }
         SnowflakesEffect.setReactivePhysics(speedFactor, densityBoost, windX);
 
@@ -1534,7 +2123,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         shLVel = v[4]; elLVel = v[5]; shRVel = v[6]; elRVel = v[7];
     }
 
-    private void updatePonyCompanion(float dt, int w, int h, float topClip) {
+    private void updatePonyCompanion(float dt, int w, int h, float topClip, int effSeason) {
         if (ponyX == 0f && ponyY == 0f) { ponyX = ponyAnchorX; ponyY = ponyAnchorY; }
         ponyMagicGlow = Math.max(0.28f, ponyMagicGlow - dt * 0.45f);
         if (ponySpeechLife > 0f) ponySpeechLife = Math.max(0f, ponySpeechLife - dt);
@@ -1731,15 +2320,129 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         ponyNextSpeechSec -= dt;
         if (ponyNextSpeechSec <= 0f && ponySpeechLife <= 0f) {
             ponyNextSpeechSec = 24f + rng.nextFloat() * 20f;
-            String ctxKey = musicPlayingNow ? "music" : (ponySnowHead > 0.25f ? "snow" : "time");
+            String ctxKey = musicPlayingNow ? "music"
+                    : (effSeason == SeasonWeatherEngine.SEASON_SAKURA ? "sakura"
+                    : (effSeason == SeasonWeatherEngine.SEASON_AUTUMN ? "autumn"
+                    : (effSeason == SeasonWeatherEngine.SEASON_NIGHT_RAIN ? "rain"
+                    : (effSeason == SeasonWeatherEngine.SEASON_STAR_SHOWER ? "stars"
+                    : (ponySnowHead > 0.25f ? "snow" : "time")))));
             sayAsPony(PonyCompanionData.pickContextualLine(p, ctxKey), 3.8f);
         }
     }
 
-    private void drawMessageBubbleSnowCaps(Canvas canvas, int viewW, float topClip) {
+    /** Independent roaming, flight, perching & 2-turn banter for Secondary Pony (Dual Mode == 4). */
+    private void updateSecondaryPonyCompanion(float dt, int w, int h, float topClip) {
+        if (secPonyX == 0f && secPonyY == 0f) {
+            secPonyX = secPonyAnchorX > 0f ? secPonyAnchorX : Math.max(AndroidUtilities.dp(80), w - AndroidUtilities.dp(90));
+            secPonyY = secPonyAnchorY > 0f ? secPonyAnchorY : composerTopY;
+        }
+        secPonyMagicGlow = Math.max(0.28f, secPonyMagicGlow - dt * 0.45f);
+        if (secPonySpeechLife > 0f) secPonySpeechLife = Math.max(0f, secPonySpeechLife - dt);
+        if (pendingSecReplyText != null) {
+            pendingSecReplyDelay -= dt;
+            if (pendingSecReplyDelay <= 0f) {
+                sayAsSecondaryPony(pendingSecReplyText, 3.6f);
+                pendingSecReplyText = null;
+                secPonyHopVel = -AndroidUtilities.dp(110);
+            }
+        }
+
+        int secId = Settings.getSecondaryPonyId();
+        PonyCompanionData.PonyProfile secP = PonyCompanionData.getProfile(secId);
+
+        if (activeDrag != DRAG_SEC_PONY) {
+            if (customSecPonyNormX < 0f) {
+                secPonyWanderTimer -= dt;
+                if (secPonyWanderTimer <= 0f || secPonyRoamX < 0f) {
+                    secPonyWanderTimer = 3.6f + rng.nextFloat() * 4.4f;
+                    float safeLeft = AndroidUtilities.dp(48);
+                    float safeRight = Math.max(safeLeft + AndroidUtilities.dp(40), w - AndroidUtilities.dp(54));
+                    int roll = rng.nextInt(100);
+                    if (secP.hasWings && roll < 44 && visBubbleCount > 0) {
+                        int b = rng.nextInt(visBubbleCount);
+                        secPonyRoamX = Utilities.clamp((visLeft[b] + visRight[b]) * 0.5f, safeRight, safeLeft);
+                        secPonyRoamY = Math.max(topClip + AndroidUtilities.dp(76), visTop[b] + AndroidUtilities.dp(2));
+                        secPonyAirborne = true;
+                    } else if (secP.hasWings && roll < 64) {
+                        secPonyRoamX = safeLeft + rng.nextFloat() * (safeRight - safeLeft);
+                        float skyTop = topClip + AndroidUtilities.dp(96);
+                        float skyBot = Math.max(skyTop + AndroidUtilities.dp(40), composerTopY - AndroidUtilities.dp(86));
+                        secPonyRoamY = skyTop + rng.nextFloat() * (skyBot - skyTop);
+                        secPonyAirborne = true;
+                    } else {
+                        secPonyRoamX = safeLeft + rng.nextFloat() * (safeRight - safeLeft);
+                        secPonyRoamY = -1f;
+                        secPonyAirborne = false;
+                    }
+                }
+            } else {
+                secPonyRoamX = secPonyAnchorX;
+                secPonyRoamY = secPonyAnchorY;
+                secPonyAirborne = false;
+            }
+            float destX = secPonyRoamX >= 0f ? secPonyRoamX : secPonyAnchorX;
+            float destY = secPonyRoamY >= 0f
+                    ? Math.min(composerTopY, Math.max(topClip + AndroidUtilities.dp(74), secPonyRoamY))
+                    : (composerTopY - sampleComposerSnowHeightPx(secPonyX) * 0.65f + AndroidUtilities.dp(2));
+            float dx = destX - secPonyX;
+            float dy = destY - secPonyY;
+            float dist = (float) Math.hypot(dx, dy);
+            if (dist > AndroidUtilities.dp(4)) {
+                if (Math.abs(dx) > AndroidUtilities.dp(2)) secPonyFacing = dx > 0f ? 1f : -1f;
+                float spd = (secPonyAirborne ? AndroidUtilities.dp(82) : AndroidUtilities.dp(54)) * dt;
+                float ratio = Math.min(1f, spd / Math.max(1f, dist));
+                secPonyX += dx * ratio;
+                secPonyY += dy * ratio;
+                secPonyWalkAmt = Math.min(1f, secPonyWalkAmt + dt * 5f);
+                secPonyWalkPhase += dt * (secPonyAirborne ? 8.8f : 8.2f);
+            } else {
+                secPonyWalkAmt = Math.max(0f, secPonyWalkAmt - dt * 4f);
+                if (secPonyAirborne && Math.abs(secPonyY - composerTopY) < AndroidUtilities.dp(18)) {
+                    secPonyAirborne = false;
+                }
+            }
+        } else {
+            secPonyWalkPhase += dt * 11f;
+            secPonyWalkAmt = 1f;
+        }
+
+        if (Math.abs(secPonyHopY) > 0.2f || Math.abs(secPonyHopVel) > 0.2f) {
+            secPonyHopY += secPonyHopVel * dt;
+            secPonyHopVel += AndroidUtilities.dp(560) * dt;
+            if (secPonyHopY > 0f) { secPonyHopY = 0f; secPonyHopVel = 0f; }
+        }
+        secPonyWingDeg = secP.hasWings
+                ? (float) Math.sin((clockSec + 0.9f) * (secPonyWalkAmt > 0.2f ? 11.2f : 3.4f)) * (secPonyWalkAmt > 0.2f ? 28f : 12f)
+                : 0f;
+        secPonyNextBlink -= dt;
+        if (secPonyNextBlink <= 0f) { secPonyBlink = 1f; secPonyNextBlink = 3.1f + rng.nextFloat() * 4.0f; }
+        if (secPonyBlink > 0f) secPonyBlink = Math.max(0f, secPonyBlink - dt * 7.2f);
+
+        // Synchronized 2-pony greeting & authentic 2-turn banter when they meet!
+        dualBanterCooldown = Math.max(0f, dualBanterCooldown - dt);
+        if (dualBanterCooldown <= 0f && activeDrag == DRAG_NONE && !ponyPlowingActive
+                && Math.hypot(ponyX - secPonyX, ponyY - secPonyY) < AndroidUtilities.dp(96)) {
+            dualBanterCooldown = 28.0f + rng.nextFloat() * 12.0f;
+            ponyFacing = secPonyX >= ponyX ? 1f : -1f;
+            secPonyFacing = -ponyFacing;
+            ponyHopVel = -AndroidUtilities.dp(115);
+            secPonyHopVel = -AndroidUtilities.dp(115);
+            triggerAutoMood(CompanionWardrobe.MOOD_GRATEFUL, 3.8f);
+            spawnParticle((ponyX + secPonyX) * 0.5f, Math.min(ponyY, secPonyY) - AndroidUtilities.dp(34), 10, 0.58f, secP.emblemColor);
+            String[] lines = PonyCompanionData.pickDualPonyDialogue(Settings.getActivePonyId(), secId);
+            sayAsPony(lines[0], 3.2f, false);
+            pendingSecReplyText = lines[1];
+            pendingSecReplyDelay = 1.65f;
+        }
+    }
+
+    private void drawMessageBubbleSnowCaps(Canvas canvas, int viewW, float topClip, int effSeason) {
         if (visBubbleCount == 0 || bubbleSnowMap.isEmpty()) return;
-        int baseSnow = ColorUtils.blendARGB(Color.WHITE, Theme.getColor(Theme.key_windowBackgroundWhite), 0.05f);
-        int frostShadow = ColorUtils.blendARGB(Color.rgb(172, 200, 228), Theme.getColor(Theme.key_windowBackgroundWhiteBlueText), 0.18f);
+        boolean isDark = Theme.isCurrentThemeDark();
+        int pileCol = SeasonWeatherEngine.getPileBaseColor(effSeason, isDark);
+        int shadeCol = SeasonWeatherEngine.getPileShadowColor(effSeason, isDark);
+        int baseSnow = ColorUtils.blendARGB(pileCol, Theme.getColor(Theme.key_windowBackgroundWhite), 0.05f);
+        int frostShadow = ColorUtils.blendARGB(shadeCol, Theme.getColor(Theme.key_windowBackgroundWhiteBlueText), 0.16f);
 
         int save = canvas.save();
         canvas.clipRect(0, topClip, viewW, composerTopY);
@@ -1781,7 +2484,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         out.close();
     }
 
-    private void drawComposerSnowbank(Canvas canvas) {
+    private void drawComposerSnowbank(Canvas canvas, int effSeason) {
         float maxBin = 0f;
         for (int i = 0; i < COMPOSER_BINS; i++) if (composerBins[i] > maxBin) maxBin = composerBins[i];
         if (maxBin <= 0.01f) return;
@@ -1812,17 +2515,22 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         driftPath.close();
         highlightPath.lineTo(composerRightX, yEnd);
 
+        boolean isDark = Theme.isCurrentThemeDark();
+        int pileCol = SeasonWeatherEngine.getPileBaseColor(effSeason, isDark);
+        int shadeCol = SeasonWeatherEngine.getPileShadowColor(effSeason, isDark);
+        int crestCol = ColorUtils.blendARGB(pileCol, Color.WHITE, 0.55f);
+
         int alpha = (int) (244 * Utilities.clamp(maxBin * 3.0f, 1f, 0f));
-        snowShadowPaint.setColor(ColorUtils.setAlphaComponent(Color.rgb(202, 222, 242), (int) (alpha * 0.65f)));
+        snowShadowPaint.setColor(ColorUtils.setAlphaComponent(shadeCol, (int) (alpha * 0.65f)));
         canvas.save();
         canvas.translate(0, AndroidUtilities.dpf2(2.0f));
         canvas.drawPath(driftPath, snowShadowPaint);
         canvas.restore();
 
-        snowFillPaint.setColor(ColorUtils.setAlphaComponent(Color.rgb(252, 254, 255), alpha));
+        snowFillPaint.setColor(ColorUtils.setAlphaComponent(pileCol, alpha));
         canvas.drawPath(driftPath, snowFillPaint);
 
-        snowHighlightPaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, alpha));
+        snowHighlightPaint.setColor(ColorUtils.setAlphaComponent(crestCol, alpha));
         snowHighlightPaint.setStrokeWidth(AndroidUtilities.dpf2(1.4f));
         canvas.drawPath(highlightPath, snowHighlightPaint);
 
@@ -1848,7 +2556,10 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     }
 
     private void drawForegroundSnowfall(Canvas canvas, float dt, int w, int h, float topClip) {
-        int activeCount = Math.min(MAX_FG_FLAKES, BASE_FG_FLAKES + Math.round((MAX_FG_FLAKES - BASE_FG_FLAKES) * (densityBoost / 0.90f)));
+        int perf = Settings.getScenePerfProfile();
+        float perfMult = perf == 0 ? 0.55f : (perf == 2 ? 1.0f : 0.80f);
+        float opacityMult = Settings.getSceneOpacityFactor();
+        int activeCount = Math.max(12, Math.min(MAX_FG_FLAKES, Math.round((BASE_FG_FLAKES + (MAX_FG_FLAKES - BASE_FG_FLAKES) * (densityBoost / 0.90f)) * perfMult)));
         int flakeTint = ColorUtils.blendARGB(Color.WHITE, Theme.getColor(Theme.key_windowBackgroundWhiteBlueText), Theme.isCurrentThemeDark() ? 0.06f : 0.22f);
 
         int save = canvas.save();
@@ -1901,7 +2612,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             // Soft top & bottom edge fade so snowflakes never pop sharply into view
             float topFade = Utilities.clamp((flakeY[i] - topClip) / AndroidUtilities.dpf2(28f), 1.0f, 0.0f);
             float botFade = Utilities.clamp((h - flakeY[i]) / AndroidUtilities.dpf2(28f), 1.0f, 0.0f);
-            int a = (int) (255 * flakeAlpha[i] * topFade * botFade);
+            int a = (int) (255 * flakeAlpha[i] * topFade * botFade * opacityMult);
             if (a <= 4) continue;
             if (flakeCrystal[i]) {
                 flakeLinePaint.setColor(ColorUtils.setAlphaComponent(flakeTint, a));
@@ -1932,8 +2643,8 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         }
     }
 
-    private void drawLivingSnowman(Canvas canvas) {
-        float scale = snowmanSpawnScale;
+    private void drawLivingSnowman(Canvas canvas, float userScaleMult) {
+        float scale = snowmanSpawnScale * userScaleMult;
         if (scale <= 0.02f) return;
 
         int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
@@ -2008,6 +2719,13 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             canvas.scale(flipX * breathSx, breathSy);
             tmpRect.set(-sprSize * 0.5f, -sprSize * 0.96f, sprSize * 0.5f, sprSize * 0.04f);
             canvas.drawBitmap(snowSprite, null, tmpRect, bitmapPaint);
+
+            // Wearable Wardrobe Accessory on Snowman!
+            int snowAcc = Settings.getCompanionAccessory();
+            if (snowAcc == 0 && musicPlayingNow) snowAcc = CompanionWardrobe.ACC_HEADPHONES;
+            if (snowAcc > 0) {
+                ponyRenderer.getWardrobe().drawSnowmanAccessory(canvas, sprSize, snowAcc, clockSec);
+            }
 
             // Real flake-accumulated extra snow dusting on top of hat
             if (snowmanHatSnow > 0.08f) {

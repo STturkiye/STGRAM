@@ -97,6 +97,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_APP_WINTER_SCENE = 407;
     private static final int ID_APP_GYRO_SNOW = 408;
     private static final int ID_APP_COMPANIONS = 409;
+    private static final int ID_APP_SEASON_WEATHER = 410;
 
     // CAT_SYSTEM
     private static final int ID_SYS_PREMIUM_STUDIO = 501;
@@ -311,10 +312,12 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         }
 
         items.add(UItem.asHeader("Tema, Efekt ve İkonlar"));
+        items.add(UItem.asButton(ID_APP_COMPANIONS, R.drawable.msg_fave, "Canlı Arkadaş, Gardırop ve Mevsim Stüdyosu",
+                Settings.getCompanionMode() == 3 ? "Kapalı" : PonyCompanionData.getProfile(Settings.getActivePonyId()).name));
+        items.add(UItem.asButton(ID_APP_SEASON_WEATHER, R.drawable.msg_theme, "8 Mevsim ve Hava Sahnesi",
+                SeasonWeatherEngine.SEASON_NAMES[Settings.getSceneSeason()]));
         items.add(UItem.asButton(ID_APP_CUSTOMIZATION, R.drawable.msg_theme, "Kar, Parçacıklar ve Tema Paleti"));
-        items.add(UItem.asButton(ID_APP_COMPANIONS, R.drawable.msg_fave, "Midilli ve Kardan Adam Arkadaşları", PonyCompanionData.getProfile(Settings.getActivePonyId()).name));
-        items.add(UItem.asCheck(ID_APP_WINTER_SCENE, "Kış Sahnesi: Mesaj Üstü Kar ve Canlı Kardan Adam").setChecked(Settings.getWinterChatSceneEnabled()));
-        items.add(UItem.asCheck(ID_APP_GYRO_SNOW, "Jiroskop / Eğim Etkileşimli Kar Yönü").setChecked(Settings.getGyroSnowEnabled()));
+        items.add(UItem.asCheck(ID_APP_GYRO_SNOW, "Jiroskop, Eğim ve Sallama Etkileşimi").setChecked(Settings.getGyroSnowEnabled()));
         items.add(UItem.asButton(ID_APP_ICONS, R.drawable.msg_photos, "Uygulama İkon Koleksiyonu", "STGRAM & exteraGram"));
         items.add(UItem.asShadow("STGRAM kalkan+uçak ikonları dahil tüm uygulama ikonlarını buradan veya Ayarlar > Görünüm menüsünden değiştirebilirsiniz."));
 
@@ -482,6 +485,24 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
             case ID_APP_COMPANIONS:
                 presentFragment(new CompanionStudioFragment());
                 break;
+            case ID_APP_SEASON_WEATHER: {
+                Context sCtx = getParentActivity();
+                if (sCtx != null) {
+                    int[] sIcons = new int[SeasonWeatherEngine.SEASON_NAMES.length];
+                    for (int i = 0; i < sIcons.length; i++) sIcons[i] = i == 0 ? R.drawable.msg_clear : R.drawable.msg_theme;
+                    BottomSheet.Builder sb = new BottomSheet.Builder(sCtx, false, getResourceProvider());
+                    sb.setTitle("8 Mevsim ve Hava Sahnesi", true);
+                    sb.setItems(SeasonWeatherEngine.SEASON_NAMES, sIcons, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            Settings.setSceneSeason(which);
+                            reloadList();
+                        }
+                    });
+                    showDialog(sb.create());
+                }
+                break;
+            }
             case ID_APP_WINTER_SCENE:
                 Settings.setWinterChatSceneEnabled(!Settings.getWinterChatSceneEnabled());
                 refreshCheckBox(item, position, Settings.getWinterChatSceneEnabled(), false);

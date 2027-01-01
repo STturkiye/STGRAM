@@ -358,11 +358,74 @@ public final class PonyCompanionData {
 
     public static String pickContextualLine(PonyProfile p, String context) {
         if (p == null) return "";
+        String nick = Settings.getCompanionUserNickname();
+        String greetNick = (nick != null && !nick.isEmpty()) ? (" " + nick) : "";
         int lvl = getBondLevel(p.id);
         if ("idle".equals(context) && lvl >= 4 && RNG.nextInt(3) == 0) {
             return lvl >= 7
-                    ? "Seninle vakit geçirmek en sevdiğim şey!"
-                    : "Seviye " + lvl + " dost olduk, hep buradayım.";
+                    ? ("Seninle vakit geçirmek en sevdiğim şey" + greetNick + "!")
+                    : ("Seviye " + lvl + " dost olduk" + greetNick + ", hep buradayım.");
+        }
+        if ("incoming_msg".equals(context)) {
+            switch (p.id) {
+                case PONY_RAINBOW: return "Yeni mesaj uçarak geldi!";
+                case PONY_PINKIE: return "Bip bip! Yeni bir mesajın var!";
+                case PONY_APPLEJACK: return "Yeni mesaj düştü, bakalım neymiş.";
+                case PONY_FLUTTERSHY: return "Birisi sana yazdı...";
+                case PONY_RARITY: return "Zarif bir bildirim ulaştı.";
+                default: return "Yeni bir mesaj geldi, okumaya hazırım.";
+            }
+        }
+        if ("outgoing_msg".equals(context)) {
+            switch (p.id) {
+                case PONY_RAINBOW: return "Mesaj ışık hızında iletildi!";
+                case PONY_PINKIE: return "Harika yazdın!";
+                case PONY_APPLEJACK: return "Net ve sağlam bir mesaj oldu.";
+                case PONY_FLUTTERSHY: return "Nazik mesajın gönderildi.";
+                case PONY_RARITY: return "Çok şık bir ifade oldu.";
+                default: return "Mesajın başarıyla gönderildi.";
+            }
+        }
+        if ("deleted_msg".equals(context)) {
+            return p.id == PONY_TWILIGHT
+                    ? "Bir mesaj silindi! Neyse ki yerel arşiv koruyor."
+                    : "Hey, az önce bir mesaj silindi!";
+        }
+        if ("shake".equals(context)) {
+            switch (p.id) {
+                case PONY_RAINBOW: return "Vay! Türbülansa girdik!";
+                case PONY_PINKIE: return "Hahaha! Yine salla, çok eğlenceli!";
+                case PONY_FLUTTERSHY: return "Ay! Biraz başım döndü...";
+                default: return "Üstümdeki bütün yaprak ve karları silkeledim!";
+            }
+        }
+        if ("charging".equals(context)) {
+            return "Şarj takıldı! Enerjimiz doluyor" + greetNick + ".";
+        }
+        if ("low_battery".equals(context)) {
+            return "Pil azalıyor, tasarruf adımlarına geçtim.";
+        }
+        if ("signature".equals(context)) {
+            switch (p.id) {
+                case PONY_RAINBOW: return "Sonik gökkuşağı dönüşü!";
+                case PONY_PINKIE: return "Süper parti zıplaması!";
+                case PONY_APPLEJACK: return "Tam güç temizlik koşusu!";
+                case PONY_FLUTTERSHY: return "Sakin kelebek meltemi...";
+                case PONY_RARITY: return "Safir elmas ışıltısı!";
+                default: return "Yıldız büyüsü çemberi aktif!";
+            }
+        }
+        if ("sakura".equals(context)) {
+            return p.id == PONY_RARITY ? "Kiraz çiçekleri ekranına bahar zarafeti kattı." : "Kiraz çiçekleri ne güzel süzülüyor!";
+        }
+        if ("autumn".equals(context)) {
+            return "Sonbahar yapraklarını parmağınla savurabilirsin.";
+        }
+        if ("rain".equals(context)) {
+            return "Yağmur damlaları camdan süzülüyor, dokunup silebilirsin.";
+        }
+        if ("stars".equals(context)) {
+            return "Kayan bir yıldız görürsen üstüne dokunup dilek tut!";
         }
         String[] pool = p.idleLines;
         if ("snow".equals(context)) pool = p.snowLines;
@@ -370,11 +433,68 @@ public final class PonyCompanionData {
         else if ("music".equals(context)) pool = p.musicLines;
         else if ("time".equals(context)) {
             int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-            if (hour >= 6 && hour < 12) return "Günaydın! " + pool[0];
-            if (hour >= 18 && hour < 22) return "İyi akşamlar! " + pool[0];
-            if (hour >= 22 || hour < 6) return "İyi geceler, gözlerini dinlendir.";
+            if (hour >= 6 && hour < 12) return "Günaydın" + greetNick + "! " + pool[0];
+            if (hour >= 18 && hour < 22) return "İyi akşamlar" + greetNick + "! " + pool[0];
+            if (hour >= 22 || hour < 6) return "İyi geceler" + greetNick + ", gözlerini dinlendir.";
         }
         return pool[RNG.nextInt(pool.length)];
+    }
+
+    /**
+     * 2-turn authentic banter when two pony companions meet in Dual Pony Mode (CompanionMode == 4).
+     */
+    public static String[] pickDualPonyDialogue(int idA, int idB) {
+        int lo = Math.min(idA, idB);
+        int hi = Math.max(idA, idB);
+        String lineLo;
+        String lineHi;
+        if (lo == PONY_TWILIGHT && hi == PONY_RAINBOW) {
+            lineLo = "Hız kadar doğru plan da önemlidir!";
+            lineHi = "Planı uçarken yaparız Bilge Yıldız!";
+        } else if (lo == PONY_TWILIGHT && hi == PONY_PINKIE) {
+            lineLo = "Bugünkü mesaj trafiği çok ilginç.";
+            lineHi = "Bence bunu konfetiyle kutlamalıyız!";
+        } else if (lo == PONY_TWILIGHT && hi == PONY_APPLEJACK) {
+            lineLo = "Notları ve yedekleri kontrol ettim.";
+            lineHi = "Harika iş ortak, her şey yerli yerinde.";
+        } else if (lo == PONY_TWILIGHT && hi == PONY_FLUTTERSHY) {
+            lineLo = "Sessiz odak modu çok verimli çalışıyor.";
+            lineHi = "Evet... Huzurlu okumak çok dinlendirici.";
+        } else if (lo == PONY_TWILIGHT && hi == PONY_RARITY) {
+            lineLo = "Büyü kalkanlarımız bugün tam senkron.";
+            lineHi = "Hem güvenli hem de göz kamaştırıcı!";
+        } else if (lo == PONY_RAINBOW && hi == PONY_PINKIE) {
+            lineLo = "En tepeye kim önce zıplayacak?";
+            lineHi = "Ben zaten zıplamaya başladım bile!";
+        } else if (lo == PONY_RAINBOW && hi == PONY_APPLEJACK) {
+            lineLo = "Yine yarışa var mısın ortak?";
+            lineHi = "Önce şu okunmamışları toparlayalım!";
+        } else if (lo == PONY_RAINBOW && hi == PONY_FLUTTERSHY) {
+            lineLo = "Hadi biraz daha yüksekten uçalım!";
+            lineHi = "Yavaş uçarsak ben de gelirim...";
+        } else if (lo == PONY_RAINBOW && hi == PONY_RARITY) {
+            lineLo = "Gökkuşağı izim nasıl görünüyor?";
+            lineHi = "Renk geçişlerin bugün oldukça çarpıcı!";
+        } else if (lo == PONY_PINKIE && hi == PONY_APPLEJACK) {
+            lineLo = "Mola zamanı! Biraz eğlenelim!";
+            lineHi = "Haklısın, kısa bir mola iyi gelecek.";
+        } else if (lo == PONY_PINKIE && hi == PONY_FLUTTERSHY) {
+            lineLo = "Sana sessiz mini konfetiler getirdim!";
+            lineHi = "Çok düşüncelisin, teşekkür ederim.";
+        } else if (lo == PONY_PINKIE && hi == PONY_RARITY) {
+            lineLo = "Parti dekorasyonu için elmas parıltısı lazım!";
+            lineHi = "Zevkle! Hemen biraz ışıltı katıyorum.";
+        } else if (lo == PONY_APPLEJACK && hi == PONY_FLUTTERSHY) {
+            lineLo = "Bir şeye ihtiyacın olursa yanındayım.";
+            lineHi = "Sen yanımdayken kendimi güvende hissediyorum.";
+        } else if (lo == PONY_APPLEJACK && hi == PONY_RARITY) {
+            lineLo = "Pratiklik her zaman önce gelir.";
+            lineHi = "Biraz zarafet eklemenin zararı olmaz dostum!";
+        } else {
+            lineLo = "Kelebekler yeni temanı çok sevdi.";
+            lineHi = "Ne kadar zarif! Doğal renkler her zaman ilham verir.";
+        }
+        return idA == lo ? new String[]{lineLo, lineHi} : new String[]{lineHi, lineLo};
     }
 
     /**

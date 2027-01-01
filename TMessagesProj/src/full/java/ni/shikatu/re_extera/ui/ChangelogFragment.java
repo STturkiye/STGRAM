@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.42",
+                    "Paket 1: 8 Mevsimli Fizik Sahnesi, 12 Aksesuarlı Gardırop, 16 Canlı Duygu, Göz Kırpma/Ağız Senkronu, İkili Dost Modu & Canlı Sahne Stüdyosu",
+                    "Sohbet atmosferi kış karının ötesine taşınarak 8 etkileşimli mevsim + zaman döngülü otomatik mod eklendi (Kış Karı, Tipi Fırtınası, 3B dönen Kiraz Çiçeği / Sakura birikintileri, Yaz Ateş Böcekleri, süzülen Sonbahar Yaprakları, sıçrayan ve camdan süzülen Gece Yağmuru, Gökkuşağı Prizma Sisi, dokununca +5 XP dilek tutulan Kayan Yıldız Yağmuru ve dokunmatik hava dalgası); karakterlere 12 el çizimi vektör aksesuar gardırobu (kış şapkası, rüzgâr atkısı, güneş gözlüğü, stüdyo kulaklık, okuma gözlüğü, altın yıldız tacı, yağmurluk şapkası, ışıklı gece feneri, sırt çantası, papyon, çiçek çelengi, safir yaka rozeti), 16 duygu durumu + çizgi film duygu baloncukları, göz kırpma/uykulu göz kapağı + konuşma senkronu, çift dokunuş özel imza hareketleri, basılı tutma hızlı sahne menüsü, telefon sallama ile yaprak/kar silkeleme, İkili Midilli Arkadaş Modu (15 benzersiz ikili diyalog) ve ayarlar içinde 164dp canlı etkileşimli sahne önizleme kartı eklendi."
+            },
+            {
                     "13.2.2.41",
                     "4-Kareli Çizgi Film Yürüme/Uçma Animasyonları, Ekran Boyu Gezinme, Medya/Önbellek Stüdyosu, AES-256 Metin Şifreleyici & Mesaj İmzası",
                     "Midilli arkadaşları için 20 adet şeffaf 384×384 HD çizgi film yürüme/uçma/zıplama karesi ve 6×6 eklemli mesh (drawBitmapMesh) bacak/kanat hareket motoru eklendi; kanatlı karakterler artık sohbet ekranında özgürce uçup mesaj balonlarının üzerine konabiliyor, yeryüzü karakterleri mesaj çubuğu boyunca yürüyüp balonlara zıplayabiliyor; Telegram medya ve önbellek klasörlerini (Fotoğraf/Video/Ses/Belge/Önbellek) MB bazında tarayıp tek tıkla temizleyen Medya ve Önbellek Stüdyosu (MediaToolsFragment), herhangi bir sohbette parolalı gizli mesaj gönderip mesaj menüsünden tek tıkla çözmeyi sağlayan AES-256-GCM Metin Şifreleyici (QuickCipherHelper) ve isteğe bağlı Otomatik Mesaj İmzası eklendi."

@@ -82,6 +82,8 @@ public class ProcessDeletedMessages extends XC_MethodHook {
             if (Settings.getSaveAttachments()) {
                 ni.shikatu.re_extera.utils.AttachmentSaver.saveAttachments(thisObject.getCurrentAccount(), dialogId, validIds);
             }
+            ni.shikatu.re_extera.ui.WinterChatSceneOverlay.notifyChatEvent(
+                    thisObject, ni.shikatu.re_extera.ui.WinterChatSceneOverlay.EVENT_DELETED_MSG);
         }
 
         ArrayList<Integer> drained = new ArrayList<>(tempIds);

@@ -38,9 +38,12 @@ public class ProcessNewMessages extends XC_MethodHook {
             c = 0;
         }
         ArrayList<MessageObject> filtered = new ArrayList<>(messages.size());
+        boolean hasOut = false;
+        boolean hasIn = false;
         for (MessageObject message2 : messages) {
             if (message2.isOut()) {
                 filtered.add(message2);
+                hasOut = true;
             } else {
                 if (isGroup) {
                     long fromId = message2.getFromChatId();
@@ -56,8 +59,16 @@ public class ProcessNewMessages extends XC_MethodHook {
                     }
                 }
                 filtered.add(message2);
+                hasIn = true;
             }
         }
         param.args[c] = filtered;
+        if (hasOut) {
+            ni.shikatu.re_extera.ui.WinterChatSceneOverlay.notifyChatEvent(
+                    chatActivity, ni.shikatu.re_extera.ui.WinterChatSceneOverlay.EVENT_OUTGOING_MSG);
+        } else if (hasIn) {
+            ni.shikatu.re_extera.ui.WinterChatSceneOverlay.notifyChatEvent(
+                    chatActivity, ni.shikatu.re_extera.ui.WinterChatSceneOverlay.EVENT_INCOMING_MSG);
+        }
     }
 }

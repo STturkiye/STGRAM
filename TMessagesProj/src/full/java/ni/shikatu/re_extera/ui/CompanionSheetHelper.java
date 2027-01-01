@@ -52,6 +52,12 @@ public final class CompanionSheetHelper {
         void onRequestResetPositions();
     }
 
+    public interface QuickSceneCallback {
+        void onSignatureMove();
+        void onRefreshScene();
+        void onResetPositions();
+    }
+
     private CompanionSheetHelper() {}
 
     public static void showCompanionPanel(
@@ -277,6 +283,36 @@ public final class CompanionSheetHelper {
             }
         });
         bottomRow.addView(switchBtn, LayoutHelper.createLinear(0, -2, 1f, 0, 0, 4, 0));
+
+        TextView quickSceneBtn = new TextView(ctx);
+        quickSceneBtn.setText("Gardırop & Mevsim");
+        quickSceneBtn.setGravity(Gravity.CENTER);
+        quickSceneBtn.setTypeface(AndroidUtilities.bold());
+        quickSceneBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.0f);
+        quickSceneBtn.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        quickSceneBtn.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
+        quickSceneBtn.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 10, 10));
+        quickSceneBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (sheetRef[0] != null) sheetRef[0].dismiss();
+                showQuickSceneMenu(chat, p.id, new QuickSceneCallback() {
+                    @Override
+                    public void onSignatureMove() {
+                        if (callback != null) callback.onRequestCelebrate();
+                    }
+                    @Override
+                    public void onRefreshScene() {
+                        if (callback != null) callback.onRequestCharacterChanged();
+                    }
+                    @Override
+                    public void onResetPositions() {
+                        if (callback != null) callback.onRequestResetPositions();
+                    }
+                });
+            }
+        });
+        bottomRow.addView(quickSceneBtn, LayoutHelper.createLinear(0, -2, 1.1f, 2, 0, 2, 0));
 
         TextView studioBtn = new TextView(ctx);
         studioBtn.setText("Arkadaş Stüdyosu");
@@ -765,6 +801,187 @@ public final class CompanionSheetHelper {
                 .show();
     }
 
+    public static void showQuickSceneMenu(
+            final ChatActivity chat,
+            final int ponyId,
+            final QuickSceneCallback cb
+    ) {
+        if (chat == null || chat.getParentActivity() == null) return;
+        final Context ctx = chat.getParentActivity();
+        final PonyCompanionData.PonyProfile p = PonyCompanionData.getProfile(ponyId);
+        int curAcc = Settings.getPonyAccessory(ponyId);
+        int curMood = Settings.getCompanionMoodMode();
+        int curSeason = Settings.getSceneSeason();
+        int curStyle = Settings.getCompanionReactionStyle();
+        boolean dualOn = Settings.getCompanionMode() == 4;
+
+        CharSequence[] items = new CharSequence[]{
+                "Özel İmza Hareketini Oynat (Çift Dokunuş)",
+                "Gardırop: " + CompanionWardrobe.ACCESSORY_NAMES[curAcc],
+                "Ruh Hâli: " + CompanionWardrobe.MOOD_NAMES[curMood],
+                "Mevsim Sahnesi: " + SeasonWeatherEngine.SEASON_NAMES[curSeason],
+                dualOn ? "İkili Arkadaş Modu: Açık (İkinci Dostu Seç)" : "İkili Arkadaş Modunu Aç (2 Midilli Birlikte)",
+                "Tepki Stili: " + CompanionWardrobe.REACTION_STYLE_NAMES[curStyle],
+                "Konumları Varsayılana Sıfırla",
+                "Karakter ve Hava Sahnesini Uyut (Kapat)",
+                "Tam Arkadaş ve Sahne Stüdyosunu Aç"
+        };
+        int[] icons = new int[]{
+                R.drawable.msg_fave,
+                R.drawable.msg_photos,
+                R.drawable.input_smile,
+                R.drawable.msg_theme,
+                R.drawable.msg_contacts,
+                R.drawable.msg_notifications,
+                R.drawable.msg_reset,
+                R.drawable.msg_clear,
+                R.drawable.msg_settings
+        };
+
+        BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, chat.getResourceProvider());
+        b.setTitle(p.name + " · Hızlı Sahne ve Gardırop", true);
+        b.setItems(items, icons, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                if (which == 0) {
+                    if (cb != null) cb.onSignatureMove();
+                } else if (which == 1) {
+                    showWardrobePicker(chat, ponyId, cb);
+                } else if (which == 2) {
+                    showMoodPicker(chat, cb);
+                } else if (which == 3) {
+                    showSeasonPicker(chat, cb);
+                } else if (which == 4) {
+                    showDualPartnerPicker(chat, cb);
+                } else if (which == 5) {
+                    showReactionStylePicker(chat, cb);
+                } else if (which == 6) {
+                    if (cb != null) cb.onResetPositions();
+                    BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_reset, "Konumlar sıfırlandı").show();
+                } else if (which == 7) {
+                    Settings.setCompanionMode(3);
+                    Settings.setSceneSeason(0);
+                    if (cb != null) cb.onRefreshScene();
+                    BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_info, "Sahne uyku moduna alındı").show();
+                } else if (which == 8) {
+                    chat.presentFragment(new CompanionStudioFragment());
+                }
+            }
+        });
+        chat.showDialog(b.create());
+    }
+
+    private static void showWardrobePicker(final ChatActivity chat, final int ponyId, final QuickSceneCallback cb) {
+        Context ctx = chat.getParentActivity();
+        if (ctx == null) return;
+        int[] icons = new int[CompanionWardrobe.ACCESSORY_NAMES.length];
+        for (int i = 0; i < icons.length; i++) icons[i] = i == 0 ? R.drawable.msg_clear : R.drawable.msg_fave;
+        BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, chat.getResourceProvider());
+        b.setTitle("Gardırop — 12 Aksesuar Seç", true);
+        b.setItems(CompanionWardrobe.ACCESSORY_NAMES, icons, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int which) {
+                Settings.setCompanionAccessory(which);
+                Settings.setPonyAccessory(ponyId, which);
+                if (cb != null) cb.onRefreshScene();
+                BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_fave,
+                        "Giydirildi: " + CompanionWardrobe.ACCESSORY_NAMES[which]).show();
+            }
+        });
+        chat.showDialog(b.create());
+    }
+
+    private static void showMoodPicker(final ChatActivity chat, final QuickSceneCallback cb) {
+        Context ctx = chat.getParentActivity();
+        if (ctx == null) return;
+        int[] icons = new int[CompanionWardrobe.MOOD_NAMES.length];
+        for (int i = 0; i < icons.length; i++) icons[i] = i == 0 ? R.drawable.msg_speed : R.drawable.input_smile;
+        BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, chat.getResourceProvider());
+        b.setTitle("Ruh Hâli (16 Duygu Durumu)", true);
+        b.setItems(CompanionWardrobe.MOOD_NAMES, icons, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int which) {
+                Settings.setCompanionMoodMode(which);
+                if (cb != null) cb.onRefreshScene();
+                BulletinFactory.of(chat).createSimpleBulletin(R.drawable.input_smile,
+                        "Ruh hâli: " + CompanionWardrobe.MOOD_NAMES[which]).show();
+            }
+        });
+        chat.showDialog(b.create());
+    }
+
+    private static void showSeasonPicker(final ChatActivity chat, final QuickSceneCallback cb) {
+        Context ctx = chat.getParentActivity();
+        if (ctx == null) return;
+        int[] icons = new int[SeasonWeatherEngine.SEASON_NAMES.length];
+        for (int i = 0; i < icons.length; i++) icons[i] = i == 0 ? R.drawable.msg_clear : R.drawable.msg_theme;
+        BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, chat.getResourceProvider());
+        b.setTitle("8 Mevsim ve Hava Sahnesi", true);
+        b.setItems(SeasonWeatherEngine.SEASON_NAMES, icons, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int which) {
+                Settings.setSceneSeason(which);
+                if (cb != null) cb.onRefreshScene();
+                BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_theme,
+                        "Atmosfer: " + SeasonWeatherEngine.SEASON_NAMES[which]).show();
+            }
+        });
+        chat.showDialog(b.create());
+    }
+
+    private static void showDualPartnerPicker(final ChatActivity chat, final QuickSceneCallback cb) {
+        Context ctx = chat.getParentActivity();
+        if (ctx == null) return;
+        final PonyCompanionData.PonyProfile[] all = PonyCompanionData.getAllProfiles();
+        CharSequence[] items = new CharSequence[all.length + 1];
+        int[] icons = new int[all.length + 1];
+        for (int i = 0; i < all.length; i++) {
+            items[i] = "İkinci Dost: " + all[i].name + " (" + all[i].title + ")";
+            icons[i] = R.drawable.msg_contacts;
+        }
+        items[all.length] = "İkili Modu Kapat (Tek Midilliye Dön)";
+        icons[all.length] = R.drawable.msg_clear;
+        BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, chat.getResourceProvider());
+        b.setTitle("İkili Arkadaş Modu — İkinci Dostu Seç", true);
+        b.setItems(items, icons, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int which) {
+                if (which >= 0 && which < all.length) {
+                    if (which == Settings.getActivePonyId()) {
+                        Settings.setActivePonyId((which + 1) % all.length);
+                    }
+                    Settings.setSecondaryPonyId(which);
+                    Settings.setCompanionMode(4);
+                    BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_contacts,
+                            "İkili Mod aktif: " + PonyCompanionData.getProfile(Settings.getActivePonyId()).name
+                                    + " + " + all[which].name).show();
+                } else {
+                    Settings.setCompanionMode(2);
+                }
+                if (cb != null) cb.onRefreshScene();
+            }
+        });
+        chat.showDialog(b.create());
+    }
+
+    private static void showReactionStylePicker(final ChatActivity chat, final QuickSceneCallback cb) {
+        Context ctx = chat.getParentActivity();
+        if (ctx == null) return;
+        int[] icons = {R.drawable.msg_fave, R.drawable.input_smile, R.drawable.msg_info, R.drawable.msg_notifications};
+        BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, chat.getResourceProvider());
+        b.setTitle("Karakter Tepki Sunum Stili", true);
+        b.setItems(CompanionWardrobe.REACTION_STYLE_NAMES, icons, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int which) {
+                Settings.setCompanionReactionStyle(which);
+                if (cb != null) cb.onRefreshScene();
+                BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_notifications,
+                        CompanionWardrobe.REACTION_STYLE_NAMES[which]).show();
+            }
+        });
+        chat.showDialog(b.create());
+    }
+
     private static View createAnimatedMiniPreview(Context ctx, final PonyCompanionData.PonyProfile p) {
         final PonyCompanionRenderer renderer = new PonyCompanionRenderer();
         final long startMs = System.currentTimeMillis();
@@ -775,7 +992,11 @@ public final class CompanionSheetHelper {
                 float cx = getWidth() * 0.5f;
                 float feetY = getHeight() * 0.88f;
                 float flap = p.hasWings ? (float) Math.sin(t * 5.8f) * 20f : 0f;
-                renderer.drawPony(canvas, p, cx, feetY, 0.92f, 1f, t, t * 2.5f, 0.25f, flap, (float) Math.sin(t * 1.4f) * 4f, 0f, 0f, 0.8f, false, false);
+                int acc = Settings.getPonyAccessory(p.id);
+                int mood = Settings.getCompanionMoodMode();
+                renderer.drawPony(canvas, p, cx, feetY, 0.92f, 1f, t, t * 2.5f, 0.25f, flap,
+                        (float) Math.sin(t * 1.4f) * 4f, 0f, 0f, 0.8f, false, false, false,
+                        acc, mood > 0 ? mood : CompanionWardrobe.MOOD_CHEERFUL, 0.85f, false);
                 if (getWindowVisibility() == View.VISIBLE) {
                     postInvalidateOnAnimation();
                 }

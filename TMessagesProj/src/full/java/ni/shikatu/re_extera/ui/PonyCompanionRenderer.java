@@ -26,6 +26,7 @@ public final class PonyCompanionRenderer {
     private final Path path2 = new Path();
     private final RectF rect = new RectF();
     private final Matrix shaderMatrix = new Matrix();
+    private final CompanionWardrobe wardrobe = new CompanionWardrobe();
     private static final int MESH_COLS = 6;
     private static final int MESH_ROWS = 6;
     private final float[] meshVerts = new float[(MESH_COLS + 1) * (MESH_ROWS + 1) * 2];
@@ -89,6 +90,34 @@ public final class PonyCompanionRenderer {
             boolean musicPlaying,
             boolean airborne
     ) {
+        drawPony(canvas, p, cx, feetY, scale, facingDir, timeSec, walkPhase, walkAmount,
+                wingFlapDeg, headPitchDeg, blinkProgress, snowOnHead, magicGlow,
+                dragging, musicPlaying, airborne, 0, 0, 0f, false);
+    }
+
+    public void drawPony(
+            Canvas canvas,
+            PonyCompanionData.PonyProfile p,
+            float cx,
+            float feetY,
+            float scale,
+            float facingDir,
+            float timeSec,
+            float walkPhase,
+            float walkAmount,
+            float wingFlapDeg,
+            float headPitchDeg,
+            float blinkProgress,
+            float snowOnHead,
+            float magicGlow,
+            boolean dragging,
+            boolean musicPlaying,
+            boolean airborne,
+            int accessoryId,
+            int activeMood,
+            float emoteAlpha,
+            boolean talking
+    ) {
         if (p == null || scale <= 0.02f) {
             return;
         }
@@ -96,7 +125,8 @@ public final class PonyCompanionRenderer {
         Bitmap sprite = selectCartoonFrame(p, walkPhase, walkAmount, timeSec, dragging, airborne);
         if (sprite != null && !sprite.isRecycled()) {
             drawStudioPonySprite(canvas, p, sprite, cx, feetY, scale, facingDir, timeSec,
-                    walkPhase, walkAmount, headPitchDeg, snowOnHead, magicGlow, dragging, musicPlaying, airborne);
+                    walkPhase, walkAmount, headPitchDeg, blinkProgress, snowOnHead, magicGlow,
+                    dragging, musicPlaying, airborne, accessoryId, activeMood, emoteAlpha, talking);
             return;
         }
         int outlineColor = ColorUtils.blendARGB(p.coatShade, Color.BLACK, 0.36f);
@@ -296,26 +326,37 @@ public final class PonyCompanionRenderer {
             float walkPhase,
             float walkAmount,
             float headPitchDeg,
+            float blinkProgress,
             float snowOnHead,
             float magicGlow,
             boolean dragging,
             boolean musicPlaying,
-            boolean airborne
+            boolean airborne,
+            int accessoryId,
+            int activeMood,
+            float emoteAlpha,
+            boolean talking
     ) {
+        boolean resting = (activeMood == CompanionWardrobe.MOOD_SLEEPY || activeMood == CompanionWardrobe.MOOD_RESTING) && walkAmount < 0.1f && !dragging;
+        float breathRate = resting ? 1.25f : (activeMood == CompanionWardrobe.MOOD_CHEERFUL || activeMood == CompanionWardrobe.MOOD_CELEBRATING ? 3.2f : 2.2f);
         float bob = (airborne || (p.hasWings && walkAmount > 0.15f))
                 ? (float) Math.sin(timeSec * 4.4f) * AndroidUtilities.dpf2(4.6f)
                 : (float) Math.abs(Math.sin(walkPhase)) * (-AndroidUtilities.dpf2(4.2f) * walkAmount);
         float musicBounce = musicPlaying ? (float) Math.abs(Math.sin(timeSec * 6.4f)) * (-AndroidUtilities.dpf2(4.0f)) : 0f;
-        float breath = (float) Math.sin(timeSec * 2.2f);
-        float sx = (1.0f - breath * 0.018f) * (dragging ? 1.06f : 1.0f);
-        float sy = (1.0f + breath * 0.022f) * (dragging ? 0.94f : 1.0f);
+        float talkBounce = talking ? (float) Math.sin(timeSec * 19.5f) * AndroidUtilities.dpf2(1.4f) : 0f;
+        float shiverX = (activeMood == CompanionWardrobe.MOOD_SHIVERING && !dragging)
+                ? (float) Math.sin(timeSec * 36.0f) * AndroidUtilities.dpf2(1.2f) : 0f;
+        float breath = (float) Math.sin(timeSec * breathRate);
+        float sx = (1.0f - breath * 0.018f) * (dragging ? 1.06f : (resting ? 1.04f : 1.0f));
+        float sy = (1.0f + breath * 0.022f) * (dragging ? 0.94f : (resting ? 0.91f : 1.0f));
         float tiltDeg = (dragging ? (float) Math.sin(timeSec * 14f) * 8.5f : (float) Math.sin(walkPhase) * 3.8f * walkAmount)
-                + headPitchDeg * 0.35f;
+                + headPitchDeg * 0.35f
+                + (talking ? (float) Math.sin(timeSec * 17f) * 2.2f : 0f);
 
         float size = AndroidUtilities.dpf2(72f) * scale;
 
         canvas.save();
-        canvas.translate(cx, feetY);
+        canvas.translate(cx + shiverX, feetY);
 
         // Soft ground contact shadow (fades when flying high!)
         if (!airborne) {
@@ -346,11 +387,11 @@ public final class PonyCompanionRenderer {
             fillPaint.setShader(null);
         }
 
-        canvas.translate(0f, bob + musicBounce);
+        canvas.translate(0f, bob + musicBounce + talkBounce);
         canvas.rotate(tiltDeg);
         canvas.scale((facingDir >= 0 ? 1f : -1f) * sx, sy);
 
-        // Articulated 6x6 cartoon mesh deformation (swings hooves during walk & flutters wings!)
+        // Articulated 6x6 cartoon mesh deformation (swings hooves during walk, flutters wings & nods muzzle when talking!)
         float left = -size * 0.5f;
         float top = -size * 0.96f;
         boolean singleFramePony = !CompanionSprites.hasAnimFrames(p.id);
@@ -359,6 +400,7 @@ public final class PonyCompanionRenderer {
         float legSin = (float) Math.sin(walkPhase * 1.6f);
         float wingSin = (float) Math.sin(timeSec * (airborne ? 13.5f : 4.2f));
         float tailSin = (float) Math.sin(timeSec * 3.8f + walkPhase * 0.4f);
+        float jawSin = talking ? (float) Math.sin(timeSec * 21.0f) * size * 0.016f : 0f;
 
         int vi = 0;
         for (int row = 0; row <= MESH_ROWS; row++) {
@@ -385,12 +427,20 @@ public final class PonyCompanionRenderer {
                     float tWeight = (0.34f - u) / 0.34f;
                     py += tailSin * size * 0.022f * tWeight;
                 }
+                // Muzzle lip-sync bounce when talking (front-upper-mid right u > 0.62, v in 0.26..0.48)
+                if (talking && u > 0.60f && v > 0.24f && v < 0.50f) {
+                    py += jawSin * ((u - 0.60f) / 0.40f);
+                }
 
                 meshVerts[vi++] = px;
                 meshVerts[vi++] = py;
             }
         }
         canvas.drawBitmapMesh(sprite, MESH_COLS, MESH_ROWS, meshVerts, 0, null, 0, bitmapPaint);
+
+        // Cartoon eye-blink/sleepy-lid, warm blush & wearable Wardrobe Accessory!
+        int effectiveAcc = (accessoryId == 0 && musicPlaying) ? CompanionWardrobe.ACC_HEADPHONES : accessoryId;
+        wardrobe.drawPonyFaceAndAccessory(canvas, p, size, effectiveAcc, activeMood, blinkProgress, talking, timeSec);
 
         // Real flake-accumulated snow dusting cap on head/mane/hat
         if (snowOnHead > 0.06f) {
@@ -405,6 +455,18 @@ public final class PonyCompanionRenderer {
         drawSignatureAmbient(canvas, p, 0f, -size * 0.34f, timeSec, magicGlow);
 
         canvas.restore();
+
+        // Floating music note & 16-mood emotion badge in unflipped world space above head!
+        if (musicPlaying) {
+            wardrobe.drawFloatingMusicNote(canvas, cx - facingDir * size * 0.32f, feetY - size * 0.86f + bob, timeSec, p.emblemColor);
+        }
+        if (activeMood > 0 && emoteAlpha > 0.03f) {
+            wardrobe.drawFloatingMoodEmote(canvas, activeMood, cx + facingDir * size * 0.30f, feetY - size * 0.88f + bob, emoteAlpha, timeSec, p.emblemColor);
+        }
+    }
+
+    public CompanionWardrobe getWardrobe() {
+        return wardrobe;
     }
 
     /** Subtle calm crescent moon & tiny star halo above the pony during night hours (20:00–07:00). */

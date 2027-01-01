@@ -68,7 +68,8 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         SNOW_WINTER_SCENE_ID,
         SNOW_GYRO_ID,
         CARD_PALETTE_ID,
-        HD_PHOTO_DEFAULT_ID;
+        HD_PHOTO_DEFAULT_ID,
+        OPEN_SEASON_STUDIO_ID;
 
         public int getId() {
             return ordinal() + 1;
@@ -539,7 +540,10 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asCheck(CustomizationIds.TRACK_CHAT_STATS_ID.getId(), Localization.TRACK_CHAT_STATS).setChecked(Settings.getTrackChatStats()));
         items.add(UItemUtils.asShadow());
 
-        items.add(UItem.asHeader("Kar ve Vektör Parçacık Animasyonları"));
+        items.add(UItem.asHeader("Kar, 8 Mevsim Hava ve Vektör Parçacık Animasyonları"));
+        items.add(UItem.asButton(CustomizationIds.OPEN_SEASON_STUDIO_ID.getId(), org.telegram.messenger.R.drawable.msg_fave,
+                "8 Mevsim Sahnesi ve Canlı Arkadaş Stüdyosu",
+                ni.shikatu.re_extera.ui.SeasonWeatherEngine.SEASON_NAMES[Settings.getSceneSeason()]));
         items.add(UItem.asCheck(CustomizationIds.SNOW_ENABLED_ID.getId(), "Kar ve kış animasyonları").setChecked(Settings.getSnowEffectEnabled()));
         if (Settings.getSnowEffectEnabled()) {
             int mode = Settings.getSnowMode();
@@ -697,6 +701,9 @@ public class CustomizationFragment extends BasePreferencesActivityExtended {
                 org.telegram.messenger.SharedConfig.photoHighQualityDefault = nextHd;
                 org.telegram.messenger.MessagesController.getGlobalMainSettings().edit().putBoolean("photoHighQualityDefault", nextHd).apply();
                 refreshCheckBox(item, position, nextHd, false);
+                break;
+            case OPEN_SEASON_STUDIO_ID:
+                presentFragment(new ni.shikatu.re_extera.ui.CompanionStudioFragment());
                 break;
         }
     }

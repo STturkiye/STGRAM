@@ -154,13 +154,169 @@ public final class Settings {
         putFloat("stgram_snowman_pos_y", normY);
     }
 
-    // Companion mode: 0 = Snowman + Pony, 1 = Snowman only, 2 = Pony only, 3 = Off (default: Off)
+    // Companion mode: 0 = Snowman + Pony, 1 = Snowman only, 2 = Pony only, 3 = Off (default: Off), 4 = Dual Ponies
     public static int getCompanionMode() {
-        return getInt("stgram_companion_mode", 3);
+        return Math.max(0, Math.min(4, getInt("stgram_companion_mode", 3)));
     }
 
     public static void setCompanionMode(int mode) {
-        putInt("stgram_companion_mode", Math.max(0, Math.min(3, mode)));
+        putInt("stgram_companion_mode", Math.max(0, Math.min(4, mode)));
+    }
+
+    // Secondary pony ID for Dual Pony Companion mode (0..5)
+    public static int getSecondaryPonyId() {
+        int primary = getActivePonyId();
+        int sec = Math.max(0, Math.min(5, getInt("stgram_secondary_pony_id", 1)));
+        if (sec == primary) {
+            sec = (primary + 1) % 6;
+        }
+        return sec;
+    }
+
+    public static void setSecondaryPonyId(int id) {
+        putInt("stgram_secondary_pony_id", Math.max(0, Math.min(5, id)));
+    }
+
+    public static float getSecondaryPonyPosX() {
+        return getFloat("stgram_sec_pony_pos_x", -1.0f);
+    }
+
+    public static float getSecondaryPonyPosY() {
+        return getFloat("stgram_sec_pony_pos_y", -1.0f);
+    }
+
+    public static void setSecondaryPonyPos(float normX, float normY) {
+        putFloat("stgram_sec_pony_pos_x", normX);
+        putFloat("stgram_sec_pony_pos_y", normY);
+    }
+
+    // Wardrobe accessory ID: 0 = None, 1..12 = 12 vector accessories
+    public static int getCompanionAccessory() {
+        return Math.max(0, Math.min(12, getInt("stgram_companion_accessory", 0)));
+    }
+
+    public static void setCompanionAccessory(int accId) {
+        putInt("stgram_companion_accessory", Math.max(0, Math.min(12, accId)));
+    }
+
+    // Per-character wardrobe accessory override (-1 = use global accessory)
+    public static int getPonyAccessory(int ponyId) {
+        int v = getInt("stgram_pony_acc_" + ponyId, -1);
+        return v < 0 ? getCompanionAccessory() : Math.max(0, Math.min(12, v));
+    }
+
+    public static void setPonyAccessory(int ponyId, int accId) {
+        putInt("stgram_pony_acc_" + ponyId, Math.max(-1, Math.min(12, accId)));
+    }
+
+    // Mood mode: 0 = Automatic Dynamic Mood, 1..16 = Fixed Mood
+    public static int getCompanionMoodMode() {
+        return Math.max(0, Math.min(16, getInt("stgram_companion_mood_mode", 0)));
+    }
+
+    public static void setCompanionMoodMode(int moodMode) {
+        putInt("stgram_companion_mood_mode", Math.max(0, Math.min(16, moodMode)));
+    }
+
+    // Reaction presentation style:
+    // 0 = Full Cartoon (Mime + Speech + Particles + Haptic)
+    // 1 = Visual Body Language Only (No Speech Bubbles)
+    // 2 = Tap-Only Passive Companion
+    // 3 = Quiet / Night / Focus Gentle Mode
+    public static int getCompanionReactionStyle() {
+        return Math.max(0, Math.min(3, getInt("stgram_companion_reaction_style", 0)));
+    }
+
+    public static void setCompanionReactionStyle(int style) {
+        putInt("stgram_companion_reaction_style", Math.max(0, Math.min(3, style)));
+    }
+
+    // Character scale preset: 0 = Compact (0.78x), 1 = Normal (1.0x), 2 = Large (1.22x)
+    public static int getCompanionScalePreset() {
+        return Math.max(0, Math.min(2, getInt("stgram_companion_scale_preset", 1)));
+    }
+
+    public static void setCompanionScalePreset(int preset) {
+        putInt("stgram_companion_scale_preset", Math.max(0, Math.min(2, preset)));
+    }
+
+    public static float getCompanionScaleMultiplier() {
+        int p = getCompanionScalePreset();
+        return p == 0 ? 0.78f : (p == 2 ? 1.22f : 1.0f);
+    }
+
+    public static String getCompanionUserNickname() {
+        return getString("stgram_companion_nickname", "");
+    }
+
+    public static void setCompanionUserNickname(String nick) {
+        putString("stgram_companion_nickname", nick != null ? nick.trim() : "");
+    }
+
+    // 8-Season + Auto Weather Engine:
+    // 0 = Kapali (Off - default), 1 = Kis Kari, 2 = Tipi Firtinasi, 3 = Kiraz Cicegi,
+    // 4 = Yaz Ates Bocegi, 5 = Sonbahar Yapragi, 6 = Gece Yagmuru, 7 = Gokkusagi Sisi,
+    // 8 = Yildiz Yagmuru, 9 = Zaman Dongulu Otomatik
+    public static int getSceneSeason() {
+        int raw = getInt("stgram_scene_season", -1);
+        if (raw == -1) {
+            return (getSnowEffectEnabled() && getWinterChatSceneEnabled()) ? 1 : 0;
+        }
+        return Math.max(0, Math.min(9, raw));
+    }
+
+    public static void setSceneSeason(int season) {
+        int clamped = Math.max(0, Math.min(9, season));
+        putInt("stgram_scene_season", clamped);
+        if (clamped == 1 || clamped == 2) {
+            setSnowEffectEnabled(true);
+            setWinterChatSceneEnabled(true);
+        } else if (clamped == 0) {
+            setWinterChatSceneEnabled(false);
+        }
+    }
+
+    // Performance profile: 0 = Eco / Redmi 9A, 1 = Balanced (default), 2 = Ultra 120Hz
+    public static int getScenePerfProfile() {
+        return Math.max(0, Math.min(2, getInt("stgram_scene_perf_profile", 1)));
+    }
+
+    public static void setScenePerfProfile(int profile) {
+        putInt("stgram_scene_perf_profile", Math.max(0, Math.min(2, profile)));
+    }
+
+    // Scene particle opacity preset: 0 = 42%, 1 = 68%, 2 = 88% (default), 3 = 100%
+    public static int getSceneOpacityPreset() {
+        return Math.max(0, Math.min(3, getInt("stgram_scene_opacity_preset", 2)));
+    }
+
+    public static void setSceneOpacityPreset(int preset) {
+        putInt("stgram_scene_opacity_preset", Math.max(0, Math.min(3, preset)));
+    }
+
+    public static float getSceneOpacityFactor() {
+        int p = getSceneOpacityPreset();
+        return p == 0 ? 0.42f : (p == 1 ? 0.68f : (p == 3 ? 1.0f : 0.88f));
+    }
+
+    public static boolean getSceneLowBatteryPause() {
+        return getBool("stgram_scene_low_bat_pause", true);
+    }
+
+    public static void setSceneLowBatteryPause(boolean v) {
+        putBool("stgram_scene_low_bat_pause", v);
+    }
+
+    public static boolean getSceneTouchWave() {
+        return getBool("stgram_scene_touch_wave", true);
+    }
+
+    public static void setSceneTouchWave(boolean v) {
+        putBool("stgram_scene_touch_wave", v);
+    }
+
+    public static boolean isAnyChatSceneActive() {
+        return getSceneSeason() != 0 || getCompanionMode() != 3;
     }
 
     // Active pony character ID (0..5)

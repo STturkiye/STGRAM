@@ -271,6 +271,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private float pinkieAmbientTimer = 7.5f;
     private int lastSeenTopMsgId = -1;
     private long lastMsgHopMs = 0L;
+    private float mutualGreetCooldown = 12.0f;
 
     // Rainbow flight trail (Gokkusagi Ruzgari)
     private final float[] rbX = new float[MAX_RAINBOW_TRAIL];
@@ -816,6 +817,18 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                                 spawnCelebrationConfetti(ponyX, ponyY - AndroidUtilities.dp(28));
                                 invalidate();
                             }
+                            @Override
+                            public void onRequestResetPositions() {
+                                customSnowmanNormX = -1f;
+                                customSnowmanNormY = -1f;
+                                customPonyNormX = -1f;
+                                customPonyNormY = -1f;
+                                ponyPlowingActive = false;
+                                hopVel = -AndroidUtilities.dp(130);
+                                ponyHopVel = -AndroidUtilities.dp(130);
+                                spawnParticle(snowmanX, snowmanY - AndroidUtilities.dp(24), 12, 0.6f, Color.WHITE);
+                                invalidate();
+                            }
                         });
                     }
                 } else if (w > 0 && h > 0) {
@@ -1082,6 +1095,10 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             if (ponyShieldLife > 0.01f) {
                 ponyRenderer.drawMagicShield(canvas, profile, ponyX, ponyY + ponyHopY - AndroidUtilities.dp(26),
                         ponyShieldLife / 1.15f, clockSec);
+            }
+            if (isNightHours && activeDrag != DRAG_PONY) {
+                ponyRenderer.drawNightMoonHalo(canvas, ponyX + ponyFacing * AndroidUtilities.dp(18),
+                        ponyY + ponyHopY - AndroidUtilities.dp(56), clockSec);
             }
             if (ponySpeechLife > 0.01f && ponySpeechText != null) {
                 ponyRenderer.drawSpeechBubble(canvas, ponySpeechText, ponyX, ponyY + ponyHopY - AndroidUtilities.dp(56), w);
@@ -1622,7 +1639,23 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             }
         }
 
-        // Occasional spontaneous friendly AI speech bubble
+        // Occasional spontaneous friendly AI speech bubble + mutual glance with Snowman
+        mutualGreetCooldown = Math.max(0f, mutualGreetCooldown - dt);
+        if (mutualGreetCooldown <= 0f && isSnowmanEnabled() && snowmanPresent && !snowmanFlung
+                && activeDrag == DRAG_NONE && !ponyPlowingActive
+                && Math.hypot(ponyX - snowmanX, ponyY - snowmanY) < AndroidUtilities.dp(88)) {
+            mutualGreetCooldown = 34.0f;
+            ponyFacing = snowmanX >= ponyX ? 1f : -1f;
+            float sDir = ponyX < snowmanX ? -0.5f : 0.5f;
+            snowState = STATE_WATCH_PONY;
+            snowStateTimer = 3.0f;
+            tBodyYaw = sDir * 0.5f;
+            tHeadYaw = sDir;
+            hopVel = -AndroidUtilities.dp(90);
+            ponyHopVel = -AndroidUtilities.dp(95);
+            spawnParticle((ponyX + snowmanX) * 0.5f, Math.min(ponyY, snowmanY) - AndroidUtilities.dp(32), 8, 0.5f, p.emblemColor);
+        }
+
         ponyNextSpeechSec -= dt;
         if (ponyNextSpeechSec <= 0f && ponySpeechLife <= 0f) {
             ponyNextSpeechSec = 24f + rng.nextFloat() * 20f;

@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.38",
+                    "Yanak Allığı & Gece Hilal Halesi, Karşılıklı Selamlaşma, Tema Renkli Bağ Çubuğu & Birim Dönüştürücü AI",
+                    "Her midilli arkadaşına yumuşak yanak allığı ve gece saatlerinde (20:00–07:00) hafifçe süzülen minik hilal + yıldız halesi eklendi; midilli kardan adamın yanına yaklaştığında ikisi birbirine dönüp küçük bir selamlaşma zıplaması yapıyor; arkadaşlık bağı ilerleme çubukları %100 Telegram tema rengine boyandı; hızlı karakter seçiciye konum sıfırlama kısayolu eklendi; yerel AI motoruna çevrimdışı birim dönüştürme (10 km, 100 cm, 20 c, 10 kg) ile yazı tura / zar at eğlenceli araçları eklendi."
+            },
+            {
                     "13.2.2.37",
                     "3-B Derinlik Paralakslı Kar Yağışı, Kar Tepesi Parıltıları, Sohbet İçi Hızlı Not & En Yakın Dost Özeti",
                     "Kar taneleri artık gerçek 3-B derinlik paralaksına (yakın kristaller daha hızlı düşüp rüzgârdan daha fazla etkilenir) ve kar yığını tepelerinde zarifçe parıldayan elmas glints (drawSnowbankTwinkles) efektine sahip; çok hızlı kaydırmada kardan adamın şapkasından ufak bir kar pufu silkeleniyor; Bilge Yıldız üzerinden sohbetten çıkmadan doğrudan hızlı not eklenebiliyor ve Arkadaş Stüdyosu'na tüm 6 midilli arasındaki toplam bağı gösteren En Yakın Dost Özeti eklendi."

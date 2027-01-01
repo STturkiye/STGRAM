@@ -86,6 +86,7 @@ public final class PonyCompanionData {
     private static final Pattern PCT_FIRST_RE = Pattern.compile("%\\s*(\\d+(?:[.,]\\d+)?)\\s+(?:of\\s+)?(\\d+(?:[.,]\\d+)?)");
     private static final Pattern PCT_SECOND_RE = Pattern.compile("(\\d+(?:[.,]\\d+)?)(?:['’a-zçğıöşü]+)?\\s*%\\s*(\\d+(?:[.,]\\d+)?)");
     private static final Pattern BINARY_MATH_RE = Pattern.compile("^\\s*(-?\\d+(?:[.,]\\d+)?)\\s*([+\\-*/x×÷])\\s*(-?\\d+(?:[.,]\\d+)?)\\s*$");
+    private static final Pattern UNIT_CONV_RE = Pattern.compile("^\\s*(-?\\d+(?:[.,]\\d+)?)\\s*(km|mil|cm|inch|in|m|ft|c|f|kg|lb)\\b", Pattern.CASE_INSENSITIVE);
 
     private static final PonyProfile[] PROFILES = new PonyProfile[]{
             new PonyProfile(
@@ -396,6 +397,16 @@ public final class PonyCompanionData {
         if (cdAns != null) {
             return cdAns;
         }
+        String unitAns = tryConvertUnits(q);
+        if (unitAns != null) {
+            return unitAns;
+        }
+        if (q.contains("yazı tura") || q.contains("yazi tura")) {
+            return "Para havada döndü... Sonuç: " + (RNG.nextBoolean() ? "Yazı!" : "Tura!");
+        }
+        if (q.contains("zar at") || q.equals("zar")) {
+            return "Zar atıldı! Gelen sayı: " + (1 + RNG.nextInt(6)) + ".";
+        }
         if (q.contains("saat") || q.contains("zaman")) {
             return "Şu an saat " + new SimpleDateFormat("HH:mm", Locale.forLanguageTag("tr")).format(new Date()) + ". " + getRoleVoiceNote(p);
         }
@@ -524,6 +535,26 @@ public final class PonyCompanionData {
             long days = diffMs / (1000L * 60L * 60L * 24L);
             return "Bir sonraki yeni yıla " + days + " gün kaldı.";
         }
+        return null;
+    }
+
+    private static String tryConvertUnits(String q) {
+        try {
+            Matcher m = UNIT_CONV_RE.matcher(q);
+            if (!m.find()) return null;
+            double v = parseTrNumber(m.group(1));
+            String u = m.group(2).toLowerCase(Locale.US);
+            if ("km".equals(u)) return fmtNum(v) + " km = " + fmtNum(v * 0.621371) + " mil.";
+            if ("mil".equals(u)) return fmtNum(v) + " mil = " + fmtNum(v * 1.60934) + " km.";
+            if ("cm".equals(u)) return fmtNum(v) + " cm = " + fmtNum(v / 2.54) + " inch.";
+            if ("inch".equals(u) || "in".equals(u)) return fmtNum(v) + " inch = " + fmtNum(v * 2.54) + " cm.";
+            if ("m".equals(u)) return fmtNum(v) + " m = " + fmtNum(v * 3.28084) + " ft.";
+            if ("ft".equals(u)) return fmtNum(v) + " ft = " + fmtNum(v / 3.28084) + " m.";
+            if ("c".equals(u)) return fmtNum(v) + " °C = " + fmtNum(v * 9.0 / 5.0 + 32.0) + " °F.";
+            if ("f".equals(u)) return fmtNum(v) + " °F = " + fmtNum((v - 32.0) * 5.0 / 9.0) + " °C.";
+            if ("kg".equals(u)) return fmtNum(v) + " kg = " + fmtNum(v * 2.20462) + " lb.";
+            if ("lb".equals(u)) return fmtNum(v) + " lb = " + fmtNum(v / 2.20462) + " kg.";
+        } catch (Throwable ignored) {}
         return null;
     }
 

@@ -2,6 +2,7 @@ package ni.shikatu.re_extera.ui;
 
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -48,6 +49,7 @@ public final class CompanionSheetHelper {
         void onRequestCharacterChanged();
         void onRequestPlowSnow();
         void onRequestRainbowGust();
+        void onRequestResetPositions();
     }
 
     private CompanionSheetHelper() {}
@@ -119,6 +121,9 @@ public final class CompanionSheetHelper {
         final ProgressBar bondBar = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
         bondBar.setMax(100);
         bondBar.setProgress(pct);
+        int barAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        bondBar.setProgressTintList(ColorStateList.valueOf(barAccent));
+        bondBar.setProgressBackgroundTintList(ColorStateList.valueOf(Theme.multAlpha(barAccent, 0.20f)));
         meta.addView(bondBar, LayoutHelper.createLinear(-1, 6));
 
         header.addView(meta, LayoutHelper.createLinear(0, -2, 1f));
@@ -302,14 +307,16 @@ public final class CompanionSheetHelper {
         if (chat == null || chat.getParentActivity() == null) return;
         Context ctx = chat.getParentActivity();
         PonyCompanionData.PonyProfile[] all = PonyCompanionData.getAllProfiles();
-        CharSequence[] items = new CharSequence[all.length + 1];
-        int[] icons = new int[all.length + 1];
+        CharSequence[] items = new CharSequence[all.length + 2];
+        int[] icons = new int[all.length + 2];
         for (int i = 0; i < all.length; i++) {
             items[i] = all[i].name + " — " + all[i].title;
             icons[i] = R.drawable.msg_fave;
         }
-        items[all.length] = "Kardan Adam + Midilli Modunu Değiştir";
-        icons[all.length] = R.drawable.msg_settings;
+        items[all.length] = "Kardan Adamı ve Midilliyi Sıfırla";
+        icons[all.length] = R.drawable.msg_reset;
+        items[all.length + 1] = "Kardan Adam + Midilli Modunu Değiştir";
+        icons[all.length + 1] = R.drawable.msg_settings;
 
         BottomSheet.Builder b = new BottomSheet.Builder(ctx, false, chat.getResourceProvider());
         b.setTitle("Sohbet Arkadaşını Seç", true);
@@ -326,6 +333,13 @@ public final class CompanionSheetHelper {
                         callback.onRequestSay("Selam! Artık seninle buradayım.");
                     }
                     BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_fave, all[which].name + " sohbete katıldı!").show();
+                } else if (which == all.length) {
+                    Settings.setSnowmanPos(-1f, -1f);
+                    Settings.setPonyPos(-1f, -1f);
+                    if (callback != null) {
+                        callback.onRequestResetPositions();
+                    }
+                    BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_reset, "Karakter konumları sıfırlandı").show();
                 } else {
                     chat.presentFragment(new CompanionStudioFragment());
                 }

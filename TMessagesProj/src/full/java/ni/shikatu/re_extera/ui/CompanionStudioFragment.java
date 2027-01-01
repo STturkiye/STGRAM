@@ -2,6 +2,7 @@ package ni.shikatu.re_extera.ui;
 
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
@@ -179,6 +180,9 @@ public class CompanionStudioFragment extends BasePreferencesActivityExtended {
         ProgressBar pb = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
         pb.setMax(100);
         pb.setProgress(pct);
+        int barColor = Theme.getColor(Theme.key_featuredStickers_addButton);
+        pb.setProgressTintList(ColorStateList.valueOf(barColor));
+        pb.setProgressBackgroundTintList(ColorStateList.valueOf(Theme.multAlpha(barColor, 0.20f)));
         info.addView(pb, LayoutHelper.createLinear(-1, 5));
 
         TextView bondTv = new TextView(ctx);

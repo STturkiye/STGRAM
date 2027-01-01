@@ -162,8 +162,12 @@ public final class PonyCompanionRenderer {
         // Front ear
         drawEar(canvas, p, outlineColor, -AndroidUtilities.dpf2(1.2f), -AndroidUtilities.dpf2(9.6f), false);
 
-        // Expressive glossy anime-style pony eye
+        // Expressive glossy anime-style pony eye + soft warm cheek blush
         drawPonyEye(canvas, p, AndroidUtilities.dpf2(3.8f), -AndroidUtilities.dpf2(0.8f), blinkProgress);
+        fillPaint.setShader(null);
+        fillPaint.setColor(Color.argb(62, 246, 122, 152));
+        rect.set(AndroidUtilities.dpf2(0.2f), AndroidUtilities.dpf2(3.2f), AndroidUtilities.dpf2(5.2f), AndroidUtilities.dpf2(6.0f));
+        canvas.drawOval(rect, fillPaint);
 
         // Front bangs / forelock mane
         drawForelockMane(canvas, p, timeSec);
@@ -207,6 +211,20 @@ public final class PonyCompanionRenderer {
         drawSignatureAmbient(canvas, p, bodyCenterX, bodyCenterY, timeSec, magicGlow);
 
         canvas.restore();
+    }
+
+    /** Subtle calm crescent moon & tiny star halo above the pony during night hours (20:00–07:00). */
+    public void drawNightMoonHalo(Canvas canvas, float cx, float cy, float timeSec) {
+        float pulse = 0.72f + 0.28f * (float) Math.sin(timeSec * 2.2f);
+        float floatY = cy + (float) Math.sin(timeSec * 1.4f) * AndroidUtilities.dpf2(2.2f);
+        fillPaint.setShader(null);
+        fillPaint.setColor(Color.argb((int) (185 * pulse), 255, 232, 156));
+        float r = AndroidUtilities.dpf2(4.6f);
+        canvas.drawCircle(cx, floatY, r, fillPaint);
+        fillPaint.setColor(Color.argb((int) (210 * pulse), 28, 36, 56));
+        canvas.drawCircle(cx + r * 0.42f, floatY - r * 0.22f, r * 0.86f, fillPaint);
+        fillPaint.setColor(Color.argb((int) (210 * pulse), 255, 246, 200));
+        drawMiniStar(canvas, cx - AndroidUtilities.dpf2(7.5f), floatY - AndroidUtilities.dpf2(3.0f), AndroidUtilities.dpf2(2.3f * pulse));
     }
 
     /**

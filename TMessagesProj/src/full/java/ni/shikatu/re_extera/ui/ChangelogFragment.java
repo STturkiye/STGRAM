@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.50",
+                    "Çevrimdışı Hızlı Araçlar Stüdyosu (Birim Çevirici, Parola Üretici, Kura, Tarih Farkı, JSON & Base64)",
+                    "Hesap, Sistem ve Geliştirici menüsü altına 6 çevrimdışı araç tek ekranda toplandı (QuickToolsHubFragment): km/mil/kg/lb/C/F/cm/inç/MB/GB birim çevirici, SecureRandom tabanlı 12/16/24/32 karakter güçlü parola üretici (60sn pano temizleyici destekli), yazı-tura/zar/liste kurası, tarih farkı ve gün sayacı, JSON doğrulayıcı/düzenleyici ve metin istatistiği + Base64 dönüştürücü."
+            },
+            {
                     "13.2.2.49",
                     "Sistem Sağlığı & Tanılama Ekranı + Paket 5 Derleme Düzeltmesi",
                     "NotificationHistoryFragment içindeki AlertDialog listener uyumu düzeltildi ve Paket 5'in tüm özellikleri (Şüpheli Bağlantı Güvenlik Analizörü, Kayıtlı Arama Şablonları, Yerel Bildirim Geçmişi, Tüm Animasyonları Azalt) ile birlikte canlı ABI/RAM/depolama/veritabanı/modül raporu sunan Sistem Sağlığı ve Tanılama ekranı (SystemHealthFragment) eklendi."

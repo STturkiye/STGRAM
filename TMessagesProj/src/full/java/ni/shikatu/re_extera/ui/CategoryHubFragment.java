@@ -116,6 +116,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_SYS_CHANGELOG = 504;
     private static final int ID_SYS_ABOUT_LICENSE = 505;
     private static final int ID_SYS_HEALTH = 506;
+    private static final int ID_SYS_QUICK_TOOLS = 507;
 
     private static final float[] VOICE_SPEED_VALUES = {1.0f, 1.25f, 1.5f, 1.75f, 2.0f};
     private static final String[] VOICE_SPEED_LABELS = {
@@ -409,6 +410,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(ID_SYS_PREMIUM_STUDIO, R.drawable.filled_giveaway_premium, "Yerel Premium Stüdyosu (8/16 Hesap)"));
         items.add(UItem.asButton(ID_SYS_BACKUP, R.drawable.msg_archive, "Yedekleme ve Sistem", ".stgram / AES-256"));
         items.add(UItem.asButton(ID_SYS_HEALTH, R.drawable.msg_stats, "Sistem Sağlığı ve Tanılama", "ABI / RAM / DB"));
+        items.add(UItem.asButton(ID_SYS_QUICK_TOOLS, R.drawable.msg_speed, "Çevrimdışı Hızlı Araçlar", "6 Mini Araç"));
         items.add(UItem.asButton(ID_SYS_DEV_TOOLS, R.drawable.msg_bot, "Geliştirici ve Mini Araçlar", "DevInspector"));
         items.add(UItem.asShadow());
 
@@ -642,6 +644,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_SYS_HEALTH:
                 presentFragment(new SystemHealthFragment());
+                break;
+            case ID_SYS_QUICK_TOOLS:
+                presentFragment(new QuickToolsHubFragment());
                 break;
             case ID_SYS_DEV_TOOLS:
                 presentFragment(new DevToolsFragment());

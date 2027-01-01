@@ -342,7 +342,14 @@ public final class CompanionSheetHelper {
         switch (p.id) {
             case PonyCompanionData.PONY_TWILIGHT:
                 if (actionIdx == 0) chat.presentFragment(new ChatStatsFragment());
-                else if (actionIdx == 1) chat.presentFragment(new ChatNotesFragment());
+                else if (actionIdx == 1) {
+                    long did = chat.getDialogId();
+                    if (did != 0) {
+                        ChatNotesFragment.showNoteDialog(chat, did, resolveDialogTitleForNote(chat, did), null);
+                    } else {
+                        chat.presentFragment(new ChatNotesFragment());
+                    }
+                }
                 else if (actionIdx == 2) chat.presentFragment(new BookmarksFragment());
                 else showLiveChatSummaryDialog(chat, p);
                 break;
@@ -440,6 +447,20 @@ public final class CompanionSheetHelper {
             default:
                 break;
         }
+    }
+
+    private static String resolveDialogTitleForNote(ChatActivity chat, long did) {
+        try {
+            MessagesController mc = MessagesController.getInstance(chat.getCurrentAccount());
+            if (did > 0) {
+                TLRPC.User u = mc.getUser(did);
+                if (u != null && u.first_name != null) return u.first_name;
+            } else if (did < 0) {
+                TLRPC.Chat c = mc.getChat(-did);
+                if (c != null && c.title != null) return c.title;
+            }
+        } catch (Throwable ignored) {}
+        return "Sohbet " + did;
     }
 
     /**

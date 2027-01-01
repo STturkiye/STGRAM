@@ -109,8 +109,10 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private final float[] flakeSpeed = new float[MAX_FG_FLAKES];
     private final float[] flakePhase = new float[MAX_FG_FLAKES];
     private final float[] flakeAlpha = new float[MAX_FG_FLAKES];
+    private final float[] flakeDepth = new float[MAX_FG_FLAKES];
     private final boolean[] flakeCrystal = new boolean[MAX_FG_FLAKES];
     private boolean flakesSeeded = false;
+    private long lastHatShakeMs = 0L;
 
     // Snow / confetti / sparkle burst particles
     private final float[] burstX = new float[MAX_BURST_PARTICLES];
@@ -323,6 +325,14 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             }
             if (absDp > 28f && ponySpeechLife <= 0f && ponyNextSpeechSec < 12f) {
                 sayAsPony(PonyCompanionData.pickContextualLine(PonyCompanionData.getProfile(Settings.getActivePonyId()), "scroll"), 3.2f);
+            }
+            if (absDp > 48f && isSnowmanEnabled() && snowmanPresent && !snowmanFlung && snowmanHatSnow > 0.18f) {
+                long nowMs = SystemClock.uptimeMillis();
+                if (nowMs - lastHatShakeMs > 2600L) {
+                    lastHatShakeMs = nowMs;
+                    spawnParticle(snowmanX, snowmanY + hopY - AndroidUtilities.dp(70), 7, 0.45f, Color.WHITE);
+                    snowmanHatSnow = Math.max(0.05f, snowmanHatSnow - 0.16f);
+                }
             }
             invalidate();
         }
@@ -975,13 +985,15 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     }
 
     private void resetFlake(int i, int w, int h, float topClip, boolean randomY) {
+        float depth = 0.52f + rng.nextFloat() * 0.78f;
+        flakeDepth[i] = depth;
         flakeX[i] = rng.nextFloat() * Math.max(1, w);
         flakeY[i] = randomY ? (topClip + rng.nextFloat() * Math.max(1f, h - topClip)) : (topClip - AndroidUtilities.dp(6 + rng.nextInt(26)));
         flakeCrystal[i] = (i % 3 == 0);
-        flakeSize[i] = flakeCrystal[i] ? AndroidUtilities.dpf2(3.8f + rng.nextFloat() * 3.5f) : AndroidUtilities.dpf2(1.8f + rng.nextFloat() * 2.3f);
-        flakeSpeed[i] = AndroidUtilities.dpf2(34f + rng.nextFloat() * 48f);
+        flakeSize[i] = (flakeCrystal[i] ? AndroidUtilities.dpf2(3.4f + rng.nextFloat() * 2.8f) : AndroidUtilities.dpf2(1.6f + rng.nextFloat() * 1.9f)) * depth;
+        flakeSpeed[i] = AndroidUtilities.dpf2(32f + rng.nextFloat() * 34f) * depth;
         flakePhase[i] = rng.nextFloat() * 6.283f;
-        flakeAlpha[i] = 0.48f + rng.nextFloat() * 0.44f;
+        flakeAlpha[i] = Utilities.clamp(0.36f + depth * 0.44f, 0.94f, 0.34f);
     }
 
     private float sampleComposerSnowHeightPx(float x) {
@@ -1708,6 +1720,26 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         snowHighlightPaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, alpha));
         snowHighlightPaint.setStrokeWidth(AndroidUtilities.dpf2(1.4f));
         canvas.drawPath(highlightPath, snowHighlightPaint);
+
+        // Delicate 4-point diamond glints twinkling along tall snowbank crests
+        drawSnowbankTwinkles(canvas, span, step, maxSnowPx);
+    }
+
+    private void drawSnowbankTwinkles(Canvas canvas, float span, float step, float maxSnowPx) {
+        if (maxSnowPx <= 1f || span <= 10f) return;
+        for (int b = 3; b < COMPOSER_BINS - 3; b += 7) {
+            if (composerBins[b] < 0.26f) continue;
+            float shimmer = (float) Math.sin(clockSec * 2.8f + b * 1.9f);
+            if (shimmer < 0.55f) continue;
+            float frac = (shimmer - 0.55f) / 0.45f;
+            float sx = composerLeftX + b * step;
+            float sy = composerTopY - composerBins[b] * maxSnowPx + AndroidUtilities.dpf2(2.2f);
+            float r = AndroidUtilities.dpf2(1.8f + 2.4f * frac);
+            snowHighlightPaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, (int) (235 * frac)));
+            snowHighlightPaint.setStrokeWidth(AndroidUtilities.dpf2(1.0f));
+            canvas.drawLine(sx - r, sy, sx + r, sy, snowHighlightPaint);
+            canvas.drawLine(sx, sy - r, sx, sy + r, snowHighlightPaint);
+        }
     }
 
     private void drawForegroundSnowfall(Canvas canvas, float dt, int w, int h, float topClip) {
@@ -1719,8 +1751,9 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         float lat = windX * AndroidUtilities.dpf2(8.8f);
         for (int i = 0; i < activeCount; i++) {
             float prevY = flakeY[i];
-            flakePhase[i] += dt * (1.5f + (i % 4) * 0.35f);
-            flakeX[i] += ((float) Math.sin(flakePhase[i]) * AndroidUtilities.dpf2(10f) + lat) * dt;
+            float d = flakeDepth[i] > 0.1f ? flakeDepth[i] : 1.0f;
+            flakePhase[i] += dt * (1.4f + (i % 4) * 0.32f);
+            flakeX[i] += ((float) Math.sin(flakePhase[i]) * AndroidUtilities.dpf2(9.5f * d) + lat * d) * dt;
             flakeY[i] += flakeSpeed[i] * speedFactor * dt;
 
             if (flakeX[i] < -AndroidUtilities.dp(12)) flakeX[i] += w + AndroidUtilities.dp(24);

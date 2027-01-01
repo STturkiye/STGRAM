@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.37",
+                    "3-B Derinlik Paralakslı Kar Yağışı, Kar Tepesi Parıltıları, Sohbet İçi Hızlı Not & En Yakın Dost Özeti",
+                    "Kar taneleri artık gerçek 3-B derinlik paralaksına (yakın kristaller daha hızlı düşüp rüzgârdan daha fazla etkilenir) ve kar yığını tepelerinde zarifçe parıldayan elmas glints (drawSnowbankTwinkles) efektine sahip; çok hızlı kaydırmada kardan adamın şapkasından ufak bir kar pufu silkeleniyor; Bilge Yıldız üzerinden sohbetten çıkmadan doğrudan hızlı not eklenebiliyor ve Arkadaş Stüdyosu'na tüm 6 midilli arasındaki toplam bağı gösteren En Yakın Dost Özeti eklendi."
+            },
+            {
                     "13.2.2.36",
                     "3-Segmentli Dalgalanan Atkı, Yeni Mesaj Mutluluk Zıplaması, Tek-Tık Hızlı AI Soruları & Gökkuşağı Rüzgârı Butonu",
                     "Kardan adamın atkısı rüzgârda yumuşak S-eğrisiyle dalgalanan 3 segmentli fizik ve beyaz ponpon ucuna kavuştu; açık sohbete yeni mesaj geldiğinde kardan adam ve midilli küçük neşeli bir zıplamayla tepki veriyor; Neşe Balonu için sakin ve zarif pastel konfeti esintisi eklendi; her midillinin yerel yapay zeka paneline tek dokunuşla çalışan 3 özel Hızlı Soru öneri çipi ve Gökkuşağı Rüzgârı için anında kar savuran Anlık Gökkuşağı Rüzgârı aksiyonu eklendi."

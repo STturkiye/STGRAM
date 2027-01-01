@@ -33,6 +33,7 @@ public class CompanionStudioFragment extends BasePreferencesActivityExtended {
     private static final int ID_MODE = 2;
     private static final int ID_SPEECH_BUBBLES = 3;
     private static final int ID_RESET_POSITIONS = 4;
+    private static final int ID_BEST_FRIEND_SUMMARY = 5;
     private static final int ID_PONY_BASE = 100;
 
     private static final String[] MODE_LABELS = {
@@ -81,6 +82,9 @@ public class CompanionStudioFragment extends BasePreferencesActivityExtended {
         items.add(modeItem);
         items.add(UItem.asCheck(ID_SPEECH_BUBBLES, "Akıllı Mini Konuşma Balonları").setChecked(Settings.getCompanionSpeechBubbles()));
         items.add(UItem.asButton(ID_RESET_POSITIONS, R.drawable.msg_reset, "Karakter Konumlarını Sıfırla"));
+        PonyCompanionData.PonyProfile best = findBestFriend();
+        items.add(UItem.asButton(ID_BEST_FRIEND_SUMMARY, R.drawable.msg_fave, "En Yakın Dost Özeti",
+                best.name + " · Sv." + PonyCompanionData.getBondLevel(best.id)));
         items.add(UItem.asShadow());
 
         items.add(UItem.asHeader("6 Özgün Rol Arkadaşı (Seçmek İçin Dokun)"));
@@ -252,7 +256,44 @@ public class CompanionStudioFragment extends BasePreferencesActivityExtended {
             Settings.setSnowmanPos(-1f, -1f);
             Settings.setPonyPos(-1f, -1f);
             BulletinFactory.of(this).createSimpleBulletin(R.drawable.msg_reset, "Kardan adam ve midilli konumları sıfırlandı").show();
+        } else if (item.id == ID_BEST_FRIEND_SUMMARY) {
+            Context ctx = getParentActivity();
+            if (ctx == null) return;
+            PonyCompanionData.PonyProfile best = findBestFriend();
+            int totalXp = 0;
+            PonyCompanionData.PonyProfile[] all = PonyCompanionData.getAllProfiles();
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < all.length; i++) {
+                int xp = Settings.getPonyBondXp(all[i].id);
+                totalXp += xp;
+                sb.append("• ").append(all[i].name)
+                        .append(": Seviye ").append(PonyCompanionData.getBondLevel(all[i].id))
+                        .append(" (").append(xp).append(" XP)\n");
+            }
+            String msg = "En Yakın Dost: " + best.name + " (" + best.title + ")\n"
+                    + "Durum: " + PonyCompanionData.getBondPerkStatus(best.id) + "\n"
+                    + "Toplam Arkadaşlık Puanı: " + totalXp + " XP\n\n"
+                    + sb.toString().trim();
+            new AlertDialog.Builder(ctx)
+                    .setTitle("En Yakın Dost Özeti")
+                    .setMessage(msg)
+                    .setPositiveButton("Tamam", null)
+                    .show();
         }
+    }
+
+    private PonyCompanionData.PonyProfile findBestFriend() {
+        PonyCompanionData.PonyProfile[] all = PonyCompanionData.getAllProfiles();
+        PonyCompanionData.PonyProfile best = all[0];
+        int maxXp = -1;
+        for (int i = 0; i < all.length; i++) {
+            int xp = Settings.getPonyBondXp(all[i].id);
+            if (xp > maxXp) {
+                maxXp = xp;
+                best = all[i];
+            }
+        }
+        return best;
     }
 
     private void reloadList() {

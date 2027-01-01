@@ -1519,7 +1519,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (!Settings.isAnyChatSceneActive()) {
+        if (Settings.getReduceAnimations() || !Settings.isAnyChatSceneActive()) {
             if (sensorsRegistered) unregisterSensors();
             SnowflakesEffect.resetReactivePhysics();
             return;

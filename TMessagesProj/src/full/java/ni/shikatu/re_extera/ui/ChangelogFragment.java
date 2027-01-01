@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.51",
+                    "Hazır Mesaj Şablonları Kasası & Erişilebilirlik Animasyon Kesici Entegrasyonu",
+                    "Sohbetler menüsü altına kategorili (Selam/İş/Destek/Kod/Özel), {saat}/{tarih}/{gun} dinamik değişken destekli ve JSON yedeklemeli Hazır Mesaj Şablonları (MessageTemplatesFragment) eklendi; 'Tüm Animasyonları Azalt (Erişilebilirlik)' anahtarı WinterChatSceneOverlay çizim ve sensör motoruna doğrudan bağlandı."
+            },
+            {
                     "13.2.2.50",
                     "Çevrimdışı Hızlı Araçlar Stüdyosu (Birim Çevirici, Parola Üretici, Kura, Tarih Farkı, JSON & Base64)",
                     "Hesap, Sistem ve Geliştirici menüsü altına 6 çevrimdışı araç tek ekranda toplandı (QuickToolsHubFragment): km/mil/kg/lb/C/F/cm/inç/MB/GB birim çevirici, SecureRandom tabanlı 12/16/24/32 karakter güçlü parola üretici (60sn pano temizleyici destekli), yazı-tura/zar/liste kurası, tarih farkı ve gün sayacı, JSON doğrulayıcı/düzenleyici ve metin istatistiği + Base64 dönüştürücü."

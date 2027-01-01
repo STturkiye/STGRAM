@@ -83,6 +83,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_CHAT_REGEX_FILTERS = 218;
     private static final int ID_CHAT_ROUTINES = 219;
     private static final int ID_CHAT_SEARCH_TEMPLATES = 220;
+    private static final int ID_CHAT_MSG_TEMPLATES = 221;
 
     // CAT_ANALYTICS
     private static final int ID_ANA_VISITS = 301;
@@ -328,6 +329,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(ID_CHAT_NOTES, R.drawable.msg_log, "Özel Sohbet Notları"));
         items.add(UItem.asButton(ID_CHAT_REGEX_FILTERS, R.drawable.msg_folders, Localization.FILTERS));
         items.add(UItem.asButton(ID_CHAT_SEARCH_TEMPLATES, R.drawable.msg_search, "Kayıtlı Arama Şablonları", "APK / PDF / JSON"));
+        items.add(UItem.asButton(ID_CHAT_MSG_TEMPLATES, R.drawable.msg_edit, "Hazır Mesaj Şablonları", "{saat} · {tarih} · JSON"));
         items.add(UItem.asShadow());
     }
 
@@ -532,6 +534,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_CHAT_SEARCH_TEMPLATES:
                 presentFragment(new SearchTemplatesFragment());
+                break;
+            case ID_CHAT_MSG_TEMPLATES:
+                presentFragment(new MessageTemplatesFragment());
                 break;
 
             // CAT_ANALYTICS

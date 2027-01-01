@@ -451,6 +451,15 @@ public final class Settings {
         putBool("stgram_reduce_animations", enabled);
     }
 
+    // ===== 13.2.2.51: Categorized Message Templates & Snippet Vault =====
+    public static String getMsgTemplatesJson() {
+        return getString("stgram_msg_templates_json", "[]");
+    }
+
+    public static void setMsgTemplatesJson(String json) {
+        putString("stgram_msg_templates_json", json != null ? json : "[]");
+    }
+
     // ===== 13.2.2.44 Paket 3: Local IF-THEN Automation Rule Engine =====
     public static boolean getAutomationEnabled() {
         return getBool("stgram_auto_rules_enabled", false);

@@ -319,6 +319,70 @@ public final class Settings {
         return getSceneSeason() != 0 || getCompanionMode() != 3;
     }
 
+    // ===== Paket 2 (13.2.2.43): Offline AI Memory, Daily Quests, Pomodoro & Arcade High Scores =====
+    public static String getCompanionMemoryJson() {
+        return getString("stgram_companion_mem_json", "[]");
+    }
+
+    public static void setCompanionMemoryJson(String json) {
+        putString("stgram_companion_mem_json", json != null ? json : "[]");
+    }
+
+    private static int todayDayKey() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        return c.get(java.util.Calendar.YEAR) * 1000 + c.get(java.util.Calendar.DAY_OF_YEAR);
+    }
+
+    public static boolean isDailyQuestDone(int questIdx) {
+        return getInt("stgram_dquest_" + questIdx + "_day", 0) == todayDayKey();
+    }
+
+    public static void markDailyQuestDone(int questIdx) {
+        int today = todayDayKey();
+        String key = "stgram_dquest_" + questIdx + "_day";
+        if (getInt(key, 0) != today) {
+            putInt(key, today);
+            addPonyBondXp(getActivePonyId(), 15);
+        }
+    }
+
+    public static boolean isDailyChestClaimedToday() {
+        return getInt("stgram_daily_chest_day", 0) == todayDayKey();
+    }
+
+    public static void claimDailyChestToday() {
+        putInt("stgram_daily_chest_day", todayDayKey());
+        markDailyQuestDone(2);
+    }
+
+    // gameId: 0 = Snowball Star Target, 1 = 15s Sweep Rush, 2 = Word Chain Streak, 3 = Fast Math Duel
+    public static int getArcadeHighScore(int gameId) {
+        return Math.max(0, getInt("stgram_arcade_hi_" + gameId, 0));
+    }
+
+    public static boolean recordArcadeScore(int gameId, int score) {
+        markDailyQuestDone(1);
+        int prev = getArcadeHighScore(gameId);
+        if (score > prev) {
+            putInt("stgram_arcade_hi_" + gameId, score);
+            return true;
+        }
+        return false;
+    }
+
+    public static long getPomodoroEndMs() {
+        return getLong("stgram_pomodoro_end_ms", 0L);
+    }
+
+    public static boolean isPomodoroBreakPhase() {
+        return getBool("stgram_pomodoro_is_break", false);
+    }
+
+    public static void setPomodoroState(long endMs, boolean isBreak) {
+        putLong("stgram_pomodoro_end_ms", Math.max(0L, endMs));
+        putBool("stgram_pomodoro_is_break", isBreak);
+    }
+
     // Active pony character ID (0..5)
     public static int getActivePonyId() {
         return Math.max(0, Math.min(5, getInt("stgram_active_pony_id", 0)));

@@ -145,7 +145,50 @@ public final class CompanionSheetHelper {
         rbg.setCornerRadius(AndroidUtilities.dp(12));
         rbg.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 0.10f));
         replyTv.setBackground(rbg);
-        root.addView(replyTv, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 8));
+        root.addView(replyTv, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 6));
+
+        // 2a. One-tap Copy & Insert-to-Chat-Draft Bar
+        LinearLayout replyActions = new LinearLayout(ctx);
+        replyActions.setOrientation(LinearLayout.HORIZONTAL);
+        replyActions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+
+        TextView copyReplyBtn = new TextView(ctx);
+        copyReplyBtn.setText("Panoya Kopyala");
+        copyReplyBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+        copyReplyBtn.setTypeface(AndroidUtilities.bold());
+        copyReplyBtn.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        copyReplyBtn.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(5), AndroidUtilities.dp(10), AndroidUtilities.dp(5));
+        copyReplyBtn.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 8, 8));
+        copyReplyBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                CharSequence txt = replyTv.getText();
+                if (txt != null && txt.length() > 0 && AndroidUtilities.addToClipboard(txt)) {
+                    BulletinFactory.of(chat).createCopyBulletin("Yanıt panoya kopyalandı").show();
+                }
+            }
+        });
+        replyActions.addView(copyReplyBtn, LayoutHelper.createLinear(-2, -2, 0, 0, 0, 6, 0));
+
+        TextView draftBtn = new TextView(ctx);
+        draftBtn.setText("Mesaj Taslağına Aktar");
+        draftBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+        draftBtn.setTypeface(AndroidUtilities.bold());
+        draftBtn.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        draftBtn.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(5), AndroidUtilities.dp(10), AndroidUtilities.dp(5));
+        draftBtn.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 8, 8));
+        draftBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                CharSequence txt = replyTv.getText();
+                if (txt != null && insertIntoChatDraft(chat, txt.toString())) {
+                    if (sheetRef[0] != null) sheetRef[0].dismiss();
+                    BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_edit, "Mesaj yazma alanına aktarıldı").show();
+                }
+            }
+        });
+        replyActions.addView(draftBtn, LayoutHelper.createLinear(-2, -2));
+        root.addView(replyActions, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 6));
 
         LinearLayout askRow = new LinearLayout(ctx);
         askRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -234,7 +277,45 @@ public final class CompanionSheetHelper {
             });
             chipRow.addView(chip, LayoutHelper.createLinear(0, -2, 1f, i == 0 ? 0 : 4, 0, i == quickPrompts.length - 1 ? 0 : 4, 0));
         }
-        root.addView(chipRow, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 12));
+        root.addView(chipRow, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
+
+        // 2c. Offline AI Studio & Arcade Strip (Mini-Games, Tone Rewriter, Pomodoro 25/5)
+        LinearLayout studioStrip = new LinearLayout(ctx);
+        studioStrip.setOrientation(LinearLayout.HORIZONTAL);
+        studioStrip.setGravity(Gravity.CENTER_VERTICAL);
+
+        String[] toolLabels = {"Mini Oyunlar", "Ton & Şablon", "Pomodoro 25/5"};
+        for (int ti = 0; ti < toolLabels.length; ti++) {
+            final int toolIdx = ti;
+            TextView tBtn = new TextView(ctx);
+            tBtn.setText(toolLabels[ti]);
+            tBtn.setGravity(Gravity.CENTER);
+            tBtn.setSingleLine(true);
+            tBtn.setTypeface(AndroidUtilities.bold());
+            tBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.8f);
+            tBtn.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            tBtn.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
+            GradientDrawable tbg = new GradientDrawable();
+            tbg.setCornerRadius(AndroidUtilities.dp(10));
+            tbg.setStroke(Math.max(1, AndroidUtilities.dp(0.8f)), Theme.getColor(Theme.key_divider));
+            tbg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            tBtn.setBackground(tbg);
+            tBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (sheetRef[0] != null) sheetRef[0].dismiss();
+                    if (toolIdx == 0) {
+                        chat.presentFragment(new CompanionArcadeFragment());
+                    } else if (toolIdx == 1) {
+                        showToneAndTemplateStudio(chat, p);
+                    } else {
+                        showPomodoroCoachDialog(chat, p);
+                    }
+                }
+            });
+            studioStrip.addView(tBtn, LayoutHelper.createLinear(0, -2, 1f, ti == 0 ? 0 : 4, 0, ti == 2 ? 0 : 4, 0));
+        }
+        root.addView(studioStrip, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 12));
 
         // 3. Role-specific Real TEStgram Helper Actions
         TextView actionsHead = new TextView(ctx);
@@ -649,6 +730,262 @@ public final class CompanionSheetHelper {
         builder.setCustomView(root);
         sheetRef[0] = builder.create();
         chat.showDialog(sheetRef[0]);
+    }
+
+    private static boolean insertIntoChatDraft(ChatActivity chat, String text) {
+        if (chat == null || text == null || text.trim().isEmpty()) return false;
+        try {
+            org.telegram.ui.Components.ChatActivityEnterView ev = chat.getChatActivityEnterView();
+            if (ev != null && ev.getEditField() != null) {
+                ev.getEditField().setText(text);
+                ev.getEditField().setSelection(text.length());
+                return true;
+            }
+        } catch (Throwable ignored) {}
+        return AndroidUtilities.addToClipboard(text);
+    }
+
+    /**
+     * Offline Message Tone Rewriter & Creative Greeting Studio (5 tones + 6 ready categories).
+     * Auto-loads current composer draft and inserts polished text back with 1 tap!
+     */
+    public static void showToneAndTemplateStudio(final ChatActivity chat, final PonyCompanionData.PonyProfile p) {
+        final Context ctx = chat != null ? chat.getParentActivity() : null;
+        if (ctx == null) return;
+        final BottomSheet.Builder builder = new BottomSheet.Builder(ctx, true, chat.getResourceProvider());
+        final BottomSheet[] sheetRef = new BottomSheet[1];
+
+        ScrollView scroll = new ScrollView(ctx);
+        LinearLayout root = new LinearLayout(ctx);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(18));
+
+        TextView head = new TextView(ctx);
+        head.setText(p.name + " · Üslup Dönüştürücü ve Hazır Mesajlar");
+        head.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16.5f);
+        head.setTypeface(AndroidUtilities.bold());
+        head.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        root.addView(head, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 4));
+
+        TextView sub = new TextView(ctx);
+        sub.setText("Taslağını yaz veya seç; 5 farklı üsluba dönüştürüp doğrudan mesaj çubuğuna aktarabilirsin (%100 çevrimdışı).");
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+        sub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        root.addView(sub, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
+
+        String initialDraft = "";
+        try {
+            if (chat.getChatActivityEnterView() != null && chat.getChatActivityEnterView().getEditField() != null
+                    && chat.getChatActivityEnterView().getEditField().getText() != null) {
+                initialDraft = chat.getChatActivityEnterView().getEditField().getText().toString().trim();
+            }
+        } catch (Throwable ignored) {}
+
+        final EditText input = new EditText(ctx);
+        input.setText(initialDraft);
+        input.setHint("Dönüştürülecek mesajı yaz...");
+        input.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
+        input.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
+        input.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+        GradientDrawable ibg = new GradientDrawable();
+        ibg.setCornerRadius(AndroidUtilities.dp(12));
+        ibg.setStroke(Math.max(1, AndroidUtilities.dp(1)), Theme.getColor(Theme.key_divider));
+        ibg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        input.setBackground(ibg);
+        root.addView(input, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
+
+        TextView toneHeader = new TextView(ctx);
+        toneHeader.setText("1. Yazdığın Metni Üsluba Dönüştür (Taslağa Aktarır)");
+        toneHeader.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+        toneHeader.setTypeface(AndroidUtilities.bold());
+        toneHeader.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
+        root.addView(toneHeader, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 4));
+
+        for (int i = 0; i < OfflineCompanionAiEngine.TONE_LABELS.length; i++) {
+            final int tIdx = i;
+            TextView btn = new TextView(ctx);
+            btn.setText(OfflineCompanionAiEngine.TONE_LABELS[i]);
+            btn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+            btn.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            btn.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+            btn.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 10, 10));
+            btn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    String raw = input.getText().toString().trim();
+                    if (raw.isEmpty()) {
+                        BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_info, "Önce kutuya kısa bir cümle yaz").show();
+                        return;
+                    }
+                    String out = OfflineCompanionAiEngine.rewriteMessageTone(raw, tIdx);
+                    insertIntoChatDraft(chat, out);
+                    Settings.addPonyBondXp(p.id, 3);
+                    if (sheetRef[0] != null) sheetRef[0].dismiss();
+                    BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_edit, "Üslup dönüştürüldü ve taslağa aktarıldı").show();
+                }
+            });
+            root.addView(btn);
+        }
+
+        TextView tplHeader = new TextView(ctx);
+        tplHeader.setText("2. Hazır Yaratıcı Mesaj ve Tebrik Şablonları");
+        tplHeader.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+        tplHeader.setTypeface(AndroidUtilities.bold());
+        tplHeader.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
+        root.addView(tplHeader, LayoutHelper.createLinear(-1, -2, 0, 0, 10, 0, 4));
+
+        for (int i = 0; i < OfflineCompanionAiEngine.TEMPLATE_CATEGORIES.length; i++) {
+            final int cIdx = i;
+            TextView btn = new TextView(ctx);
+            btn.setText(OfflineCompanionAiEngine.TEMPLATE_CATEGORIES[i]);
+            btn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+            btn.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            btn.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+            btn.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 10, 10));
+            btn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    String tpl = OfflineCompanionAiEngine.generateCreativeTemplate(cIdx, p);
+                    insertIntoChatDraft(chat, tpl);
+                    Settings.addPonyBondXp(p.id, 3);
+                    if (sheetRef[0] != null) sheetRef[0].dismiss();
+                    BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_edit, "Şablon mesaj taslağına yerleştirildi").show();
+                }
+            });
+            root.addView(btn);
+        }
+
+        scroll.addView(root);
+        builder.setCustomView(scroll);
+        sheetRef[0] = builder.create();
+        chat.showDialog(sheetRef[0]);
+    }
+
+    /**
+     * Persistent Circular Canvas Pomodoro 25 / 5 Focus Coach (survives closing & reopening!).
+     */
+    public static void showPomodoroCoachDialog(final ChatActivity chat, final PonyCompanionData.PonyProfile p) {
+        final Context ctx = chat != null ? chat.getParentActivity() : null;
+        if (ctx == null) return;
+
+        LinearLayout container = new LinearLayout(ctx);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setGravity(Gravity.CENTER_HORIZONTAL);
+        container.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(12), AndroidUtilities.dp(20), AndroidUtilities.dp(8));
+
+        final TextView statusLabel = new TextView(ctx);
+        statusLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
+        statusLabel.setTypeface(AndroidUtilities.bold());
+        statusLabel.setGravity(Gravity.CENTER);
+        statusLabel.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        container.addView(statusLabel, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 8));
+
+        final View ringView = new View(ctx) {
+            private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint arcPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF arcRect = new RectF();
+
+            {
+                trackPaint.setStyle(Paint.Style.STROKE);
+                arcPaint.setStyle(Paint.Style.STROKE);
+                arcPaint.setStrokeCap(Paint.Cap.ROUND);
+                textPaint.setTypeface(AndroidUtilities.bold());
+                textPaint.setTextAlign(Paint.Align.CENTER);
+            }
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                int w = getWidth(), h = getHeight();
+                if (w <= 0 || h <= 0) return;
+
+                long nowWall = System.currentTimeMillis();
+                long endMs = Settings.getPomodoroEndMs();
+                boolean isBrk = Settings.isPomodoroBreakPhase();
+                long totalDur = (isBrk ? 5L : 25L) * 60L * 1000L;
+                long remMs = Math.max(0L, endMs - nowWall);
+                boolean active = remMs > 0L;
+
+                if (active) {
+                    statusLabel.setText(isBrk ? "5 Dakika Dinlenme Molası Aktif" : "25 Dakika Derin Odak Aktif");
+                } else {
+                    statusLabel.setText(p.name + " · Odaklanmaya Hazır mısın?");
+                }
+
+                float cx = w * 0.5f, cy = h * 0.5f;
+                float r = Math.min(w, h) * 0.41f;
+                int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+
+                trackPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 0.20f));
+                trackPaint.setStrokeWidth(AndroidUtilities.dpf2(7f));
+                canvas.drawCircle(cx, cy, r, trackPaint);
+
+                float frac = active ? Math.min(1f, remMs / (float) totalDur) : 1.0f;
+                arcRect.set(cx - r, cy - r, cx + r, cy + r);
+                arcPaint.setColor(accent);
+                arcPaint.setStrokeWidth(AndroidUtilities.dpf2(7f));
+                canvas.drawArc(arcRect, -90f, frac * 360f, false, arcPaint);
+
+                long totSec = active ? (remMs / 1000L) : (25L * 60L);
+                String timeStr = String.format(java.util.Locale.US, "%02d:%02d", totSec / 60L, totSec % 60L);
+                textPaint.setTextSize(AndroidUtilities.dpf2(22f));
+                textPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                Paint.FontMetrics fm = textPaint.getFontMetrics();
+                canvas.drawText(timeStr, cx, cy - (fm.ascent + fm.descent) * 0.5f, textPaint);
+
+                if (active && getWindowVisibility() == View.VISIBLE) {
+                    postInvalidateDelayed(250L);
+                }
+            }
+        };
+        container.addView(ringView, LayoutHelper.createLinear(176, 176, Gravity.CENTER_HORIZONTAL, 0, 4, 0, 10));
+
+        LinearLayout btnRow = new LinearLayout(ctx);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        String[] pBtns = {"25 Dk Odak", "5 Dk Mola", "Durdur"};
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            TextView b = new TextView(ctx);
+            b.setText(pBtns[i]);
+            b.setGravity(Gravity.CENTER);
+            b.setTypeface(AndroidUtilities.bold());
+            b.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+            b.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(9), AndroidUtilities.dp(10), AndroidUtilities.dp(9));
+            GradientDrawable bbg = new GradientDrawable();
+            bbg.setCornerRadius(AndroidUtilities.dp(10));
+            if (i == 0) {
+                bbg.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+                b.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
+            } else {
+                bbg.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 0.14f));
+                b.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            }
+            b.setBackground(bbg);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (idx == 0) {
+                        Settings.setPomodoroState(System.currentTimeMillis() + 25L * 60L * 1000L, false);
+                        Settings.addPonyBondXp(p.id, 6);
+                    } else if (idx == 1) {
+                        Settings.setPomodoroState(System.currentTimeMillis() + 5L * 60L * 1000L, true);
+                    } else {
+                        Settings.setPomodoroState(0L, false);
+                    }
+                    ringView.invalidate();
+                }
+            });
+            btnRow.addView(b, LayoutHelper.createLinear(0, -2, 1f, i == 0 ? 0 : 4, 0, i == 2 ? 0 : 4, 0));
+        }
+        container.addView(btnRow, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 6));
+
+        new AlertDialog.Builder(ctx)
+                .setTitle(p.name + " · Pomodoro 25/5 Odak Koçu")
+                .setView(container)
+                .setPositiveButton("Arka Planda Sürdür", null)
+                .show();
     }
 
     private static void showInfoCard(ChatActivity chat, String title, String message) {

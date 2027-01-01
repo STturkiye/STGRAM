@@ -334,17 +334,17 @@ public final class PonyCompanionData {
     public static String[] getQuickPrompts(int id) {
         switch (id) {
             case PONY_RAINBOW:
-                return new String[]{"10 km mil", "Motivasyon", "Saat kaç?"};
+                return new String[]{"%25 indirim 800", "10 km mil", "görevler"};
             case PONY_PINKIE:
-                return new String[]{"yazı tura", "zar at", "Şaka anlat"};
+                return new String[]{"yazı tura", "şifre üret", "Şaka anlat"};
             case PONY_APPLEJACK:
-                return new String[]{"100 cm inch", "Ayın sonu?", "Motivasyon"};
+                return new String[]{"%20 kdv 1500", "notlarım", "Ayın sonu?"};
             case PONY_FLUTTERSHY:
-                return new String[]{"Yorgunum", "Gizlilik nedir?", "Şaka anlat"};
+                return new String[]{"çevir kolay gelsin", "Yorgunum", "görevler"};
             case PONY_RARITY:
-                return new String[]{"Tema önerisi", "20 c f", "Yılbaşı?"};
+                return new String[]{"%30 indirim 1250", "Tema önerisi", "20 c f"};
             default:
-                return new String[]{"25 * 4", "%20 500", "Saat kaç?"};
+                return new String[]{"(120+80)*1.2", "%20 kdv 1500", "çevir merhaba"};
         }
     }
 
@@ -508,6 +508,10 @@ public final class PonyCompanionData {
 
         if (q.isEmpty()) {
             return pickContextualLine(p, "idle");
+        }
+        String advAns = OfflineCompanionAiEngine.trySolveAdvancedQuery(p, raw);
+        if (advAns != null) {
+            return advAns;
         }
         String mathAns = tryEvalLocalMath(raw);
         if (mathAns != null) {

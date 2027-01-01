@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.43",
+                    "Paket 2: Canlı Mini Oyunlar, Günlük Hazine Sandığı ve Gelişmiş Çevrimdışı AI",
+                    "4 Canvas mini oyun (Yıldız Avı, Küreme Sprinti, Kelime Zinciri, Hızlı Hesap ve Bilmece), animasyonlu günlük hazine sandığı ve 3 günlük görev; AI arkadaşa parantezli hesap, KDV/indirim/faiz, yerel hafıza, EN-TR ifade sözlüğü, parola/SHA-256/Base64, ton dönüştürücü ve hazır mesaj şablonları, Pomodoro 25/5 koçu ve yanıtı mesaj taslağına aktarma eklendi."
+            },
+            {
                     "13.2.2.42",
                     "Paket 1: 8 Mevsimli Fizik Sahnesi, 12 Aksesuarlı Gardırop, 16 Canlı Duygu, Göz Kırpma/Ağız Senkronu, İkili Dost Modu & Canlı Sahne Stüdyosu",
                     "Sohbet atmosferi kış karının ötesine taşınarak 8 etkileşimli mevsim + zaman döngülü otomatik mod eklendi (Kış Karı, Tipi Fırtınası, 3B dönen Kiraz Çiçeği / Sakura birikintileri, Yaz Ateş Böcekleri, süzülen Sonbahar Yaprakları, sıçrayan ve camdan süzülen Gece Yağmuru, Gökkuşağı Prizma Sisi, dokununca +5 XP dilek tutulan Kayan Yıldız Yağmuru ve dokunmatik hava dalgası); karakterlere 12 el çizimi vektör aksesuar gardırobu (kış şapkası, rüzgâr atkısı, güneş gözlüğü, stüdyo kulaklık, okuma gözlüğü, altın yıldız tacı, yağmurluk şapkası, ışıklı gece feneri, sırt çantası, papyon, çiçek çelengi, safir yaka rozeti), 16 duygu durumu + çizgi film duygu baloncukları, göz kırpma/uykulu göz kapağı + konuşma senkronu, çift dokunuş özel imza hareketleri, basılı tutma hızlı sahne menüsü, telefon sallama ile yaprak/kar silkeleme, İkili Midilli Arkadaş Modu (15 benzersiz ikili diyalog) ve ayarlar içinde 164dp canlı etkileşimli sahne önizleme kartı eklendi."

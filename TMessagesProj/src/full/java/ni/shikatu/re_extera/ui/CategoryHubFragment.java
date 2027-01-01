@@ -98,6 +98,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_APP_GYRO_SNOW = 408;
     private static final int ID_APP_COMPANIONS = 409;
     private static final int ID_APP_SEASON_WEATHER = 410;
+    private static final int ID_APP_ARCADE = 411;
 
     // CAT_SYSTEM
     private static final int ID_SYS_PREMIUM_STUDIO = 501;
@@ -314,6 +315,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asHeader("Tema, Efekt ve İkonlar"));
         items.add(UItem.asButton(ID_APP_COMPANIONS, R.drawable.msg_fave, "Canlı Arkadaş, Gardırop ve Mevsim Stüdyosu",
                 Settings.getCompanionMode() == 3 ? "Kapalı" : PonyCompanionData.getProfile(Settings.getActivePonyId()).name));
+        items.add(UItem.asButton(ID_APP_ARCADE, R.drawable.msg_fave, "Mini Oyunlar ve Günlük Hazine", "4 Oyun"));
         items.add(UItem.asButton(ID_APP_SEASON_WEATHER, R.drawable.msg_theme, "8 Mevsim ve Hava Sahnesi",
                 SeasonWeatherEngine.SEASON_NAMES[Settings.getSceneSeason()]));
         items.add(UItem.asButton(ID_APP_CUSTOMIZATION, R.drawable.msg_theme, "Kar, Parçacıklar ve Tema Paleti"));
@@ -484,6 +486,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_APP_COMPANIONS:
                 presentFragment(new CompanionStudioFragment());
+                break;
+            case ID_APP_ARCADE:
+                presentFragment(new CompanionArcadeFragment());
                 break;
             case ID_APP_SEASON_WEATHER: {
                 Context sCtx = getParentActivity();

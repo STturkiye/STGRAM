@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.49",
+                    "Sistem Sağlığı & Tanılama Ekranı + Paket 5 Derleme Düzeltmesi",
+                    "NotificationHistoryFragment içindeki AlertDialog listener uyumu düzeltildi ve Paket 5'in tüm özellikleri (Şüpheli Bağlantı Güvenlik Analizörü, Kayıtlı Arama Şablonları, Yerel Bildirim Geçmişi, Tüm Animasyonları Azalt) ile birlikte canlı ABI/RAM/depolama/veritabanı/modül raporu sunan Sistem Sağlığı ve Tanılama ekranı (SystemHealthFragment) eklendi."
+            },
+            {
                     "13.2.2.48",
                     "Paket 5: Şüpheli Link Analizörü, Kayıtlı Arama Şablonları, Yerel Bildirim Geçmişi & Erişilebilirlik",
                     "Punycode (xn--), karışık alfabe taklit alan adı, '@' kandırmacası, ham IP ve doğrudan APK/EXE indirme risklerini çevrimdışı analiz eden Şüpheli Bağlantı Güvenlik Analizörü (UrlSafetyGuard), sık kullanılan arama kalıpları için JSON destekli Kayıtlı Arama Şablonları (SearchTemplatesFragment), Kasa kilitli sohbetleri otomatik gizleyen son 100 mesajlık Yerel Bildirim Geçmişi (NotificationHistoryFragment, varsayılan kapalı) ve tek dokunuşluk 'Tüm Animasyonları Azalt (Erişilebilirlik)' anahtarı eklendi."

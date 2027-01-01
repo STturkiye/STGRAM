@@ -120,6 +120,7 @@ public class SettingsRegistry {
         registerOptionalCategory("ni.shikatu.re_extera.ui.FileHashVerifierFragment", R.drawable.msg_secret);
         registerOptionalCategory("ni.shikatu.re_extera.ui.SearchTemplatesFragment", R.drawable.msg_search);
         registerOptionalCategory("ni.shikatu.re_extera.ui.NotificationHistoryFragment", R.drawable.msg_notifications);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.SystemHealthFragment", R.drawable.msg_stats);
     }
 
     @SuppressWarnings("unchecked")

@@ -1,7 +1,6 @@
 package ni.shikatu.re_extera.ui;
 
 import android.content.Context;
-import android.content.DialogInterface;
 import android.view.View;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -147,9 +146,9 @@ public class NotificationHistoryFragment extends BasePreferencesActivityExtended
                     .setTitle(o.optString("title", "Kayıt"))
                     .setMessage(txt)
                     .setPositiveButton("Kapat", null)
-                    .setNeutralButton("Kopyala", new DialogInterface.OnClickListener() {
+                    .setNeutralButton("Kopyala", new AlertDialog.OnButtonClickListener() {
                         @Override
-                        public void onClick(DialogInterface dialog, int which) {
+                        public void onClick(AlertDialog dialog, int which) {
                             if (AndroidUtilities.addToClipboard(txt)) {
                                 BulletinFactory.of(NotificationHistoryFragment.this).createCopyBulletin("Kopyalandı").show();
                             }

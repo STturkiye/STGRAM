@@ -8,7 +8,7 @@ import org.telegram.messenger.R;
 
 /**
  * Lazy, zero-reallocation static cache for TEStgram's studio-illustrated
- * Snowman and 6 Pony Companion transparent WebP sprites (256x256 RGBA).
+ * Snowman and 6 Pony Companion transparent WebP sprites (512x512 HD RGBA).
  * Safely guards against OOM and returns null if a resource is unavailable.
  */
 public final class CompanionSprites {

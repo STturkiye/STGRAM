@@ -31,7 +31,7 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
             {
                     "13.2.2.40",
                     "Stüdyo Kalitesinde 7 Yeni İllüstrasyon Karakter, Varsayılan Kapalı Kış Sahnesi & Bağlantı İzleyici Temizleyici",
-                    "Basit geometrik daire/oval çizimler tamamen kaldırılarak yerine özel olarak hazırlanmış, şeffaf 256×256 RGBA WebP stüdyo illüstrasyonları (1 kardan adam + 6 özgün midilli arkadaşı; toplam ~124 KB) eklendi ve 120Hz yay/nefes/rüzgâr animasyonlarıyla bağlandı; tüm kış sahnesi, kar efekti, jiroskop ve arkadaş modları varsayılan olarak KAPALI konuma alındı; giden mesajlardaki utm_*, fbclid, gclid, yclid, igsh, si gibi gizlilik izleme parametrelerini otomatik temizleyen Bağlantı İzleyici Temizleyici (UrlTrackerCleaner) eklendi; özel grup/kanal mesaj bağlantısı kopyalamadaki -100 önek hatası giderildi."
+                    "Basit geometrik daire/oval çizimler tamamen kaldırılarak yerine özel olarak hazırlanmış, yüksek çözünürlüklü şeffaf 512×512 RGBA WebP stüdyo illüstrasyonları (1 kardan adam + 6 özgün midilli arkadaşı) eklendi ve 120Hz yay/nefes/rüzgâr animasyonlarıyla bağlandı; tüm kış sahnesi, kar efekti, jiroskop ve arkadaş modları varsayılan olarak KAPALI konuma alındı; giden mesajlardaki utm_*, fbclid, gclid, yclid, igsh, si gibi gizlilik izleme parametrelerini otomatik temizleyen Bağlantı İzleyici Temizleyici (UrlTrackerCleaner) eklendi; özel grup/kanal mesaj bağlantısı kopyalamadaki -100 önek hatası giderildi."
             },
             {
                     "13.2.2.39",

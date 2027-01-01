@@ -1,5 +1,6 @@
 package ni.shikatu.re_extera.ui;
 
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
@@ -20,6 +21,7 @@ public final class PonyCompanionRenderer {
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path path = new Path();
     private final Path path2 = new Path();
     private final RectF rect = new RectF();
@@ -61,6 +63,13 @@ public final class PonyCompanionRenderer {
             boolean musicPlaying
     ) {
         if (p == null || scale <= 0.02f) {
+            return;
+        }
+        // Prefer high-craft studio-illustrated transparent WebP sprite when available!
+        Bitmap sprite = CompanionSprites.getPonyBitmap(null, p.id);
+        if (sprite != null && !sprite.isRecycled()) {
+            drawStudioPonySprite(canvas, p, sprite, cx, feetY, scale, facingDir, timeSec,
+                    walkPhase, walkAmount, headPitchDeg, snowOnHead, magicGlow, dragging, musicPlaying);
             return;
         }
         int outlineColor = ColorUtils.blendARGB(p.coatShade, Color.BLACK, 0.36f);
@@ -209,6 +218,91 @@ public final class PonyCompanionRenderer {
 
         // 10. Signature ambient aura particles (butterflies / diamonds / stars)
         drawSignatureAmbient(canvas, p, bodyCenterX, bodyCenterY, timeSec, magicGlow);
+
+        canvas.restore();
+    }
+
+    /**
+     * Renders the studio-illustrated transparent WebP pony sprite with smooth
+     * 120Hz organic motion (breathing, trot bounce, tilt, music groove, magic aura & snow).
+     */
+    private void drawStudioPonySprite(
+            Canvas canvas,
+            PonyCompanionData.PonyProfile p,
+            Bitmap sprite,
+            float cx,
+            float feetY,
+            float scale,
+            float facingDir,
+            float timeSec,
+            float walkPhase,
+            float walkAmount,
+            float headPitchDeg,
+            float snowOnHead,
+            float magicGlow,
+            boolean dragging,
+            boolean musicPlaying
+    ) {
+        float bob = (p.hasWings && walkAmount > 0.15f)
+                ? (float) Math.sin(timeSec * 3.8f) * AndroidUtilities.dpf2(4.2f)
+                : (float) Math.abs(Math.sin(walkPhase)) * (-AndroidUtilities.dpf2(3.6f) * walkAmount);
+        float musicBounce = musicPlaying ? (float) Math.abs(Math.sin(timeSec * 6.4f)) * (-AndroidUtilities.dpf2(4.0f)) : 0f;
+        float breath = (float) Math.sin(timeSec * 2.2f);
+        float sx = (1.0f - breath * 0.018f) * (dragging ? 1.06f : 1.0f);
+        float sy = (1.0f + breath * 0.022f) * (dragging ? 0.94f : 1.0f);
+        float tiltDeg = (dragging ? (float) Math.sin(timeSec * 14f) * 8.5f : (float) Math.sin(walkPhase) * 3.4f * walkAmount)
+                + headPitchDeg * 0.35f;
+
+        float size = AndroidUtilities.dpf2(68f) * scale;
+
+        canvas.save();
+        canvas.translate(cx, feetY);
+
+        // Soft ground contact shadow
+        float shadowScale = p.hasWings ? (0.82f - 0.10f * (float) Math.sin(timeSec * 3.8f)) : 1.0f;
+        fillPaint.setShader(null);
+        fillPaint.setColor(Color.argb(62, 18, 32, 52));
+        rect.set(-size * 0.34f * shadowScale, -AndroidUtilities.dpf2(4.0f) * scale,
+                size * 0.34f * shadowScale, AndroidUtilities.dpf2(3.5f) * scale);
+        canvas.drawOval(rect, fillPaint);
+
+        // Soft magic glow aura behind unicorn/alicorn when active
+        if (p.hasHorn && magicGlow > 0.18f) {
+            float gr = size * 0.52f;
+            if (cachedHornGrad == null || cachedHornTint != p.emblemColor) {
+                cachedHornTint = p.emblemColor;
+                cachedHornGrad = new RadialGradient(
+                        0f, 0f, 1.0f,
+                        new int[]{ColorUtils.setAlphaComponent(p.emblemColor, 105), ColorUtils.setAlphaComponent(p.emblemColor, 0)},
+                        null, Shader.TileMode.CLAMP
+                );
+            }
+            shaderMatrix.setScale(gr, gr);
+            shaderMatrix.postTranslate(0f, -size * 0.52f + bob);
+            cachedHornGrad.setLocalMatrix(shaderMatrix);
+            fillPaint.setShader(cachedHornGrad);
+            canvas.drawCircle(0f, -size * 0.52f + bob, gr, fillPaint);
+            fillPaint.setShader(null);
+        }
+
+        canvas.translate(0f, bob + musicBounce);
+        canvas.rotate(tiltDeg);
+        canvas.scale((facingDir >= 0 ? 1f : -1f) * sx, sy);
+
+        rect.set(-size * 0.5f, -size * 0.96f, size * 0.5f, size * 0.04f);
+        canvas.drawBitmap(sprite, null, rect, bitmapPaint);
+
+        // Real flake-accumulated snow dusting cap on head/mane/hat
+        if (snowOnHead > 0.06f) {
+            int sa = (int) (238 * Math.min(1.0f, snowOnHead * 1.4f));
+            float sh = AndroidUtilities.dpf2(1.8f + 4.2f * snowOnHead) * scale;
+            fillPaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, sa));
+            rect.set(-size * 0.16f, -size * 0.89f - sh * 0.5f, size * 0.24f, -size * 0.85f + sh * 0.6f);
+            canvas.drawOval(rect, fillPaint);
+        }
+
+        // Signature ambient aura particles (butterflies / diamonds / stars)
+        drawSignatureAmbient(canvas, p, 0f, -size * 0.34f, timeSec, magicGlow);
 
         canvas.restore();
     }

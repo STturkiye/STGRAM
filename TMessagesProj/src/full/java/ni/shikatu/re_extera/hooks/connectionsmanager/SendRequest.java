@@ -11,6 +11,7 @@ import ni.shikatu.re_extera.utils.CompatQueues;
 import ni.shikatu.re_extera.utils.InternalUtils;
 import ni.shikatu.re_extera.utils.MessageUtils;
 import ni.shikatu.re_extera.utils.ServerReadTracker;
+import ni.shikatu.re_extera.utils.UrlTrackerCleaner;
 import ni.shikatu.re_extera.hooks.userconfig.isPremium;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestDelegate;
@@ -47,9 +48,9 @@ public class SendRequest extends XC_MethodHook {
                 PacketRingBuffer.record(currentAccount, request, PacketRingBuffer.STATUS_SENT);
                 return;
             }
-            if (request instanceof TLRPC.TL_messages_sendMessage && Settings.getTrimOutgoingMessage()) {
+            if (request instanceof TLRPC.TL_messages_sendMessage) {
                 TLRPC.TL_messages_sendMessage sm = (TLRPC.TL_messages_sendMessage) request;
-                if (sm.message != null) {
+                if (Settings.getTrimOutgoingMessage() && sm.message != null) {
                     int lead = 0;
                     int len = sm.message.length();
                     while (lead < len && sm.message.charAt(lead) <= ' ') lead++;
@@ -74,6 +75,9 @@ public class SendRequest extends XC_MethodHook {
                             }
                         }
                     }
+                }
+                if (Settings.getCleanUrlTrackers()) {
+                    UrlTrackerCleaner.cleanOutgoingMessage(sm);
                 }
             } else if (request instanceof TLRPC.TL_messages_forwardMessages && Settings.getForwardNoQuoteDefault()) {
                 ((TLRPC.TL_messages_forwardMessages) request).drop_author = true;

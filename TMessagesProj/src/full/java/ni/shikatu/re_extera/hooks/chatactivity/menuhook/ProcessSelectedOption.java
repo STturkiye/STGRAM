@@ -171,7 +171,12 @@ public class ProcessSelectedOption extends XC_MethodHook {
                     if (un != null && !un.isEmpty()) {
                         link = "https://t.me/" + un + "/" + mid;
                     } else {
-                        link = "https://t.me/c/" + Math.abs(did) + "/" + mid;
+                        long absId = Math.abs(did);
+                        String rawId = String.valueOf(absId);
+                        if (rawId.startsWith("100") && rawId.length() > 10) {
+                            rawId = rawId.substring(3);
+                        }
+                        link = "https://t.me/c/" + rawId + "/" + mid;
                     }
                 } else {
                     link = "Sohbet ID: " + did + " · Mesaj ID: #" + mid;

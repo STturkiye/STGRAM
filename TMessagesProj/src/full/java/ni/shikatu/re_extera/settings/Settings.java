@@ -154,9 +154,9 @@ public final class Settings {
         putFloat("stgram_snowman_pos_y", normY);
     }
 
-    // Companion mode: 0 = Snowman + Pony, 1 = Snowman only, 2 = Pony only, 3 = Off
+    // Companion mode: 0 = Snowman + Pony, 1 = Snowman only, 2 = Pony only, 3 = Off (default: Off)
     public static int getCompanionMode() {
-        return getInt("stgram_companion_mode", 0);
+        return getInt("stgram_companion_mode", 3);
     }
 
     public static void setCompanionMode(int mode) {
@@ -878,7 +878,7 @@ public final class Settings {
     }
 
     public static boolean getSnowEffectEnabled() {
-        return getBool("stgram_snow_enabled", true);
+        return getBool("stgram_snow_enabled", false);
     }
 
     public static void setSnowEffectEnabled(boolean v) {
@@ -1364,6 +1364,14 @@ public final class Settings {
         putBool("stgram_trim_outgoing_msg", v);
     }
 
+    public static boolean getCleanUrlTrackers() {
+        return getBool("stgram_clean_url_trackers", false);
+    }
+
+    public static void setCleanUrlTrackers(boolean v) {
+        putBool("stgram_clean_url_trackers", v);
+    }
+
     public static boolean getForwardNoQuoteDefault() {
         return getBool("stgram_forward_no_quote_default", false);
     }
@@ -1406,7 +1414,7 @@ public final class Settings {
     }
 
     public static boolean getWinterChatSceneEnabled() {
-        return getBool("stgram_winter_chat_scene", true);
+        return getBool("stgram_winter_chat_scene", false);
     }
 
     public static void setWinterChatSceneEnabled(boolean v) {
@@ -1414,7 +1422,7 @@ public final class Settings {
     }
 
     public static boolean getGyroSnowEnabled() {
-        return getBool("stgram_gyro_snow", true);
+        return getBool("stgram_gyro_snow", false);
     }
 
     public static void setGyroSnowEnabled(boolean v) {

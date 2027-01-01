@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.40",
+                    "Stüdyo Kalitesinde 7 Yeni İllüstrasyon Karakter, Varsayılan Kapalı Kış Sahnesi & Bağlantı İzleyici Temizleyici",
+                    "Basit geometrik daire/oval çizimler tamamen kaldırılarak yerine özel olarak hazırlanmış, şeffaf 256×256 RGBA WebP stüdyo illüstrasyonları (1 kardan adam + 6 özgün midilli arkadaşı; toplam ~124 KB) eklendi ve 120Hz yay/nefes/rüzgâr animasyonlarıyla bağlandı; tüm kış sahnesi, kar efekti, jiroskop ve arkadaş modları varsayılan olarak KAPALI konuma alındı; giden mesajlardaki utm_*, fbclid, gclid, yclid, igsh, si gibi gizlilik izleme parametrelerini otomatik temizleyen Bağlantı İzleyici Temizleyici (UrlTrackerCleaner) eklendi; özel grup/kanal mesaj bağlantısı kopyalamadaki -100 önek hatası giderildi."
+            },
+            {
                     "13.2.2.39",
                     "Final Gece Cilası: Yumuşak Kar Solması, Çoklu Dokunma Koruması, Yaylı Geri Doğuş & Yeni AI Keşif Çipleri",
                     "Kar taneleri artık ekranın üst ve alt kenarlarında yumuşakça belirip sönüyor; iki parmaklı yakınlaştırma/hareketlerde karakter sürüklemenin kazara tetiklenmesini önleyen çoklu dokunma koruması eklendi; fırlatılan kardan adam geri doğarken yaylı pop-in sıçraması yapıyor ve midilli \"Tekrar hoş geldin!\" diyerek karşılıyor; hızlı soru çipleri yeni birim dönüştürme (10 km mil, 100 cm inch, 20 c f), yazı tura ve zar at araçlarını sergileyecek şekilde güncellendi."

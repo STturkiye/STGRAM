@@ -54,6 +54,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_CHAT_VOICE_SPEED = 205;
     private static final int ID_CHAT_EDIT_DIFF = 206;
     private static final int ID_CHAT_QUICK_BUTTONS = 207;
+    private static final int ID_CHAT_CLEAN_URLS = 208;
     private static final int ID_CHAT_UNREAD_HUB = 210;
     private static final int ID_CHAT_CLEANER = 211;
     private static final int ID_CHAT_KEYWORD_ALERTS = 212;
@@ -234,6 +235,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asCheck(ID_CHAT_SHOW_SECONDS, "Saniyeli Mesaj Saati (HH:mm:ss)").setChecked(Settings.getShowSecondsInTime()));
         items.add(UItem.asCheck(ID_CHAT_FWD_NO_QUOTE, "Alıntısız İlet Varsayılanı").setChecked(Settings.getForwardNoQuoteDefault()));
         items.add(UItem.asCheck(ID_CHAT_TRIM_OUTGOING, "Giden Mesaj Boşluk Temizleyici").setChecked(Settings.getTrimOutgoingMessage()));
+        items.add(UItem.asCheck(ID_CHAT_CLEAN_URLS, "Bağlantı İzleyici Temizleyici (utm / fbclid / igsh / si)").setChecked(Settings.getCleanUrlTrackers()));
         items.add(UItem.asButton(ID_CHAT_VOICE_SPEED, R.drawable.msg_speed, "Sesli / Video Oynatma Hızı Ön Ayarı", formatVoiceSpeed(Settings.getVoiceSpeedPreset())));
         items.add(UItem.asCheck(ID_CHAT_EDIT_DIFF, "Düzenleme Geçmişi Kelime Farkı (Diff)").setChecked(Settings.getEditWordDiffEnabled()));
         items.add(UItem.asCheck(ID_CHAT_QUICK_BUTTONS, "Sohbet İçi @ Etiket ve > Hızlı Geçiş Butonları").setChecked(Settings.getChatQuickButtonsEnabled()));
@@ -378,6 +380,10 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
             case ID_CHAT_TRIM_OUTGOING:
                 Settings.setTrimOutgoingMessage(!Settings.getTrimOutgoingMessage());
                 refreshCheckBox(item, position, Settings.getTrimOutgoingMessage(), false);
+                break;
+            case ID_CHAT_CLEAN_URLS:
+                Settings.setCleanUrlTrackers(!Settings.getCleanUrlTrackers());
+                refreshCheckBox(item, position, Settings.getCleanUrlTrackers(), false);
                 break;
             case ID_CHAT_VOICE_SPEED:
                 showVoiceSpeedBottomSheet();

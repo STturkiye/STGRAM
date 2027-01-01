@@ -1,6 +1,7 @@
 package ni.shikatu.re_extera.ui;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
@@ -89,6 +90,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private final Paint detailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint handlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
     private final Path driftPath = new Path();
     private final Path highlightPath = new Path();
@@ -1908,6 +1910,61 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         snowShadowPaint.setColor(Color.argb(64, 18, 36, 58));
         tmpRect.set(-AndroidUtilities.dpf2(20f), -AndroidUtilities.dpf2(3f), AndroidUtilities.dpf2(20f), AndroidUtilities.dpf2(3.2f));
         canvas.drawOval(tmpRect, snowShadowPaint);
+
+        // Prefer high-craft studio-illustrated transparent WebP snowman sprite!
+        Bitmap snowSprite = CompanionSprites.getSnowmanBitmap(getContext());
+        if (snowSprite != null && !snowSprite.isRecycled()) {
+            float sprSize = AndroidUtilities.dpf2(88f);
+            float breathSx = 1.0f - breath * 0.014f;
+            float breathSy = 1.0f + breath * 0.018f;
+            float swayDeg = activeDrag == DRAG_SNOWMAN
+                    ? (float) Math.sin(clockSec * 14f) * 8.5f
+                    : (headRoll * 0.52f + (musicPlayingNow ? (float) Math.sin(clockSec * 6.4f) * 5.2f : 0f));
+            float flipX = (snowState == STATE_WATCH_PONY && ponyX > snowmanX + AndroidUtilities.dp(10)) ? -1f : 1f;
+
+            // Night lantern soft warm glow (20:00–07:00) near waving twig hand
+            if (isNightHours && activeDrag != DRAG_SNOWMAN) {
+                float lx = -sprSize * 0.36f * flipX;
+                float ly = -sprSize * 0.52f;
+                float fl = 0.88f + 0.12f * (float) Math.sin(clockSec * 9.5f);
+                float gr = Math.max(2f, AndroidUtilities.dpf2(21f) * fl);
+                if (cachedLanternGrad == null) {
+                    cachedLanternGrad = new RadialGradient(
+                            0f, 0f, 1.0f,
+                            new int[]{Color.argb(128, 255, 214, 112), Color.argb(44, 255, 176, 64), Color.argb(0, 255, 160, 40)},
+                            new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP
+                    );
+                }
+                shaderMatrix.setScale(gr, gr);
+                shaderMatrix.postTranslate(lx, ly);
+                cachedLanternGrad.setLocalMatrix(shaderMatrix);
+                bodyPaint.setShader(cachedLanternGrad);
+                canvas.drawCircle(lx, ly, gr, bodyPaint);
+                bodyPaint.setShader(null);
+            }
+
+            canvas.save();
+            canvas.rotate(swayDeg);
+            canvas.scale(flipX * breathSx, breathSy);
+            tmpRect.set(-sprSize * 0.5f, -sprSize * 0.96f, sprSize * 0.5f, sprSize * 0.04f);
+            canvas.drawBitmap(snowSprite, null, tmpRect, bitmapPaint);
+
+            // Real flake-accumulated extra snow dusting on top of hat
+            if (snowmanHatSnow > 0.08f) {
+                float ch = AndroidUtilities.dpf2(1.8f + 4.4f * snowmanHatSnow);
+                snowFillPaint.setColor(ColorUtils.setAlphaComponent(snowBright, (int) (242 * Math.min(1f, snowmanHatSnow * 1.4f))));
+                tmpRect.set(-sprSize * 0.12f, -sprSize * 0.89f - ch * 0.5f, sprSize * 0.16f, -sprSize * 0.85f + ch * 0.5f);
+                canvas.drawOval(tmpRect, snowFillPaint);
+            }
+
+            // Snowball visible in waving hand during throw windup
+            if (snowState == STATE_THROW_BALL && throwProg < 0.52f) {
+                drawShadedSphere(canvas, sprSize * 0.34f, -sprSize * 0.42f, AndroidUtilities.dpf2(5.2f), Color.WHITE, snowMid, snowShade);
+            }
+            canvas.restore();
+            canvas.restore();
+            return;
+        }
 
         float rBottom = AndroidUtilities.dpf2(18.5f);
         float cyBottom = -rBottom + AndroidUtilities.dpf2(2f);

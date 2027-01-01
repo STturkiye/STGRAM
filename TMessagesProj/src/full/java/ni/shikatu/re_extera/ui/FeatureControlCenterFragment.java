@@ -47,6 +47,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
     private static final int ID_TRIM_OUTGOING = 209;
     private static final int ID_SEND_HD_PHOTOS = 210;
     private static final int ID_CHAT_QUICK_BUTTONS = 211;
+    private static final int ID_CLEAN_URLS = 212;
 
     // 3. Gorunum ve Karsilama
     private static final int ID_SNOW_EFFECT = 301;
@@ -70,7 +71,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
     private static final int ID_DEV_VOIP_FORCE_RELAY = 503;
     private static final int ID_DEV_SNIFFER = 504;
 
-    private static final int TOTAL_MANAGED_FEATURES = 39;
+    private static final int TOTAL_MANAGED_FEATURES = 40;
 
     public static int getTotalManagedFeatures() {
         return TOTAL_MANAGED_FEATURES;
@@ -102,6 +103,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
         if (Settings.getShowSecondsInTime()) c++;
         if (Settings.getForwardNoQuoteDefault()) c++;
         if (Settings.getTrimOutgoingMessage()) c++;
+        if (Settings.getCleanUrlTrackers()) c++;
         if (SharedConfig.photoHighQualityDefault) c++;
         if (Settings.getChatQuickButtonsEnabled()) c++;
 
@@ -184,6 +186,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_SHOW_SECONDS, "Saniyeli Mesaj Saati (HH:mm:ss)").setChecked(Settings.getShowSecondsInTime()), "fccShowSeconds", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_FORWARD_NO_QUOTE, "Alıntısız İlet Varsayılanı").setChecked(Settings.getForwardNoQuoteDefault()), "fccForwardNoQuote", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_TRIM_OUTGOING, "Giden Mesaj Boşluk Temizleyici").setChecked(Settings.getTrimOutgoingMessage()), "fccTrimOutgoing", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_CLEAN_URLS, "Bağlantı İzleyici Temizleyici (utm / fbclid / igsh)").setChecked(Settings.getCleanUrlTrackers()), "fccCleanUrls", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_SEND_HD_PHOTOS, "Varsayılan HD Fotoğraf Gönderimi").setChecked(SharedConfig.photoHighQualityDefault), "fccSendHdPhotos", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_CHAT_QUICK_BUTTONS, "Sohbet İçi @ Etiket ve > Hızlı Geçiş Butonları").setChecked(Settings.getChatQuickButtonsEnabled()), "fccChatQuickButtons", this));
         items.add(UItem.asShadow());
@@ -314,6 +317,10 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
                 break;
             case ID_TRIM_OUTGOING:
                 Settings.setTrimOutgoingMessage(!Settings.getTrimOutgoingMessage());
+                reloadList();
+                break;
+            case ID_CLEAN_URLS:
+                Settings.setCleanUrlTrackers(!Settings.getCleanUrlTrackers());
                 reloadList();
                 break;
             case ID_SEND_HD_PHOTOS: {

@@ -409,6 +409,15 @@ public final class Settings {
         putInt("stgram_shake_gesture_action", action);
     }
 
+    // ===== 13.2.2.47 Paket 4: Privacy, Crypto & Media Safety =====
+    public static boolean getClipboardAutoClearEnabled() {
+        return getBool("stgram_clip_autoclear_enabled", false);
+    }
+
+    public static void setClipboardAutoClearEnabled(boolean enabled) {
+        putBool("stgram_clip_autoclear_enabled", enabled);
+    }
+
     // ===== 13.2.2.44 Paket 3: Local IF-THEN Automation Rule Engine =====
     public static boolean getAutomationEnabled() {
         return getBool("stgram_auto_rules_enabled", false);

@@ -170,6 +170,7 @@ public final class QuickCipherHelper {
                 try {
                     String enc = encrypt(plain, pass);
                     if (AndroidUtilities.addToClipboard(enc)) {
+                        ClipboardAutoClearHelper.scheduleIfEnabled(ctx, enc);
                         if (ref[0] != null) ref[0].dismiss();
                         BulletinFactory.of(fragment).createCopyBulletin("Şifreli mesaj kopyalandı (sohbete yapıştırabilirsin)").show();
                     }
@@ -231,6 +232,7 @@ public final class QuickCipherHelper {
                                 @Override
                                 public void onClick(AlertDialog dialog, int which) {
                                     if (AndroidUtilities.addToClipboard(plain)) {
+                                        ClipboardAutoClearHelper.scheduleIfEnabled(ctx, plain);
                                         BulletinFactory.of(fragment).createCopyBulletin("Çözülen metin kopyalandı").show();
                                     }
                                 }

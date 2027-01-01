@@ -58,6 +58,8 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_PRIV_SHADOWBAN = 108;
     private static final int ID_PRIV_QUICK_CIPHER = 109;
     private static final int ID_PRIV_AUTOMATION = 110;
+    private static final int ID_PRIV_FILE_HASH_EXIF = 111;
+    private static final int ID_PRIV_CLIP_AUTOCLEAR = 112;
 
     // CAT_CHATS
     private static final int ID_CHAT_DELETE_MY_MSGS = 201;
@@ -271,6 +273,8 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(ID_PRIV_FOCUS, R.drawable.msg_recent, "Odak ve Uyku Zamanlayıcısı", Settings.isFocusOrQuietActive() ? "Aktif" : "Hazır"));
         items.add(UItem.asButton(ID_PRIV_SHADOWBAN, R.drawable.msg_block, Localization.SHADOWBAN));
         items.add(UItem.asButton(ID_PRIV_QUICK_CIPHER, R.drawable.msg_secret, "AES-256-GCM Metin Şifreleyici", "Şifreli Mesaj Oluştur"));
+        items.add(UItem.asButton(ID_PRIV_FILE_HASH_EXIF, R.drawable.msg_info, "SHA-256 Doğrulayıcı ve EXIF Temizleyici", "APK / JPEG"));
+        items.add(UItem.asCheck(ID_PRIV_CLIP_AUTOCLEAR, "60 sn Otomatik Pano Temizleyici (Hassas Kopyalar)").setChecked(Settings.getClipboardAutoClearEnabled()));
         items.add(UItem.asButton(ID_PRIV_AUTOMATION, R.drawable.msg_speed, "IF-THEN Otomasyon Kuralları", Settings.getAutomationEnabled() ? "Aktif" : "Kapalı"));
         items.add(UItem.asShadow("Tüm gizlilik ve kasa verileri yalnızca cihazınızda yerel olarak işlenir."));
     }
@@ -434,6 +438,13 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_PRIV_QUICK_CIPHER:
                 QuickCipherHelper.showEncryptSheet(this);
+                break;
+            case ID_PRIV_FILE_HASH_EXIF:
+                presentFragment(new FileHashVerifierFragment());
+                break;
+            case ID_PRIV_CLIP_AUTOCLEAR:
+                Settings.setClipboardAutoClearEnabled(!Settings.getClipboardAutoClearEnabled());
+                refreshCheckBox(item, position, Settings.getClipboardAutoClearEnabled(), false);
                 break;
             case ID_PRIV_AUTOMATION:
                 presentFragment(new AutomationRulesFragment());

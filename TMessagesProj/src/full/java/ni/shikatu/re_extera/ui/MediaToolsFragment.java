@@ -3,7 +3,10 @@ package ni.shikatu.re_extera.ui;
 import android.content.Context;
 import android.view.View;
 import java.io.File;
+import java.io.FileInputStream;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Locale;
 import ni.shikatu.re_extera.settings.newui.BasePreferencesActivityExtended;
 import org.telegram.messenger.AndroidUtilities;
@@ -32,9 +35,15 @@ public class MediaToolsFragment extends BasePreferencesActivityExtended {
     private static final int ID_CLEAN_DOCS = 104;
     private static final int ID_CLEAN_CACHE = 105;
     private static final int ID_RESCAN = 106;
+    private static final int ID_DUP_SCAN = 107;
+    private static final int ID_DUP_CLEAN = 108;
     private static final int ID_HD_PHOTOS = 201;
 
     private boolean scanning = true;
+    private boolean dupScanning = false;
+    private boolean dupScanned = false;
+    private final ArrayList<File> duplicateFiles = new ArrayList<>();
+    private long duplicateBytes = 0L;
     private long imgBytes, vidBytes, audBytes, docBytes, cacheBytes;
     private int imgFiles, vidFiles, audFiles, docFiles, cacheFiles;
 
@@ -151,6 +160,15 @@ public class MediaToolsFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(ID_RESCAN, R.drawable.msg_reset, "Klasörleri Yeniden Tara"));
         items.add(UItem.asShadow("Silinen önbellek dosyaları bulut sohbetlerinden gerektiğinde tekrar indirilir; mesajlarınız silinmez."));
 
+        items.add(UItem.asHeader("Yinelenen Medya Avcısı (SHA-256)"));
+        items.add(UItem.asButton(ID_DUP_SCAN, R.drawable.msg_search, "Kopya Fotoğraf ve Videoları Tara",
+                dupScanning ? "Taranıyor..." : (dupScanned ? (duplicateFiles.size() + " kopya") : "Başlat")));
+        if (dupScanned && !duplicateFiles.isEmpty()) {
+            items.add(UItem.asButton(ID_DUP_CLEAN, R.drawable.msg_delete,
+                    "Kopyaları Temizle (" + duplicateFiles.size() + " dosya)", fmtSize(duplicateBytes) + " kazan"));
+        }
+        items.add(UItem.asShadow("Aynı boyutta ve birebir aynı SHA-256 özetli kopyaları bulur. Her gruptan her zaman 1 orijinal kopya korunur."));
+
         items.add(UItem.asHeader("Hızlı Medya Kalitesi"));
         items.add(UItem.asCheck(ID_HD_PHOTOS, "Varsayılan HD Fotoğraf Gönderimi").setChecked(SharedConfig.photoHighQualityDefault));
         items.add(UItem.asShadow());
@@ -160,6 +178,10 @@ public class MediaToolsFragment extends BasePreferencesActivityExtended {
     public void onClick(UItem item, View view, int position, float x, float y) {
         if (item.id == ID_RESCAN) {
             triggerScan();
+        } else if (item.id == ID_DUP_SCAN) {
+            if (!dupScanning) triggerDuplicateScan();
+        } else if (item.id == ID_DUP_CLEAN) {
+            confirmCleanDuplicates();
         } else if (item.id == ID_HD_PHOTOS) {
             boolean next = !SharedConfig.photoHighQualityDefault;
             SharedConfig.photoHighQualityDefault = next;
@@ -201,6 +223,137 @@ public class MediaToolsFragment extends BasePreferencesActivityExtended {
                                     public void run() {
                                         BulletinFactory.of(MediaToolsFragment.this)
                                                 .createSimpleBulletin(R.drawable.msg_delete, label + ": " + count + " dosya temizlendi")
+                                                .show();
+                                        triggerScan();
+                                    }
+                                });
+                            }
+                        });
+                    }
+                })
+                .show();
+    }
+
+    private void triggerDuplicateScan() {
+        dupScanning = true;
+        dupScanned = false;
+        duplicateFiles.clear();
+        duplicateBytes = 0L;
+        reloadList();
+        Utilities.globalQueue.postRunnable(new Runnable() {
+            @Override
+            public void run() {
+                HashMap<Long, ArrayList<File>> bySize = new HashMap<>();
+                int[] dirs = {FileLoader.MEDIA_DIR_IMAGE, FileLoader.MEDIA_DIR_VIDEO,
+                        FileLoader.MEDIA_DIR_AUDIO, FileLoader.MEDIA_DIR_DOCUMENT};
+                for (int d : dirs) {
+                    collectForDup(FileLoader.getDirectory(d), bySize, 0);
+                }
+                final ArrayList<File> found = new ArrayList<>();
+                long wasted = 0L;
+                for (ArrayList<File> group : bySize.values()) {
+                    if (group.size() < 2) continue;
+                    HashMap<String, File> seenHash = new HashMap<>();
+                    for (File f : group) {
+                        String h = quickSha256(f);
+                        if (h == null) continue;
+                        if (seenHash.containsKey(h)) {
+                            found.add(f);
+                            wasted += f.length();
+                        } else {
+                            seenHash.put(h, f);
+                        }
+                    }
+                }
+                final long totalWasted = wasted;
+                AndroidUtilities.runOnUIThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        duplicateFiles.clear();
+                        duplicateFiles.addAll(found);
+                        duplicateBytes = totalWasted;
+                        dupScanning = false;
+                        dupScanned = true;
+                        reloadList();
+                        BulletinFactory.of(MediaToolsFragment.this).createSimpleBulletin(
+                                R.drawable.msg_search,
+                                found.isEmpty() ? "Kopya medya bulunamadı!" : (found.size() + " kopya dosya bulundu (" + fmtSize(totalWasted) + ")")
+                        ).show();
+                    }
+                });
+            }
+        });
+    }
+
+    private static void collectForDup(File f, HashMap<Long, ArrayList<File>> bySize, int depth) {
+        if (f == null || depth > 4 || !f.exists()) return;
+        if (f.isFile()) {
+            if (".nomedia".equals(f.getName()) || f.length() < 1024L || f.length() > 150L * 1024L * 1024L) return;
+            ArrayList<File> list = bySize.get(f.length());
+            if (list == null) {
+                list = new ArrayList<>();
+                bySize.put(f.length(), list);
+            }
+            list.add(f);
+            return;
+        }
+        File[] children = f.listFiles();
+        if (children == null) return;
+        for (int i = 0; i < children.length; i++) {
+            collectForDup(children[i], bySize, depth + 1);
+        }
+    }
+
+    private static String quickSha256(File f) {
+        FileInputStream fis = null;
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            fis = new FileInputStream(f);
+            byte[] buf = new byte[32768];
+            int n;
+            while ((n = fis.read(buf)) != -1) {
+                md.update(buf, 0, n);
+            }
+            byte[] dig = md.digest();
+            StringBuilder sb = new StringBuilder(dig.length * 2);
+            for (byte b : dig) sb.append(String.format("%02x", b & 0xFF));
+            return sb.toString();
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (fis != null) {
+                try { fis.close(); } catch (Throwable ignored) {}
+            }
+        }
+    }
+
+    private void confirmCleanDuplicates() {
+        Context ctx = getParentActivity();
+        if (ctx == null || duplicateFiles.isEmpty()) return;
+        final ArrayList<File> toDelete = new ArrayList<>(duplicateFiles);
+        new AlertDialog.Builder(ctx)
+                .setTitle("Kopya Dosyalar Silinsin mi?")
+                .setMessage(toDelete.size() + " adet yinelenen dosya (" + fmtSize(duplicateBytes) + ") silinecek. Her grubun orijinal kopyası korunur.")
+                .setNegativeButton("Vazgeç", null)
+                .setPositiveButton("Sil", new AlertDialog.OnButtonClickListener() {
+                    @Override
+                    public void onClick(AlertDialog dialog, int which) {
+                        Utilities.globalQueue.postRunnable(new Runnable() {
+                            @Override
+                            public void run() {
+                                int removed = 0;
+                                for (File f : toDelete) {
+                                    if (f.exists() && f.delete()) removed++;
+                                }
+                                final int rCount = removed;
+                                AndroidUtilities.runOnUIThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        duplicateFiles.clear();
+                                        duplicateBytes = 0L;
+                                        dupScanned = false;
+                                        BulletinFactory.of(MediaToolsFragment.this)
+                                                .createSimpleBulletin(R.drawable.msg_delete, rCount + " kopya dosya temizlendi")
                                                 .show();
                                         triggerScan();
                                     }

@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.47",
+                    "Paket 4: SHA-256 Dosya Doğrulayıcı, Kayıpsız JPEG EXIF Temizleyici, 60sn Pano Temizleyici & Yinelenen Medya Avcısı",
+                    "Gizlilik ve Güvenlik altına büyük APK/ZIP dosyalarını akış halinde doğrulayan SHA-256/SHA-1/MD5 hesaplayıcı ve kayıpsız ikili JPEG EXIF/GPS/XMP/IPTC temizleyici (FileHashVerifierFragment + ExifCleanerHelper), AES-256 kopyalamaları sonrası aynı içerik panodaysa 60 saniyede güvenle silen otomatik pano temizleyici (ClipboardAutoClearHelper, varsayılan kapalı) ve Medya & Önbellek Stüdyosu'na orijinal kopyayı her zaman koruyan SHA-256 tabanlı Yinelenen Medya Avcısı (MediaToolsFragment v2) eklendi."
+            },
+            {
                     "13.2.2.46",
                     "Paket 3 Cilalar: Mini App Üstü Elle Kontrollü Rutin Kapsülü, Başlatıcı Kısayolları & Sallama Hareket Eşleyici",
                     "Mini App açıkken bile ekranda kalan sürüklenebilir, zamanlayıcılı ve özel kontrol adımlı (JSON destekli) elle kontrollü Rutin Rehber Kapsülü (RoutineOverlayService), uygulama ikonuna basılı tutunca Hayalet Modu / Günlük Rutinler / Sohbet Kasası / Mini Oyunlar geçişi sağlayan Android App Shortcuts (StgramShortcutHelper) ve özelleştirilebilir telefon sallama hareket eşleyicisi (GestureMapperHelper) eklendi."

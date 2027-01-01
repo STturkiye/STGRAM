@@ -117,6 +117,7 @@ public class SettingsRegistry {
         registerOptionalCategory("ni.shikatu.re_extera.ui.MediaToolsFragment", R.drawable.msg_photos);
         registerOptionalCategory("ni.shikatu.re_extera.ui.QuickMacrosFragment", R.drawable.msg_speed);
         registerOptionalCategory("ni.shikatu.re_extera.ui.ChatCleanerFragment", R.drawable.msg_channel);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.FileHashVerifierFragment", R.drawable.msg_secret);
     }
 
     @SuppressWarnings("unchecked")

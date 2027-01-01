@@ -383,6 +383,23 @@ public final class Settings {
         putBool("stgram_pomodoro_is_break", isBreak);
     }
 
+    // ===== 13.2.2.44: Multi-Account Human-in-the-Loop Daily Routine Manager =====
+    public static String getDailyRoutinesJson() {
+        return getString("stgram_daily_routines_json", "[]");
+    }
+
+    public static void setDailyRoutinesJson(String json) {
+        putString("stgram_daily_routines_json", json != null ? json : "[]");
+    }
+
+    public static boolean getRoutineOverlayEnabled() {
+        return getBool("stgram_routine_overlay_enabled", false);
+    }
+
+    public static void setRoutineOverlayEnabled(boolean enabled) {
+        putBool("stgram_routine_overlay_enabled", enabled);
+    }
+
     // Active pony character ID (0..5)
     public static int getActivePonyId() {
         return Math.max(0, Math.min(5, getInt("stgram_active_pony_id", 0)));

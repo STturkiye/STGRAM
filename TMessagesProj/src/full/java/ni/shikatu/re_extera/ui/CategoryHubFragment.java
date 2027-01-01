@@ -76,6 +76,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_CHAT_BOOKMARKS = 216;
     private static final int ID_CHAT_NOTES = 217;
     private static final int ID_CHAT_REGEX_FILTERS = 218;
+    private static final int ID_CHAT_ROUTINES = 219;
 
     // CAT_ANALYTICS
     private static final int ID_ANA_VISITS = 301;
@@ -259,6 +260,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asShadow());
 
         items.add(UItem.asHeader("Sohbet Araçları"));
+        RoutineHubFragment.DueTaskRef dueRef = RoutineHubFragment.findNextDueTask(currentAccount);
+        items.add(UItem.asButton(ID_CHAT_ROUTINES, R.drawable.msg_recent, "Çoklu Hesap Günlük Rutinler",
+                dueRef != null ? (dueRef.totalDue + " Bekliyor") : "JSON & Kapsül"));
         items.add(UItem.asButton(ID_CHAT_UNREAD_HUB, R.drawable.msg_markread, "Akıllı Okunmamış Merkezi"));
         items.add(UItem.asButton(ID_CHAT_CLEANER, R.drawable.msg_channel, "Sohbet ve Kanal Temizlik Asistanı"));
         items.add(UItem.asButton(ID_CHAT_KEYWORD_ALERTS, R.drawable.msg_search, "Kelime Alarmı ve Avcısı", Settings.getKeywordAlertsEnabled() ? "Aktif" : "Kapalı"));
@@ -422,6 +426,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
             case ID_CHAT_QUICK_BUTTONS:
                 Settings.setChatQuickButtonsEnabled(!Settings.getChatQuickButtonsEnabled());
                 refreshCheckBox(item, position, Settings.getChatQuickButtonsEnabled(), false);
+                break;
+            case ID_CHAT_ROUTINES:
+                presentFragment(new RoutineHubFragment());
                 break;
             case ID_CHAT_UNREAD_HUB:
                 presentFragment(new UnreadHubFragment());

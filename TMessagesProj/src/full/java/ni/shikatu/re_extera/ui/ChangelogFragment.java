@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.44",
+                    "Çoklu Hesap Günlük Rutin ve Görev Merkezi (JSON Yedekli & Hafif Yüzen Kapsül)",
+                    "Sohbetler menüsü altına Çoklu Hesap Günlük Rutinler (RoutineHubFragment) eklendi: her hesap veya tüm aktif hesaplar için @bot / Mini App kısayolları, 12/24/48 saat ve haftalık geri sayım sayaçları, tamamlandı işaretleme, tek tıkla sıradaki göreve/hesaba geçiş, JSON olarak dışa/içe aktarma ve ekstra Android sistem izni istemeyen sürüklenebilir sohbet içi hafif Rutin Kapsülü (RoutineQuickOverlay — varsayılan kapalı). Tamamen kullanıcı kontrollü ve hesap güvenliği uyumludur."
+            },
+            {
                     "13.2.2.43",
                     "Paket 2: Canlı Mini Oyunlar, Günlük Hazine Sandığı ve Gelişmiş Çevrimdışı AI",
                     "4 Canvas mini oyun (Yıldız Avı, Küreme Sprinti, Kelime Zinciri, Hızlı Hesap ve Bilmece), animasyonlu günlük hazine sandığı ve 3 günlük görev; AI arkadaşa parantezli hesap, KDV/indirim/faiz, yerel hafıza, EN-TR ifade sözlüğü, parola/SHA-256/Base64, ton dönüştürücü ve hazır mesaj şablonları, Pomodoro 25/5 koçu ve yanıtı mesaj taslağına aktarma eklendi."

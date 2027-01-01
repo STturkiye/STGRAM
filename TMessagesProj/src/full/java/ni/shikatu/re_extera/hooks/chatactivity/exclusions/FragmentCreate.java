@@ -147,6 +147,9 @@ public class FragmentCreate extends XC_MethodHook {
         try {
             ni.shikatu.re_extera.ui.ChatQuickNavOverlay.attachAndRecord(thisObject, currentAccount, dialog_id);
         } catch (Throwable ignored) {}
+        try {
+            ni.shikatu.re_extera.ui.RoutineQuickOverlay.attach(thisObject);
+        } catch (Throwable ignored) {}
         if (HEADER_ITEM_FIELD == null || (headerItem = (ActionBarMenuItem) ReflectionUtils.get(HEADER_ITEM_FIELD, thisObject)) == null) {
             return;
         }

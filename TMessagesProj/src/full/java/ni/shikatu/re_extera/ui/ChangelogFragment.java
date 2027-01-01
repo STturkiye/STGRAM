@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.48",
+                    "Paket 5: Şüpheli Link Analizörü, Kayıtlı Arama Şablonları, Yerel Bildirim Geçmişi & Erişilebilirlik",
+                    "Punycode (xn--), karışık alfabe taklit alan adı, '@' kandırmacası, ham IP ve doğrudan APK/EXE indirme risklerini çevrimdışı analiz eden Şüpheli Bağlantı Güvenlik Analizörü (UrlSafetyGuard), sık kullanılan arama kalıpları için JSON destekli Kayıtlı Arama Şablonları (SearchTemplatesFragment), Kasa kilitli sohbetleri otomatik gizleyen son 100 mesajlık Yerel Bildirim Geçmişi (NotificationHistoryFragment, varsayılan kapalı) ve tek dokunuşluk 'Tüm Animasyonları Azalt (Erişilebilirlik)' anahtarı eklendi."
+            },
+            {
                     "13.2.2.47",
                     "Paket 4: SHA-256 Dosya Doğrulayıcı, Kayıpsız JPEG EXIF Temizleyici, 60sn Pano Temizleyici & Yinelenen Medya Avcısı",
                     "Gizlilik ve Güvenlik altına büyük APK/ZIP dosyalarını akış halinde doğrulayan SHA-256/SHA-1/MD5 hesaplayıcı ve kayıpsız ikili JPEG EXIF/GPS/XMP/IPTC temizleyici (FileHashVerifierFragment + ExifCleanerHelper), AES-256 kopyalamaları sonrası aynı içerik panodaysa 60 saniyede güvenle silen otomatik pano temizleyici (ClipboardAutoClearHelper, varsayılan kapalı) ve Medya & Önbellek Stüdyosu'na orijinal kopyayı her zaman koruyan SHA-256 tabanlı Yinelenen Medya Avcısı (MediaToolsFragment v2) eklendi."

@@ -60,6 +60,21 @@ public class ProcessNewMessages extends XC_MethodHook {
                 }
                 filtered.add(message2);
                 hasIn = true;
+                try {
+                    if (Settings.getNotifHistoryEnabled() && message2.messageText != null) {
+                        String title = "";
+                        try {
+                            if (chatActivity.getCurrentUser() != null && chatActivity.getCurrentUser().first_name != null) {
+                                title = chatActivity.getCurrentUser().first_name;
+                            } else if (chatActivity.getCurrentChat() != null && chatActivity.getCurrentChat().title != null) {
+                                title = chatActivity.getCurrentChat().title;
+                            }
+                        } catch (Throwable ignored2) {}
+                        ni.shikatu.re_extera.ui.NotificationHistoryFragment.recordIncoming(
+                                dialogId, title, message2.messageText.toString()
+                        );
+                    }
+                } catch (Throwable ignored) {}
             }
         }
         param.args[c] = filtered;

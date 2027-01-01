@@ -418,6 +418,39 @@ public final class Settings {
         putBool("stgram_clip_autoclear_enabled", enabled);
     }
 
+    // ===== 13.2.2.48 Paket 5: Search Templates, Local Notification History & Accessibility =====
+    public static String getSearchTemplatesJson() {
+        return getString("stgram_search_templates_json", "[]");
+    }
+
+    public static void setSearchTemplatesJson(String json) {
+        putString("stgram_search_templates_json", json != null ? json : "[]");
+    }
+
+    public static boolean getNotifHistoryEnabled() {
+        return getBool("stgram_notif_history_enabled", false);
+    }
+
+    public static void setNotifHistoryEnabled(boolean enabled) {
+        putBool("stgram_notif_history_enabled", enabled);
+    }
+
+    public static String getNotifHistoryJson() {
+        return getString("stgram_notif_history_json", "[]");
+    }
+
+    public static void setNotifHistoryJson(String json) {
+        putString("stgram_notif_history_json", json != null ? json : "[]");
+    }
+
+    public static boolean getReduceAnimations() {
+        return getBool("stgram_reduce_animations", false);
+    }
+
+    public static void setReduceAnimations(boolean enabled) {
+        putBool("stgram_reduce_animations", enabled);
+    }
+
     // ===== 13.2.2.44 Paket 3: Local IF-THEN Automation Rule Engine =====
     public static boolean getAutomationEnabled() {
         return getBool("stgram_auto_rules_enabled", false);

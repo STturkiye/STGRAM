@@ -60,6 +60,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_PRIV_AUTOMATION = 110;
     private static final int ID_PRIV_FILE_HASH_EXIF = 111;
     private static final int ID_PRIV_CLIP_AUTOCLEAR = 112;
+    private static final int ID_PRIV_URL_GUARD = 113;
 
     // CAT_CHATS
     private static final int ID_CHAT_DELETE_MY_MSGS = 201;
@@ -81,6 +82,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_CHAT_NOTES = 217;
     private static final int ID_CHAT_REGEX_FILTERS = 218;
     private static final int ID_CHAT_ROUTINES = 219;
+    private static final int ID_CHAT_SEARCH_TEMPLATES = 220;
 
     // CAT_ANALYTICS
     private static final int ID_ANA_VISITS = 301;
@@ -88,6 +90,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_ANA_STATS = 303;
     private static final int ID_ANA_STORAGE = 304;
     private static final int ID_ANA_MEDIA_TOOLS = 305;
+    private static final int ID_ANA_NOTIF_HISTORY = 306;
     private static final int ID_ANA_TRACK_VISITS = 310;
     private static final int ID_ANA_TRACK_STATS = 311;
     private static final int ID_ANA_TRACK_MENTIONS = 312;
@@ -104,6 +107,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_APP_COMPANIONS = 409;
     private static final int ID_APP_SEASON_WEATHER = 410;
     private static final int ID_APP_ARCADE = 411;
+    private static final int ID_APP_REDUCE_ANIM = 412;
 
     // CAT_SYSTEM
     private static final int ID_SYS_PREMIUM_STUDIO = 501;
@@ -274,6 +278,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(ID_PRIV_SHADOWBAN, R.drawable.msg_block, Localization.SHADOWBAN));
         items.add(UItem.asButton(ID_PRIV_QUICK_CIPHER, R.drawable.msg_secret, "AES-256-GCM Metin Şifreleyici", "Şifreli Mesaj Oluştur"));
         items.add(UItem.asButton(ID_PRIV_FILE_HASH_EXIF, R.drawable.msg_info, "SHA-256 Doğrulayıcı ve EXIF Temizleyici", "APK / JPEG"));
+        items.add(UItem.asButton(ID_PRIV_URL_GUARD, R.drawable.msg_link2, "Şüpheli Bağlantı Güvenlik Analizörü", "Punycode / Taklit"));
         items.add(UItem.asCheck(ID_PRIV_CLIP_AUTOCLEAR, "60 sn Otomatik Pano Temizleyici (Hassas Kopyalar)").setChecked(Settings.getClipboardAutoClearEnabled()));
         items.add(UItem.asButton(ID_PRIV_AUTOMATION, R.drawable.msg_speed, "IF-THEN Otomasyon Kuralları", Settings.getAutomationEnabled() ? "Aktif" : "Kapalı"));
         items.add(UItem.asShadow("Tüm gizlilik ve kasa verileri yalnızca cihazınızda yerel olarak işlenir."));
@@ -320,6 +325,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(ID_CHAT_BOOKMARKS, R.drawable.msg_fave, "Mesaj Yer İmleri"));
         items.add(UItem.asButton(ID_CHAT_NOTES, R.drawable.msg_log, "Özel Sohbet Notları"));
         items.add(UItem.asButton(ID_CHAT_REGEX_FILTERS, R.drawable.msg_folders, Localization.FILTERS));
+        items.add(UItem.asButton(ID_CHAT_SEARCH_TEMPLATES, R.drawable.msg_search, "Kayıtlı Arama Şablonları", "APK / PDF / JSON"));
         items.add(UItem.asShadow());
     }
 
@@ -342,6 +348,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(ID_ANA_STATS, R.drawable.msg_stats, Localization.CHAT_STATS, Settings.getTrackChatStats() ? "Kaydediliyor" : "Kayıt Kapalı"));
         items.add(UItem.asButton(ID_ANA_STORAGE, R.drawable.msg_archive, "Veri ve Depolama Analizi", Settings.getAutoPruneDays() == 0 ? "Oto-Temizlik Kapalı" : (Settings.getAutoPruneDays() + " Gün")));
         items.add(UItem.asButton(ID_ANA_MEDIA_TOOLS, R.drawable.msg_photos, "Medya ve Önbellek Stüdyosu", "Klasör Temizliği"));
+        items.add(UItem.asButton(ID_ANA_NOTIF_HISTORY, R.drawable.msg_notifications, "Yerel Bildirim Geçmişi", Settings.getNotifHistoryEnabled() ? "Kayıtta" : "Kapalı"));
         items.add(UItem.asShadow());
 
         items.add(UItem.asHeader("Hızlı Arka Plan Kayıt Anahtarları"));
@@ -372,6 +379,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
                 SeasonWeatherEngine.SEASON_NAMES[Settings.getSceneSeason()]));
         items.add(UItem.asButton(ID_APP_CUSTOMIZATION, R.drawable.msg_theme, "Kar, Parçacıklar ve Tema Paleti"));
         items.add(UItem.asCheck(ID_APP_GYRO_SNOW, "Jiroskop, Eğim ve Sallama Etkileşimi").setChecked(Settings.getGyroSnowEnabled()));
+        items.add(UItem.asCheck(ID_APP_REDUCE_ANIM, "Tüm Animasyonları Azalt (Erişilebilirlik)").setChecked(Settings.getReduceAnimations()));
         items.add(UItem.asButton(ID_APP_ICONS, R.drawable.msg_photos, "Uygulama İkon Koleksiyonu", "STGRAM & exteraGram"));
         items.add(UItem.asShadow("STGRAM kalkan+uçak ikonları dahil tüm uygulama ikonlarını buradan veya Ayarlar > Görünüm menüsünden değiştirebilirsiniz."));
 
@@ -441,6 +449,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_PRIV_FILE_HASH_EXIF:
                 presentFragment(new FileHashVerifierFragment());
+                break;
+            case ID_PRIV_URL_GUARD:
+                ni.shikatu.re_extera.utils.UrlSafetyGuard.showInspectorSheet(this);
                 break;
             case ID_PRIV_CLIP_AUTOCLEAR:
                 Settings.setClipboardAutoClearEnabled(!Settings.getClipboardAutoClearEnabled());
@@ -515,6 +526,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
             case ID_CHAT_REGEX_FILTERS:
                 presentFragment(new RegexFiltersFragment());
                 break;
+            case ID_CHAT_SEARCH_TEMPLATES:
+                presentFragment(new SearchTemplatesFragment());
+                break;
 
             // CAT_ANALYTICS
             case ID_ANA_VISITS:
@@ -531,6 +545,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_ANA_MEDIA_TOOLS:
                 presentFragment(new MediaToolsFragment());
+                break;
+            case ID_ANA_NOTIF_HISTORY:
+                presentFragment(new NotificationHistoryFragment());
                 break;
             case ID_ANA_TRACK_VISITS:
                 Settings.setTrackChatVisits(!Settings.getTrackChatVisits());
@@ -580,6 +597,15 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
             case ID_APP_GYRO_SNOW:
                 Settings.setGyroSnowEnabled(!Settings.getGyroSnowEnabled());
                 refreshCheckBox(item, position, Settings.getGyroSnowEnabled(), false);
+                break;
+            case ID_APP_REDUCE_ANIM:
+                boolean redNext = !Settings.getReduceAnimations();
+                Settings.setReduceAnimations(redNext);
+                if (redNext) {
+                    Settings.setSnowEffectEnabled(false);
+                    Settings.setGyroSnowEnabled(false);
+                }
+                reloadList();
                 break;
             case ID_APP_ICONS:
                 try {

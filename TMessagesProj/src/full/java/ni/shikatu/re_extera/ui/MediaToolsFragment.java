@@ -1,0 +1,220 @@
+package ni.shikatu.re_extera.ui;
+
+import android.content.Context;
+import android.view.View;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Locale;
+import ni.shikatu.re_extera.settings.newui.BasePreferencesActivityExtended;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.Utilities;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.UItem;
+import org.telegram.ui.Components.UniversalAdapter;
+
+/**
+ * Real-time Telegram Media & Cache Analyzer Studio.
+ * Scans actual Telegram Images, Video, Audio, Documents and Cache folders on a background thread
+ * and lets users clean any category individually with one tap. Zero emojis, 100% Theme.key_*.
+ */
+public class MediaToolsFragment extends BasePreferencesActivityExtended {
+    private static final int ID_HERO = 1;
+    private static final int ID_BAR = 2;
+    private static final int ID_CLEAN_IMAGES = 101;
+    private static final int ID_CLEAN_VIDEOS = 102;
+    private static final int ID_CLEAN_AUDIO = 103;
+    private static final int ID_CLEAN_DOCS = 104;
+    private static final int ID_CLEAN_CACHE = 105;
+    private static final int ID_RESCAN = 106;
+    private static final int ID_HD_PHOTOS = 201;
+
+    private boolean scanning = true;
+    private long imgBytes, vidBytes, audBytes, docBytes, cacheBytes;
+    private int imgFiles, vidFiles, audFiles, docFiles, cacheFiles;
+
+    @Override
+    public String getTitle() {
+        return "Medya ve Önbellek Stüdyosu";
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        triggerScan();
+    }
+
+    private void triggerScan() {
+        scanning = true;
+        reloadList();
+        Utilities.globalQueue.postRunnable(new Runnable() {
+            @Override
+            public void run() {
+                final long[] rImg = scanDir(FileLoader.getDirectory(FileLoader.MEDIA_DIR_IMAGE));
+                final long[] rVid = scanDir(FileLoader.getDirectory(FileLoader.MEDIA_DIR_VIDEO));
+                final long[] rAud = scanDir(FileLoader.getDirectory(FileLoader.MEDIA_DIR_AUDIO));
+                final long[] rDoc = scanDir(FileLoader.getDirectory(FileLoader.MEDIA_DIR_DOCUMENT));
+                final long[] rCac = scanDir(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE));
+                AndroidUtilities.runOnUIThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        imgBytes = rImg[0]; imgFiles = (int) rImg[1];
+                        vidBytes = rVid[0]; vidFiles = (int) rVid[1];
+                        audBytes = rAud[0]; audFiles = (int) rAud[1];
+                        docBytes = rDoc[0]; docFiles = (int) rDoc[1];
+                        cacheBytes = rCac[0]; cacheFiles = (int) rCac[1];
+                        scanning = false;
+                        reloadList();
+                    }
+                });
+            }
+        });
+    }
+
+    private static long[] scanDir(File dir) {
+        long[] res = new long[2];
+        if (dir == null || !dir.exists()) return res;
+        scanRecursive(dir, res, 0);
+        return res;
+    }
+
+    private static void scanRecursive(File f, long[] res, int depth) {
+        if (f == null || depth > 5) return;
+        if (f.isFile()) {
+            res[0] += f.length();
+            res[1] += 1;
+            return;
+        }
+        File[] list = f.listFiles();
+        if (list == null) return;
+        for (int i = 0; i < list.length; i++) {
+            scanRecursive(list[i], res, depth + 1);
+        }
+    }
+
+    private static int clearDirContents(File dir) {
+        if (dir == null || !dir.exists()) return 0;
+        File[] list = dir.listFiles();
+        if (list == null) return 0;
+        int deleted = 0;
+        for (int i = 0; i < list.length; i++) {
+            File child = list[i];
+            if (child == null) continue;
+            if (child.isDirectory()) {
+                deleted += clearDirContents(child);
+            } else if (!".nomedia".equals(child.getName()) && child.delete()) {
+                deleted++;
+            }
+        }
+        return deleted;
+    }
+
+    private static String fmtSize(long bytes) {
+        if (bytes < 1024L) return bytes + " B";
+        double kb = bytes / 1024.0;
+        if (kb < 1024.0) return String.format(Locale.US, "%.1f KB", kb);
+        double mb = kb / 1024.0;
+        if (mb < 1024.0) return String.format(Locale.US, "%.2f MB", mb);
+        return String.format(Locale.US, "%.2f GB", mb / 1024.0);
+    }
+
+    @Override
+    public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        items.clear();
+        Context ctx = getParentActivity() != null ? getParentActivity() : getContext();
+        long total = imgBytes + vidBytes + audBytes + docBytes + cacheBytes;
+        int totalFiles = imgFiles + vidFiles + audFiles + docFiles + cacheFiles;
+
+        if (ctx != null) {
+            items.add(UItem.asCustom(ID_HERO, StgramDrawables.createHeroBanner(
+                    ctx,
+                    StgramDrawables.ICON_SPARKLE,
+                    "Medya ve Önbellek Stüdyosu",
+                    scanning ? "Telegram medya klasörleri taranıyor..." : ("Toplam " + fmtSize(total) + " · " + totalFiles + " dosya"),
+                    scanning ? "TARANIYOR" : fmtSize(total),
+                    0,
+                    0
+            )).setTransparent(true));
+        }
+
+        items.add(UItem.asHeader("Klasör Bazlı Temizlik (Dokunarak Temizle)"));
+        items.add(UItem.asButton(ID_CLEAN_IMAGES, R.drawable.msg_photos, "Fotoğraflar", fmtSize(imgBytes) + " (" + imgFiles + ")"));
+        items.add(UItem.asButton(ID_CLEAN_VIDEOS, R.drawable.msg_videocall, "Videolar", fmtSize(vidBytes) + " (" + vidFiles + ")"));
+        items.add(UItem.asButton(ID_CLEAN_AUDIO, R.drawable.msg_voice_unmuted, "Sesli Mesajlar ve Sesler", fmtSize(audBytes) + " (" + audFiles + ")"));
+        items.add(UItem.asButton(ID_CLEAN_DOCS, R.drawable.msg_folders, "Belgeler ve Dosyalar", fmtSize(docBytes) + " (" + docFiles + ")"));
+        items.add(UItem.asButton(ID_CLEAN_CACHE, R.drawable.msg_delete, "Genel Önbellek (Cache)", fmtSize(cacheBytes) + " (" + cacheFiles + ")"));
+        items.add(UItem.asButton(ID_RESCAN, R.drawable.msg_reset, "Klasörleri Yeniden Tara"));
+        items.add(UItem.asShadow("Silinen önbellek dosyaları bulut sohbetlerinden gerektiğinde tekrar indirilir; mesajlarınız silinmez."));
+
+        items.add(UItem.asHeader("Hızlı Medya Kalitesi"));
+        items.add(UItem.asCheck(ID_HD_PHOTOS, "Varsayılan HD Fotoğraf Gönderimi").setChecked(SharedConfig.photoHighQualityDefault));
+        items.add(UItem.asShadow());
+    }
+
+    @Override
+    public void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id == ID_RESCAN) {
+            triggerScan();
+        } else if (item.id == ID_HD_PHOTOS) {
+            boolean next = !SharedConfig.photoHighQualityDefault;
+            SharedConfig.photoHighQualityDefault = next;
+            MessagesController.getGlobalMainSettings().edit().putBoolean("photoHighQualityDefault", next).apply();
+            reloadList();
+        } else if (item.id == ID_CLEAN_IMAGES) {
+            confirmClean("Fotoğraflar", FileLoader.MEDIA_DIR_IMAGE, imgBytes);
+        } else if (item.id == ID_CLEAN_VIDEOS) {
+            confirmClean("Videolar", FileLoader.MEDIA_DIR_VIDEO, vidBytes);
+        } else if (item.id == ID_CLEAN_AUDIO) {
+            confirmClean("Sesli Mesajlar", FileLoader.MEDIA_DIR_AUDIO, audBytes);
+        } else if (item.id == ID_CLEAN_DOCS) {
+            confirmClean("Belgeler", FileLoader.MEDIA_DIR_DOCUMENT, docBytes);
+        } else if (item.id == ID_CLEAN_CACHE) {
+            confirmClean("Genel Önbellek", FileLoader.MEDIA_DIR_CACHE, cacheBytes);
+        }
+    }
+
+    private void confirmClean(final String label, final int dirType, final long bytes) {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        if (bytes <= 0L) {
+            BulletinFactory.of(this).createSimpleBulletin(R.drawable.msg_info, label + " zaten temiz").show();
+            return;
+        }
+        new AlertDialog.Builder(ctx)
+                .setTitle(label + " Temizlensin mi?")
+                .setMessage(fmtSize(bytes) + " boyutundaki yerel önbellek dosyaları silinecek. Sohbetleriniz ve buluttaki medyalarınız etkilenmez.")
+                .setNegativeButton("Vazgeç", null)
+                .setPositiveButton("Temizle", new AlertDialog.OnButtonClickListener() {
+                    @Override
+                    public void onClick(AlertDialog dialog, int which) {
+                        Utilities.globalQueue.postRunnable(new Runnable() {
+                            @Override
+                            public void run() {
+                                final int count = clearDirContents(FileLoader.getDirectory(dirType));
+                                AndroidUtilities.runOnUIThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        BulletinFactory.of(MediaToolsFragment.this)
+                                                .createSimpleBulletin(R.drawable.msg_delete, label + ": " + count + " dosya temizlendi")
+                                                .show();
+                                        triggerScan();
+                                    }
+                                });
+                            }
+                        });
+                    }
+                })
+                .show();
+    }
+
+    private void reloadList() {
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(true);
+        }
+    }
+}

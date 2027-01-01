@@ -1372,6 +1372,22 @@ public final class Settings {
         putBool("stgram_clean_url_trackers", v);
     }
 
+    public static boolean getMsgSignatureEnabled() {
+        return getBool("stgram_msg_sig_enabled", false);
+    }
+
+    public static void setMsgSignatureEnabled(boolean v) {
+        putBool("stgram_msg_sig_enabled", v);
+    }
+
+    public static String getMsgSignatureText() {
+        return getString("stgram_msg_sig_text", "— TEStgram");
+    }
+
+    public static void setMsgSignatureText(String s) {
+        putString("stgram_msg_sig_text", s != null ? s : "");
+    }
+
     public static boolean getForwardNoQuoteDefault() {
         return getBool("stgram_forward_no_quote_default", false);
     }

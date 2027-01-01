@@ -26,6 +26,9 @@ public final class PonyCompanionRenderer {
     private final Path path2 = new Path();
     private final RectF rect = new RectF();
     private final Matrix shaderMatrix = new Matrix();
+    private static final int MESH_COLS = 6;
+    private static final int MESH_ROWS = 6;
+    private final float[] meshVerts = new float[(MESH_COLS + 1) * (MESH_ROWS + 1) * 2];
 
     // Cached zero-allocation unit RadialGradients keyed by colors (eliminates per-frame GC churn)
     private RadialGradient cachedOvalGrad;
@@ -62,14 +65,38 @@ public final class PonyCompanionRenderer {
             boolean dragging,
             boolean musicPlaying
     ) {
+        drawPony(canvas, p, cx, feetY, scale, facingDir, timeSec, walkPhase, walkAmount,
+                wingFlapDeg, headPitchDeg, blinkProgress, snowOnHead, magicGlow,
+                dragging, musicPlaying, false);
+    }
+
+    public void drawPony(
+            Canvas canvas,
+            PonyCompanionData.PonyProfile p,
+            float cx,
+            float feetY,
+            float scale,
+            float facingDir,      // +1 right, -1 left
+            float timeSec,
+            float walkPhase,      // advances when trotting/flying
+            float walkAmount,     // 0..1
+            float wingFlapDeg,    // smooth wing angle
+            float headPitchDeg,   // nods/reads messages
+            float blinkProgress,  // 0 open .. 1 closed
+            float snowOnHead,     // 0..1 snow accumulating on mane/head
+            float magicGlow,      // 0..1 horn aura / sparkle boost
+            boolean dragging,
+            boolean musicPlaying,
+            boolean airborne
+    ) {
         if (p == null || scale <= 0.02f) {
             return;
         }
-        // Prefer high-craft studio-illustrated transparent WebP sprite when available!
-        Bitmap sprite = CompanionSprites.getPonyBitmap(null, p.id);
+        // Prefer high-craft 4-frame cartoon walk/fly animation sprites + 512px HD idle!
+        Bitmap sprite = selectCartoonFrame(p, walkPhase, walkAmount, timeSec, dragging, airborne);
         if (sprite != null && !sprite.isRecycled()) {
             drawStudioPonySprite(canvas, p, sprite, cx, feetY, scale, facingDir, timeSec,
-                    walkPhase, walkAmount, headPitchDeg, snowOnHead, magicGlow, dragging, musicPlaying);
+                    walkPhase, walkAmount, headPitchDeg, snowOnHead, magicGlow, dragging, musicPlaying, airborne);
             return;
         }
         int outlineColor = ColorUtils.blendARGB(p.coatShade, Color.BLACK, 0.36f);
@@ -222,9 +249,40 @@ public final class PonyCompanionRenderer {
         canvas.restore();
     }
 
+    private Bitmap selectCartoonFrame(
+            PonyCompanionData.PonyProfile p,
+            float walkPhase,
+            float walkAmount,
+            float timeSec,
+            boolean dragging,
+            boolean airborne
+    ) {
+        if (!CompanionSprites.hasAnimFrames(p.id)) {
+            return CompanionSprites.getPonyBitmap(null, p.id);
+        }
+        if (airborne || dragging) {
+            if (p.id == PonyCompanionData.PONY_RAINBOW) {
+                // Alternate super-speed flight (f2) & aerial hover (f3)
+                int f = ((int) (timeSec * 5.2f)) % 2 == 0 ? 2 : 3;
+                return CompanionSprites.getPonyFrameBitmap(null, p.id, f);
+            }
+            return CompanionSprites.getPonyFrameBitmap(null, p.id, 3);
+        }
+        if (walkAmount > 0.14f) {
+            // Smooth 4-step cartoon walk cycle (f0 -> f1 -> f2 -> f1)
+            int step = ((int) Math.floor(walkPhase * 1.15f)) & 3;
+            int fIdx = (step == 0) ? 0 : (step == 2 ? 2 : 1);
+            if (p.id == PonyCompanionData.PONY_RAINBOW) {
+                fIdx = (step == 0 || step == 2) ? 1 : 0;
+            }
+            return CompanionSprites.getPonyFrameBitmap(null, p.id, fIdx);
+        }
+        return CompanionSprites.getPonyBitmap(null, p.id);
+    }
+
     /**
      * Renders the studio-illustrated transparent WebP pony sprite with smooth
-     * 120Hz organic motion (breathing, trot bounce, tilt, music groove, magic aura & snow).
+     * 120Hz cartoon walk/fly cycles + 6x6 articulated mesh leg/wing motion.
      */
     private void drawStudioPonySprite(
             Canvas canvas,
@@ -241,30 +299,33 @@ public final class PonyCompanionRenderer {
             float snowOnHead,
             float magicGlow,
             boolean dragging,
-            boolean musicPlaying
+            boolean musicPlaying,
+            boolean airborne
     ) {
-        float bob = (p.hasWings && walkAmount > 0.15f)
-                ? (float) Math.sin(timeSec * 3.8f) * AndroidUtilities.dpf2(4.2f)
-                : (float) Math.abs(Math.sin(walkPhase)) * (-AndroidUtilities.dpf2(3.6f) * walkAmount);
+        float bob = (airborne || (p.hasWings && walkAmount > 0.15f))
+                ? (float) Math.sin(timeSec * 4.4f) * AndroidUtilities.dpf2(4.6f)
+                : (float) Math.abs(Math.sin(walkPhase)) * (-AndroidUtilities.dpf2(4.2f) * walkAmount);
         float musicBounce = musicPlaying ? (float) Math.abs(Math.sin(timeSec * 6.4f)) * (-AndroidUtilities.dpf2(4.0f)) : 0f;
         float breath = (float) Math.sin(timeSec * 2.2f);
         float sx = (1.0f - breath * 0.018f) * (dragging ? 1.06f : 1.0f);
         float sy = (1.0f + breath * 0.022f) * (dragging ? 0.94f : 1.0f);
-        float tiltDeg = (dragging ? (float) Math.sin(timeSec * 14f) * 8.5f : (float) Math.sin(walkPhase) * 3.4f * walkAmount)
+        float tiltDeg = (dragging ? (float) Math.sin(timeSec * 14f) * 8.5f : (float) Math.sin(walkPhase) * 3.8f * walkAmount)
                 + headPitchDeg * 0.35f;
 
-        float size = AndroidUtilities.dpf2(68f) * scale;
+        float size = AndroidUtilities.dpf2(72f) * scale;
 
         canvas.save();
         canvas.translate(cx, feetY);
 
-        // Soft ground contact shadow
-        float shadowScale = p.hasWings ? (0.82f - 0.10f * (float) Math.sin(timeSec * 3.8f)) : 1.0f;
-        fillPaint.setShader(null);
-        fillPaint.setColor(Color.argb(62, 18, 32, 52));
-        rect.set(-size * 0.34f * shadowScale, -AndroidUtilities.dpf2(4.0f) * scale,
-                size * 0.34f * shadowScale, AndroidUtilities.dpf2(3.5f) * scale);
-        canvas.drawOval(rect, fillPaint);
+        // Soft ground contact shadow (fades when flying high!)
+        if (!airborne) {
+            float shadowScale = p.hasWings ? (0.82f - 0.10f * (float) Math.sin(timeSec * 3.8f)) : 1.0f;
+            fillPaint.setShader(null);
+            fillPaint.setColor(Color.argb(62, 18, 32, 52));
+            rect.set(-size * 0.34f * shadowScale, -AndroidUtilities.dpf2(4.0f) * scale,
+                    size * 0.34f * shadowScale, AndroidUtilities.dpf2(3.5f) * scale);
+            canvas.drawOval(rect, fillPaint);
+        }
 
         // Soft magic glow aura behind unicorn/alicorn when active
         if (p.hasHorn && magicGlow > 0.18f) {
@@ -289,8 +350,47 @@ public final class PonyCompanionRenderer {
         canvas.rotate(tiltDeg);
         canvas.scale((facingDir >= 0 ? 1f : -1f) * sx, sy);
 
-        rect.set(-size * 0.5f, -size * 0.96f, size * 0.5f, size * 0.04f);
-        canvas.drawBitmap(sprite, null, rect, bitmapPaint);
+        // Articulated 6x6 cartoon mesh deformation (swings hooves during walk & flutters wings!)
+        float left = -size * 0.5f;
+        float top = -size * 0.96f;
+        boolean singleFramePony = !CompanionSprites.hasAnimFrames(p.id);
+        float legAmp = (singleFramePony ? 0.085f : 0.032f) * size * (walkAmount + (dragging ? 0.6f : 0f));
+        float wingAmp = (p.hasWings ? (airborne ? 0.075f : 0.032f) : 0f) * size;
+        float legSin = (float) Math.sin(walkPhase * 1.6f);
+        float wingSin = (float) Math.sin(timeSec * (airborne ? 13.5f : 4.2f));
+        float tailSin = (float) Math.sin(timeSec * 3.8f + walkPhase * 0.4f);
+
+        int vi = 0;
+        for (int row = 0; row <= MESH_ROWS; row++) {
+            float v = row / (float) MESH_ROWS;
+            for (int col = 0; col <= MESH_COLS; col++) {
+                float u = col / (float) MESH_COLS;
+                float px = left + u * size;
+                float py = top + v * size;
+
+                // Lower legs (v > 0.62): front & back hooves swing in opposite phase!
+                if (v > 0.62f && legAmp > 0.2f) {
+                    float legWeight = (v - 0.62f) / 0.38f;
+                    float frontBackSign = u > 0.52f ? 1.0f : -1.0f;
+                    px += legSin * legAmp * legWeight * frontBackSign;
+                    py -= Math.abs(legSin) * legAmp * 0.35f * legWeight * (frontBackSign > 0 ? 1f : 0.5f);
+                }
+                // Wings region (upper-left u < 0.55, v in 0.15..0.55): smooth wing flutter!
+                if (wingAmp > 0.2f && u < 0.55f && v > 0.12f && v < 0.58f) {
+                    float wWeight = (0.55f - u) / 0.55f;
+                    py += wingSin * wingAmp * wWeight;
+                }
+                // Tail region (far left u < 0.34, v > 0.45): gentle lively tail swish!
+                if (u < 0.34f && v > 0.42f) {
+                    float tWeight = (0.34f - u) / 0.34f;
+                    py += tailSin * size * 0.022f * tWeight;
+                }
+
+                meshVerts[vi++] = px;
+                meshVerts[vi++] = py;
+            }
+        }
+        canvas.drawBitmapMesh(sprite, MESH_COLS, MESH_ROWS, meshVerts, 0, null, 0, bitmapPaint);
 
         // Real flake-accumulated snow dusting cap on head/mane/hat
         if (snowOnHead > 0.06f) {

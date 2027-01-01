@@ -159,6 +159,15 @@ public class FillMessageMenu extends XC_MethodHook {
             items.add("Alıntısız İlet (İsimsiz)");
             options.add(Integer.valueOf(ProcessSelectedOption.OPT_FORWARD_NO_QUOTE));
         }
+        String rawCipherCheck = msgObj.messageOwner != null && msgObj.messageOwner.message != null
+                ? msgObj.messageOwner.message
+                : (msgObj.messageText != null ? msgObj.messageText.toString() : null);
+        if (ni.shikatu.re_extera.utils.QuickCipherHelper.containsEncryptedPayload(rawCipherCheck)
+                && !options.contains(ProcessSelectedOption.OPT_DECRYPT_TEXT)) {
+            icons.add(Integer.valueOf(Res.drawable("msg_secret", R.drawable.msg_secret)));
+            items.add("Şifreli Metni Çöz (AES-256)");
+            options.add(Integer.valueOf(ProcessSelectedOption.OPT_DECRYPT_TEXT));
+        }
         if (msgObj.messageOwner != null && !options.contains(ProcessSelectedOption.OPT_LOCAL_RESTORE)) {
             if (ni.shikatu.re_extera.ui.LocalMessageEditor.hasOriginalSnapshot(msgObj)) {
                 icons.add(Integer.valueOf(Res.drawable("msg_repeat", R.drawable.msg_repeat)));

@@ -40,6 +40,7 @@ public class ProcessSelectedOption extends XC_MethodHook {
     public static final int OPT_QUICK_TRANSLATE = 7878;
     public static final int OPT_FORWARD_NO_QUOTE = 7979;
     public static final int OPT_COPY_MSG_LINK = 8080;
+    public static final int OPT_DECRYPT_TEXT = 8081;
     private static final Field SELECTED_OBJECT_FIELD;
     public static MessageObject selectedObject;
 
@@ -154,6 +155,17 @@ public class ProcessSelectedOption extends XC_MethodHook {
             MessageObject target = messageObject != null ? messageObject : selectedObject;
             if (target != null && thisObj.getParentActivity() != null) {
                 ni.shikatu.re_extera.ui.LocalMessageEditor.showLocalActionsSheet(thisObj, target);
+            }
+            param.setResult(null);
+            return;
+        }
+        if (option == OPT_DECRYPT_TEXT) {
+            MessageObject target = messageObject != null ? messageObject : selectedObject;
+            if (target != null) {
+                String raw = target.messageOwner != null && target.messageOwner.message != null
+                        ? target.messageOwner.message
+                        : (target.messageText != null ? target.messageText.toString() : null);
+                ni.shikatu.re_extera.utils.QuickCipherHelper.showDecryptSheet(thisObj, raw);
             }
             param.setResult(null);
             return;

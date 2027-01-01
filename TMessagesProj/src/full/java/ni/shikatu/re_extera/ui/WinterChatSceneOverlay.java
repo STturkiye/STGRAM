@@ -245,6 +245,9 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private float ponyX = 0f, ponyY = 0f;
     private float ponyAnchorX = 0f, ponyAnchorY = 0f;
     private float ponyTargetOffsetX = 0f;
+    private float ponyRoamTargetX = -1f;
+    private float ponyRoamTargetY = -1f;
+    private boolean ponyAirborne = false;
     private float ponyFacing = 1.0f;
     private float ponyWalkPhase = 0.0f;
     private float ponyWalkAmt = 0.0f;
@@ -1098,7 +1101,8 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                     clockSec, ponyWalkPhase, ponyWalkAmt,
                     ponyWingDeg, ponyHeadPitch, ponyBlink,
                     ponySnowHead, ponyMagicGlow,
-                    activeDrag == DRAG_PONY, musicPlayingNow
+                    activeDrag == DRAG_PONY, musicPlayingNow,
+                    ponyAirborne || ponyHopY < -AndroidUtilities.dp(8)
             );
             if (ponyShieldLife > 0.01f) {
                 ponyRenderer.drawMagicShield(canvas, profile, ponyX, ponyY + ponyHopY - AndroidUtilities.dp(26),
@@ -1585,23 +1589,79 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                 }
                 if (customPonyNormX < 0f) {
                     ponyWanderTimer -= dt;
-                    if (ponyWanderTimer <= 0f) {
-                        ponyWanderTimer = 4.2f + rng.nextFloat() * 5.0f;
-                        float range = Math.max(AndroidUtilities.dp(48), w - AndroidUtilities.dp(175));
-                        ponyTargetOffsetX = rng.nextFloat() * range * 0.65f;
+                    if (ponyWanderTimer <= 0f || ponyRoamTargetX < 0f) {
+                        ponyWanderTimer = 3.2f + rng.nextFloat() * 4.2f;
+                        int pickRoll = rng.nextInt(100);
+                        float safeLeft = AndroidUtilities.dp(44);
+                        float safeRight = Math.max(safeLeft + AndroidUtilities.dp(40), w - AndroidUtilities.dp(56));
+                        if (p.hasWings && pickRoll < 46 && visBubbleCount > 0) {
+                            // Fly up & perch on a visible message bubble!
+                            int b = rng.nextInt(visBubbleCount);
+                            ponyRoamTargetX = Utilities.clamp((visLeft[b] + visRight[b]) * 0.5f, safeRight, safeLeft);
+                            ponyRoamTargetY = Math.max(topClip + AndroidUtilities.dp(76), visTop[b] + AndroidUtilities.dp(2));
+                            ponyAirborne = true;
+                        } else if (p.hasWings && pickRoll < 68) {
+                            // Free aerial glide across the chat sky!
+                            ponyRoamTargetX = safeLeft + rng.nextFloat() * (safeRight - safeLeft);
+                            float skyTop = topClip + AndroidUtilities.dp(92);
+                            float skyBot = Math.max(skyTop + AndroidUtilities.dp(40), composerTopY - AndroidUtilities.dp(86));
+                            ponyRoamTargetY = skyTop + rng.nextFloat() * (skyBot - skyTop);
+                            ponyAirborne = true;
+                        } else if (!p.hasWings && pickRoll < 30 && visBubbleCount > 0) {
+                            // Earth/unicorn pony hops up onto the lowest visible message bubble!
+                            int lowIdx = 0;
+                            float bestY = -1f;
+                            for (int bi = 0; bi < visBubbleCount; bi++) {
+                                if (visTop[bi] > bestY && visTop[bi] < composerTopY - AndroidUtilities.dp(24)) {
+                                    bestY = visTop[bi];
+                                    lowIdx = bi;
+                                }
+                            }
+                            if (bestY > topClip + AndroidUtilities.dp(72)) {
+                                ponyRoamTargetX = Utilities.clamp((visLeft[lowIdx] + visRight[lowIdx]) * 0.5f, safeRight, safeLeft);
+                                ponyRoamTargetY = bestY + AndroidUtilities.dp(2);
+                                ponyHopVel = -AndroidUtilities.dp(170);
+                                ponyAirborne = false;
+                            } else {
+                                ponyRoamTargetX = safeLeft + rng.nextFloat() * (safeRight - safeLeft);
+                                ponyRoamTargetY = -1f;
+                                ponyAirborne = false;
+                            }
+                        } else {
+                            // Active cartoon trot across the full width of the composer bar!
+                            ponyRoamTargetX = safeLeft + rng.nextFloat() * (safeRight - safeLeft);
+                            ponyRoamTargetY = -1f;
+                            ponyAirborne = false;
+                        }
+                    }
+                } else {
+                    ponyRoamTargetX = ponyAnchorX;
+                    ponyRoamTargetY = ponyAnchorY;
+                    ponyAirborne = false;
+                }
+                float destX = ponyRoamTargetX >= 0f ? ponyRoamTargetX : ponyAnchorX;
+                float destY = ponyRoamTargetY >= 0f
+                        ? Math.min(composerTopY, Math.max(topClip + AndroidUtilities.dp(74), ponyRoamTargetY))
+                        : (composerTopY - sampleComposerSnowHeightPx(ponyX) * 0.65f + AndroidUtilities.dp(2));
+                float dx = destX - ponyX;
+                float dy = destY - ponyY;
+                float dist = (float) Math.hypot(dx, dy);
+                if (dist > AndroidUtilities.dp(4)) {
+                    if (Math.abs(dx) > AndroidUtilities.dp(2)) {
+                        ponyFacing = dx > 0f ? 1f : -1f;
+                    }
+                    float spd = (ponyAirborne ? AndroidUtilities.dp(88) : AndroidUtilities.dp(58)) * dt;
+                    float ratio = Math.min(1f, spd / Math.max(1f, dist));
+                    ponyX += dx * ratio;
+                    ponyY += dy * ratio;
+                    ponyWalkAmt = Math.min(1f, ponyWalkAmt + dt * 5f);
+                    ponyWalkPhase += dt * (ponyAirborne ? 9.0f : 8.5f);
+                } else {
+                    ponyWalkAmt = Math.max(0f, ponyWalkAmt - dt * 4f);
+                    if (ponyAirborne && Math.abs(ponyY - composerTopY) < AndroidUtilities.dp(18)) {
+                        ponyAirborne = false;
                     }
                 }
-                float dx = ponyAnchorX - ponyX;
-                if (Math.abs(dx) > AndroidUtilities.dp(3)) {
-                    ponyFacing = dx > 0f ? 1f : -1f;
-                    float move = Math.signum(dx) * Math.min(Math.abs(dx), AndroidUtilities.dp(46) * dt);
-                    ponyX += move;
-                    ponyWalkAmt = Math.min(1f, ponyWalkAmt + dt * 4f);
-                    ponyWalkPhase += dt * (p.hasWings ? 6.0f : 7.5f);
-                } else {
-                    ponyWalkAmt = Math.max(0f, ponyWalkAmt - dt * 3.5f);
-                }
-                ponyY += (ponyAnchorY - ponyY) * Math.min(1f, dt * 8.5f);
             }
         } else {
             ponyPlowingActive = false;

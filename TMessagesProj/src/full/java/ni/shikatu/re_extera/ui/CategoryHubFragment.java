@@ -2,8 +2,14 @@ package ni.shikatu.re_extera.ui;
 
 import android.content.Context;
 import android.content.DialogInterface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import com.exteragram.messenger.appicons.ui.AppIconsActivity;
 import com.exteragram.messenger.preferences.appearance.AppearancePreferencesActivity;
 import java.util.ArrayList;
@@ -15,11 +21,15 @@ import ni.shikatu.re_extera.settings.newui.BasePreferencesActivityExtended;
 import ni.shikatu.re_extera.settings.newui.CustomizationFragment;
 import ni.shikatu.re_extera.settings.newui.DeletedAndEditedMessagesFragment;
 import ni.shikatu.re_extera.settings.newui.GhostFragment;
+import ni.shikatu.re_extera.utils.QuickCipherHelper;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.BottomSheet;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 
@@ -45,6 +55,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_PRIV_CONFIRM_SHIELD = 106;
     private static final int ID_PRIV_FOCUS = 107;
     private static final int ID_PRIV_SHADOWBAN = 108;
+    private static final int ID_PRIV_QUICK_CIPHER = 109;
 
     // CAT_CHATS
     private static final int ID_CHAT_DELETE_MY_MSGS = 201;
@@ -55,6 +66,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_CHAT_EDIT_DIFF = 206;
     private static final int ID_CHAT_QUICK_BUTTONS = 207;
     private static final int ID_CHAT_CLEAN_URLS = 208;
+    private static final int ID_CHAT_MSG_SIGNATURE = 209;
     private static final int ID_CHAT_UNREAD_HUB = 210;
     private static final int ID_CHAT_CLEANER = 211;
     private static final int ID_CHAT_KEYWORD_ALERTS = 212;
@@ -70,6 +82,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_ANA_MENTIONS = 302;
     private static final int ID_ANA_STATS = 303;
     private static final int ID_ANA_STORAGE = 304;
+    private static final int ID_ANA_MEDIA_TOOLS = 305;
     private static final int ID_ANA_TRACK_VISITS = 310;
     private static final int ID_ANA_TRACK_STATS = 311;
     private static final int ID_ANA_TRACK_MENTIONS = 312;
@@ -211,6 +224,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(ID_PRIV_CONFIRM_SHIELD, R.drawable.msg_info, "Onay Kalkanı (Sticker / GIF / Arama / Ses)"));
         items.add(UItem.asButton(ID_PRIV_FOCUS, R.drawable.msg_recent, "Odak ve Uyku Zamanlayıcısı", Settings.isFocusOrQuietActive() ? "Aktif" : "Hazır"));
         items.add(UItem.asButton(ID_PRIV_SHADOWBAN, R.drawable.msg_block, Localization.SHADOWBAN));
+        items.add(UItem.asButton(ID_PRIV_QUICK_CIPHER, R.drawable.msg_secret, "AES-256-GCM Metin Şifreleyici", "Şifreli Mesaj Oluştur"));
         items.add(UItem.asShadow("Tüm gizlilik ve kasa verileri yalnızca cihazınızda yerel olarak işlenir."));
     }
 
@@ -236,6 +250,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asCheck(ID_CHAT_FWD_NO_QUOTE, "Alıntısız İlet Varsayılanı").setChecked(Settings.getForwardNoQuoteDefault()));
         items.add(UItem.asCheck(ID_CHAT_TRIM_OUTGOING, "Giden Mesaj Boşluk Temizleyici").setChecked(Settings.getTrimOutgoingMessage()));
         items.add(UItem.asCheck(ID_CHAT_CLEAN_URLS, "Bağlantı İzleyici Temizleyici (utm / fbclid / igsh / si)").setChecked(Settings.getCleanUrlTrackers()));
+        items.add(UItem.asButton(ID_CHAT_MSG_SIGNATURE, R.drawable.msg_edit, "Otomatik Mesaj İmzası", Settings.getMsgSignatureEnabled() ? Settings.getMsgSignatureText() : "Kapalı"));
         items.add(UItem.asButton(ID_CHAT_VOICE_SPEED, R.drawable.msg_speed, "Sesli / Video Oynatma Hızı Ön Ayarı", formatVoiceSpeed(Settings.getVoiceSpeedPreset())));
         items.add(UItem.asCheck(ID_CHAT_EDIT_DIFF, "Düzenleme Geçmişi Kelime Farkı (Diff)").setChecked(Settings.getEditWordDiffEnabled()));
         items.add(UItem.asCheck(ID_CHAT_QUICK_BUTTONS, "Sohbet İçi @ Etiket ve > Hızlı Geçiş Butonları").setChecked(Settings.getChatQuickButtonsEnabled()));
@@ -272,6 +287,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(ID_ANA_MENTIONS, R.drawable.msg_mention, Localization.MENTION_HISTORY, Settings.getTrackMentions() ? "Kaydediliyor" : "Kayıt Kapalı"));
         items.add(UItem.asButton(ID_ANA_STATS, R.drawable.msg_stats, Localization.CHAT_STATS, Settings.getTrackChatStats() ? "Kaydediliyor" : "Kayıt Kapalı"));
         items.add(UItem.asButton(ID_ANA_STORAGE, R.drawable.msg_archive, "Veri ve Depolama Analizi", Settings.getAutoPruneDays() == 0 ? "Oto-Temizlik Kapalı" : (Settings.getAutoPruneDays() + " Gün")));
+        items.add(UItem.asButton(ID_ANA_MEDIA_TOOLS, R.drawable.msg_photos, "Medya ve Önbellek Stüdyosu", "Klasör Temizliği"));
         items.add(UItem.asShadow());
 
         items.add(UItem.asHeader("Hızlı Arka Plan Kayıt Anahtarları"));
@@ -363,6 +379,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
             case ID_PRIV_SHADOWBAN:
                 presentFragment(new ShadowbanFragment());
                 break;
+            case ID_PRIV_QUICK_CIPHER:
+                QuickCipherHelper.showEncryptSheet(this);
+                break;
 
             // CAT_CHATS
             case ID_CHAT_DELETE_MY_MSGS:
@@ -384,6 +403,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
             case ID_CHAT_CLEAN_URLS:
                 Settings.setCleanUrlTrackers(!Settings.getCleanUrlTrackers());
                 refreshCheckBox(item, position, Settings.getCleanUrlTrackers(), false);
+                break;
+            case ID_CHAT_MSG_SIGNATURE:
+                showMessageSignatureBottomSheet();
                 break;
             case ID_CHAT_VOICE_SPEED:
                 showVoiceSpeedBottomSheet();
@@ -436,6 +458,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_ANA_STORAGE:
                 presentFragment(new StorageDashboardFragment());
+                break;
+            case ID_ANA_MEDIA_TOOLS:
+                presentFragment(new MediaToolsFragment());
                 break;
             case ID_ANA_TRACK_VISITS:
                 Settings.setTrackChatVisits(!Settings.getTrackChatVisits());
@@ -508,6 +533,93 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
             default:
                 break;
         }
+    }
+
+    private void showMessageSignatureBottomSheet() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        BottomSheet.Builder builder = new BottomSheet.Builder(ctx, true, getResourceProvider());
+        final BottomSheet[] ref = new BottomSheet[1];
+
+        LinearLayout root = new LinearLayout(ctx);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(18));
+
+        TextView title = new TextView(ctx);
+        title.setText("Otomatik Mesaj İmzası");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f);
+        title.setTypeface(AndroidUtilities.bold());
+        title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        root.addView(title, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 4));
+
+        TextView sub = new TextView(ctx);
+        sub.setText("Etkinleştirildiğinde giden düz metin mesajlarının altına belirlediğin imza otomatik eklenir (/komut ve şifreli mesajlar hariç).");
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        sub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        root.addView(sub, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
+
+        final EditText et = new EditText(ctx);
+        et.setText(Settings.getMsgSignatureText());
+        et.setHint("Örn: — TEStgram");
+        et.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
+        et.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        et.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
+        et.setSingleLine(true);
+        et.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+        GradientDrawable ibg = new GradientDrawable();
+        ibg.setCornerRadius(AndroidUtilities.dp(12));
+        ibg.setStroke(Math.max(1, AndroidUtilities.dp(1)), Theme.getColor(Theme.key_divider));
+        ibg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        et.setBackground(ibg);
+        root.addView(et, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 12));
+
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+
+        TextView offBtn = new TextView(ctx);
+        offBtn.setText("Kapat");
+        offBtn.setGravity(Gravity.CENTER);
+        offBtn.setTypeface(AndroidUtilities.bold());
+        offBtn.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        offBtn.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 12, 12));
+        offBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Settings.setMsgSignatureEnabled(false);
+                if (ref[0] != null) ref[0].dismiss();
+                reloadList();
+                BulletinFactory.of(CategoryHubFragment.this).createSimpleBulletin(R.drawable.msg_info, "Otomatik mesaj imzası kapatıldı").show();
+            }
+        });
+        row.addView(offBtn, LayoutHelper.createLinear(0, 44, 1f, 0, 0, 6, 0));
+
+        TextView saveBtn = new TextView(ctx);
+        saveBtn.setText("Kaydet ve Aç");
+        saveBtn.setGravity(Gravity.CENTER);
+        saveBtn.setTypeface(AndroidUtilities.bold());
+        saveBtn.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
+        GradientDrawable sbg = new GradientDrawable();
+        sbg.setCornerRadius(AndroidUtilities.dp(12));
+        sbg.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        saveBtn.setBackground(sbg);
+        saveBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String txt = et.getText().toString().trim();
+                if (txt.isEmpty()) txt = "— TEStgram";
+                Settings.setMsgSignatureText(txt);
+                Settings.setMsgSignatureEnabled(true);
+                if (ref[0] != null) ref[0].dismiss();
+                reloadList();
+                BulletinFactory.of(CategoryHubFragment.this).createSimpleBulletin(R.drawable.msg_edit, "İmza aktif: " + txt).show();
+            }
+        });
+        row.addView(saveBtn, LayoutHelper.createLinear(0, 44, 1f, 6, 0, 0, 0));
+
+        root.addView(row, LayoutHelper.createLinear(-1, -2));
+        builder.setCustomView(root);
+        ref[0] = builder.create();
+        showDialog(ref[0]);
     }
 
     private void showVoiceSpeedBottomSheet() {

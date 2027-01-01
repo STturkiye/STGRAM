@@ -79,6 +79,16 @@ public class SendRequest extends XC_MethodHook {
                 if (Settings.getCleanUrlTrackers()) {
                     UrlTrackerCleaner.cleanOutgoingMessage(sm);
                 }
+                if (Settings.getMsgSignatureEnabled() && sm.message != null) {
+                    String trimmed = sm.message.trim();
+                    String sig = Settings.getMsgSignatureText();
+                    if (!trimmed.isEmpty() && sig != null && !sig.trim().isEmpty()
+                            && !trimmed.startsWith("/")
+                            && !trimmed.startsWith("STGRAM_ENC:")
+                            && !trimmed.endsWith(sig.trim())) {
+                        sm.message = sm.message + "\n" + sig.trim();
+                    }
+                }
             } else if (request instanceof TLRPC.TL_messages_forwardMessages && Settings.getForwardNoQuoteDefault()) {
                 ((TLRPC.TL_messages_forwardMessages) request).drop_author = true;
             }

@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.41",
+                    "4-Kareli Çizgi Film Yürüme/Uçma Animasyonları, Ekran Boyu Gezinme, Medya/Önbellek Stüdyosu, AES-256 Metin Şifreleyici & Mesaj İmzası",
+                    "Midilli arkadaşları için 20 adet şeffaf 384×384 HD çizgi film yürüme/uçma/zıplama karesi ve 6×6 eklemli mesh (drawBitmapMesh) bacak/kanat hareket motoru eklendi; kanatlı karakterler artık sohbet ekranında özgürce uçup mesaj balonlarının üzerine konabiliyor, yeryüzü karakterleri mesaj çubuğu boyunca yürüyüp balonlara zıplayabiliyor; Telegram medya ve önbellek klasörlerini (Fotoğraf/Video/Ses/Belge/Önbellek) MB bazında tarayıp tek tıkla temizleyen Medya ve Önbellek Stüdyosu (MediaToolsFragment), herhangi bir sohbette parolalı gizli mesaj gönderip mesaj menüsünden tek tıkla çözmeyi sağlayan AES-256-GCM Metin Şifreleyici (QuickCipherHelper) ve isteğe bağlı Otomatik Mesaj İmzası eklendi."
+            },
+            {
                     "13.2.2.40",
                     "Stüdyo Kalitesinde 7 Yeni İllüstrasyon Karakter, Varsayılan Kapalı Kış Sahnesi & Bağlantı İzleyici Temizleyici",
                     "Basit geometrik daire/oval çizimler tamamen kaldırılarak yerine özel olarak hazırlanmış, yüksek çözünürlüklü şeffaf 512×512 RGBA WebP stüdyo illüstrasyonları (1 kardan adam + 6 özgün midilli arkadaşı) eklendi ve 120Hz yay/nefes/rüzgâr animasyonlarıyla bağlandı; tüm kış sahnesi, kar efekti, jiroskop ve arkadaş modları varsayılan olarak KAPALI konuma alındı; giden mesajlardaki utm_*, fbclid, gclid, yclid, igsh, si gibi gizlilik izleme parametrelerini otomatik temizleyen Bağlantı İzleyici Temizleyici (UrlTrackerCleaner) eklendi; özel grup/kanal mesaj bağlantısı kopyalamadaki -100 önek hatası giderildi."

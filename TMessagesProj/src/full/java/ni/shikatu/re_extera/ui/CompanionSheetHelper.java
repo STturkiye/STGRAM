@@ -47,6 +47,7 @@ public final class CompanionSheetHelper {
         void onRequestSay(String text);
         void onRequestCharacterChanged();
         void onRequestPlowSnow();
+        void onRequestRainbowGust();
     }
 
     private CompanionSheetHelper() {}
@@ -185,7 +186,44 @@ public final class CompanionSheetHelper {
             }
         });
         askRow.addView(sendBtn, LayoutHelper.createLinear(-2, 42));
-        root.addView(askRow, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 14));
+        root.addView(askRow, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 8));
+
+        // 2b. One-tap Quick Prompt Chips tailored to this pony
+        String[] quickPrompts = PonyCompanionData.getQuickPrompts(p.id);
+        LinearLayout chipRow = new LinearLayout(ctx);
+        chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        chipRow.setGravity(Gravity.CENTER_VERTICAL);
+        for (int i = 0; i < quickPrompts.length; i++) {
+            final String qp = quickPrompts[i];
+            TextView chip = new TextView(ctx);
+            chip.setText(qp);
+            chip.setGravity(Gravity.CENTER);
+            chip.setSingleLine(true);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+            chip.setTypeface(AndroidUtilities.bold());
+            chip.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+            chip.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(6), AndroidUtilities.dp(8), AndroidUtilities.dp(6));
+            GradientDrawable cbg = new GradientDrawable();
+            cbg.setCornerRadius(AndroidUtilities.dp(10));
+            cbg.setColor(Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_addButton), 0.12f));
+            chip.setBackground(cbg);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    String answer = PonyCompanionData.generateLocalReply(p, qp);
+                    replyTv.setText(answer);
+                    Settings.addPonyBondXp(p.id, 4);
+                    bondTv.setText("Arkadaşlık Bağı: Seviye " + PonyCompanionData.getBondLevel(p.id)
+                            + " / 10 (%" + PonyCompanionData.getBondProgressInLevel(p.id) + ")");
+                    bondBar.setProgress(PonyCompanionData.getBondProgressInLevel(p.id));
+                    if (callback != null) {
+                        callback.onRequestSay(answer);
+                    }
+                }
+            });
+            chipRow.addView(chip, LayoutHelper.createLinear(0, -2, 1f, i == 0 ? 0 : 4, 0, i == quickPrompts.length - 1 ? 0 : 4, 0));
+        }
+        root.addView(chipRow, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 12));
 
         // 3. Role-specific Real TEStgram Helper Actions
         TextView actionsHead = new TextView(ctx);
@@ -323,9 +361,13 @@ public final class CompanionSheetHelper {
                 } else if (actionIdx == 2) {
                     chat.presentFragment(new DcBenchmarkFragment());
                 } else {
-                    String m = PonyCompanionData.getMotivationLine(p);
-                    if (cb != null) cb.onRequestSay(m);
-                    BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_speed, m).show();
+                    if (cb != null) {
+                        cb.onRequestRainbowGust();
+                        cb.onRequestSay("Gökkuşağı rüzgârı!");
+                    } else {
+                        String m = PonyCompanionData.getMotivationLine(p);
+                        BulletinFactory.of(chat).createSimpleBulletin(R.drawable.msg_speed, m).show();
+                    }
                 }
                 break;
 

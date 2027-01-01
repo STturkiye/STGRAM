@@ -266,6 +266,9 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private float ponyPlowTargetX = 0.0f;
     private float ponyPlowPrevX = 0.0f;
     private float ponyAutoPlowCooldown = 22.0f;
+    private float pinkieAmbientTimer = 7.5f;
+    private int lastSeenTopMsgId = -1;
+    private long lastMsgHopMs = 0L;
 
     // Rainbow flight trail (Gokkusagi Ruzgari)
     private final float[] rbX = new float[MAX_RAINBOW_TRAIL];
@@ -792,6 +795,17 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                                 startPonyPlowWalk();
                                 invalidate();
                             }
+                            @Override
+                            public void onRequestRainbowGust() {
+                                rainbowGustLife = 1.25f;
+                                ponyHopVel = -AndroidUtilities.dp(175);
+                                float gustDir = ponyX < getWidth() * 0.5f ? 1f : -1f;
+                                gyroWindImpulse = Utilities.clamp(gyroWindImpulse + gustDir * 28f, 38f, -38f);
+                                shovelSnowSegment(ponyX - gustDir * AndroidUtilities.dp(20), composerTopY - AndroidUtilities.dp(8),
+                                        ponyX + gustDir * AndroidUtilities.dp(86), composerTopY - AndroidUtilities.dp(8));
+                                spawnCelebrationConfetti(ponyX, ponyY - AndroidUtilities.dp(28));
+                                invalidate();
+                            }
                         });
                     }
                 } else if (w > 0 && h > 0) {
@@ -1174,6 +1188,7 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
 
     private void collectVisibleBubbles(float topClip) {
         visBubbleCount = 0;
+        int maxMsgId = -1;
         RecyclerListView listView = chatActivity.getChatListView();
         if (listView == null || listView.getChildCount() == 0) return;
         int count = listView.getChildCount();
@@ -1187,11 +1202,31 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             float bLeft = (tmpWinLoc[0] - overlayWinLoc[0]) + cell.getBackgroundDrawableLeft() + AndroidUtilities.dp(8);
             float bRight = (tmpWinLoc[0] - overlayWinLoc[0]) + cell.getBackgroundDrawableRight() - AndroidUtilities.dp(8);
             if (bRight - bLeft < AndroidUtilities.dp(44)) continue;
+            int msgId = cell.getMessageObject() != null ? cell.getMessageObject().getId() : (100000 + i);
+            if (msgId > 0 && msgId < 100000 && msgId > maxMsgId) maxMsgId = msgId;
             visLeft[visBubbleCount] = bLeft;
             visRight[visBubbleCount] = bRight;
             visTop[visBubbleCount] = bTop;
-            visMsgId[visBubbleCount] = cell.getMessageObject() != null ? cell.getMessageObject().getId() : (100000 + i);
+            visMsgId[visBubbleCount] = msgId;
             visBubbleCount++;
+        }
+        // Subtle cheerful reaction hop when a brand-new message arrives in the open chat
+        if (maxMsgId > 0) {
+            if (lastSeenTopMsgId > 0 && maxMsgId > lastSeenTopMsgId) {
+                long now = SystemClock.uptimeMillis();
+                if (now - lastMsgHopMs > 2800L && activeDrag == DRAG_NONE) {
+                    lastMsgHopMs = now;
+                    if (isSnowmanEnabled() && snowmanPresent && !snowmanFlung) {
+                        hopVel = -AndroidUtilities.dp(95);
+                        squashY = 0.90f;
+                    }
+                    if (isPonyEnabled()) {
+                        ponyHopVel = -AndroidUtilities.dp(105);
+                        ponyMagicGlow = Math.max(ponyMagicGlow, 0.85f);
+                    }
+                }
+            }
+            if (maxMsgId > lastSeenTopMsgId) lastSeenTopMsgId = maxMsgId;
         }
     }
 
@@ -1565,6 +1600,16 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         if (ponyNextBlink <= 0f) { ponyBlink = 1f; ponyNextBlink = 2.9f + rng.nextFloat() * 4.2f; }
         if (ponyBlink > 0f) ponyBlink = Math.max(0f, ponyBlink - dt * 7.2f);
 
+        // Gentle ambient pastel party specks for Nese Balonu
+        if (p.id == PonyCompanionData.PONY_PINKIE && activeDrag != DRAG_PONY) {
+            pinkieAmbientTimer -= dt;
+            if (pinkieAmbientTimer <= 0f) {
+                pinkieAmbientTimer = 7.2f + rng.nextFloat() * 4.5f;
+                int[] cols = {Color.rgb(252, 118, 182), Color.rgb(252, 206, 54), Color.rgb(86, 198, 246)};
+                spawnParticle(ponyX, ponyY + ponyHopY - AndroidUtilities.dp(34), 4, 0.42f, cols[rng.nextInt(cols.length)]);
+            }
+        }
+
         // Occasional spontaneous friendly AI speech bubble
         ponyNextSpeechSec -= dt;
         if (ponyNextSpeechSec <= 0f && ponySpeechLife <= 0f) {
@@ -1831,15 +1876,31 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
             float sx = cxMid + s * AndroidUtilities.dpf2(4.4f);
             canvas.drawRect(sx - AndroidUtilities.dpf2(0.8f), neckY - AndroidUtilities.dpf2(3f), sx + AndroidUtilities.dpf2(0.8f), neckY + AndroidUtilities.dpf2(3.1f), scarfPaint);
         }
-        float flutter = (float) Math.sin(clockSec * 3.9f) * AndroidUtilities.dpf2(2.2f) + windX * AndroidUtilities.dpf2(0.32f);
+        // 3-segment organic S-curve scarf wave physics + crisp white pompon tip
+        float wave1 = (float) Math.sin(clockSec * 3.8f) * AndroidUtilities.dpf2(2.0f) + windX * AndroidUtilities.dpf2(0.18f);
+        float wave2 = (float) Math.sin(clockSec * 3.8f - 1.1f) * AndroidUtilities.dpf2(3.6f) + windX * AndroidUtilities.dpf2(0.36f);
+        float wave3 = (float) Math.sin(clockSec * 3.8f - 2.1f) * AndroidUtilities.dpf2(4.4f) + windX * AndroidUtilities.dpf2(0.50f);
         float knotX = cxMid + torsoShift * 0.55f + AndroidUtilities.dpf2(4.4f);
+        float tipX = knotX + wave3;
+        float tipY = neckY + AndroidUtilities.dpf2(16.5f);
         scarfPath.reset();
-        scarfPath.moveTo(knotX - AndroidUtilities.dpf2(2.6f), neckY + AndroidUtilities.dpf2(1.6f));
-        scarfPath.quadTo(knotX + AndroidUtilities.dpf2(3.6f) + flutter * 0.5f, neckY + AndroidUtilities.dpf2(9f), knotX + AndroidUtilities.dpf2(2f) + flutter, neckY + AndroidUtilities.dpf2(15.5f));
-        scarfPath.lineTo(knotX - AndroidUtilities.dpf2(3.4f) + flutter, neckY + AndroidUtilities.dpf2(14.5f));
+        scarfPath.moveTo(knotX - AndroidUtilities.dpf2(2.6f), neckY + AndroidUtilities.dpf2(1.4f));
+        scarfPath.cubicTo(
+                knotX + AndroidUtilities.dpf2(2.6f) + wave1, neckY + AndroidUtilities.dpf2(6.5f),
+                knotX + AndroidUtilities.dpf2(3.4f) + wave2, neckY + AndroidUtilities.dpf2(12.2f),
+                tipX + AndroidUtilities.dpf2(2.4f), tipY
+        );
+        scarfPath.lineTo(tipX - AndroidUtilities.dpf2(3.0f), tipY - AndroidUtilities.dpf2(0.8f));
+        scarfPath.cubicTo(
+                knotX - AndroidUtilities.dpf2(1.6f) + wave2 * 0.85f, neckY + AndroidUtilities.dpf2(11.6f),
+                knotX - AndroidUtilities.dpf2(2.2f) + wave1 * 0.85f, neckY + AndroidUtilities.dpf2(6.0f),
+                knotX - AndroidUtilities.dpf2(2.6f), neckY + AndroidUtilities.dpf2(1.4f)
+        );
         scarfPath.close();
         scarfPaint.setColor(accentDark);
         canvas.drawPath(scarfPath, scarfPaint);
+        snowFillPaint.setColor(snowBright);
+        canvas.drawCircle(tipX - AndroidUtilities.dpf2(0.3f), tipY + AndroidUtilities.dpf2(0.4f), AndroidUtilities.dpf2(2.0f), snowFillPaint);
 
         // Head
         canvas.save();

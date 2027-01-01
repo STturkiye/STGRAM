@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.36",
+                    "3-Segmentli Dalgalanan Atkı, Yeni Mesaj Mutluluk Zıplaması, Tek-Tık Hızlı AI Soruları & Gökkuşağı Rüzgârı Butonu",
+                    "Kardan adamın atkısı rüzgârda yumuşak S-eğrisiyle dalgalanan 3 segmentli fizik ve beyaz ponpon ucuna kavuştu; açık sohbete yeni mesaj geldiğinde kardan adam ve midilli küçük neşeli bir zıplamayla tepki veriyor; Neşe Balonu için sakin ve zarif pastel konfeti esintisi eklendi; her midillinin yerel yapay zeka paneline tek dokunuşla çalışan 3 özel Hızlı Soru öneri çipi ve Gökkuşağı Rüzgârı için anında kar savuran Anlık Gökkuşağı Rüzgârı aksiyonu eklendi."
+            },
+            {
                     "13.2.2.35",
                     "Yumuşak Klavye Takibi, Buhar Nefesi Veren & Rüzgârda Eğilen Kardan Adam, Yerel AI Hesap Makinesi & Gelişmiş Arkadaş Stüdyosu",
                     "Klavye açılıp kapanırken kar yığını ve karakterler artık sıçramadan yumuşak interpolasyonla mesaj barını takip ediyor; kardan adam güçlü rüzgârda atkısıyla birlikte hafifçe eğiliyor ve soğukta ağız/burun bölgesinden ince beyaz buhar nefesi (frosty breath puff) veriyor; 6 midilli arkadaşının cihaz içi yapay zeka motoruna çevrimdışı 4 işlem / yüzde hesaplayıcı (ör. \"25 * 4\", \"%20 500\"), hafta sonu/ay sonu/yılbaşı geri sayımları ve arkadaşlık seviyesi (1–10) yükseldikçe açılan özel diyaloglar eklendi; Arkadaş Stüdyosu kartları canlı mod rozetleri, seviye durumu ve Tanış / Örnek Söz Gör önizlemesiyle zenginleştirildi."

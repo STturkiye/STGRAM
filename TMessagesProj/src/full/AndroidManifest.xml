@@ -6,6 +6,17 @@
             android:name="com.exteragram.messenger.plugins.analyzer.PluginAnalyzerService"
             android:exported="false"
             android:process=":analyzer" />
+
+        <service
+            android:name="ni.shikatu.re_extera.ui.StgramGhostTileService"
+            android:exported="true"
+            android:icon="@drawable/ghost"
+            android:label="TEStgram Hayalet"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

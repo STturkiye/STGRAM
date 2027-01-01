@@ -56,6 +56,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_PRIV_FOCUS = 107;
     private static final int ID_PRIV_SHADOWBAN = 108;
     private static final int ID_PRIV_QUICK_CIPHER = 109;
+    private static final int ID_PRIV_AUTOMATION = 110;
 
     // CAT_CHATS
     private static final int ID_CHAT_DELETE_MY_MSGS = 201;
@@ -228,6 +229,7 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(ID_PRIV_FOCUS, R.drawable.msg_recent, "Odak ve Uyku Zamanlayıcısı", Settings.isFocusOrQuietActive() ? "Aktif" : "Hazır"));
         items.add(UItem.asButton(ID_PRIV_SHADOWBAN, R.drawable.msg_block, Localization.SHADOWBAN));
         items.add(UItem.asButton(ID_PRIV_QUICK_CIPHER, R.drawable.msg_secret, "AES-256-GCM Metin Şifreleyici", "Şifreli Mesaj Oluştur"));
+        items.add(UItem.asButton(ID_PRIV_AUTOMATION, R.drawable.msg_speed, "IF-THEN Otomasyon Kuralları", Settings.getAutomationEnabled() ? "Aktif" : "Kapalı"));
         items.add(UItem.asShadow("Tüm gizlilik ve kasa verileri yalnızca cihazınızda yerel olarak işlenir."));
     }
 
@@ -390,6 +392,9 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_PRIV_QUICK_CIPHER:
                 QuickCipherHelper.showEncryptSheet(this);
+                break;
+            case ID_PRIV_AUTOMATION:
+                presentFragment(new AutomationRulesFragment());
                 break;
 
             // CAT_CHATS

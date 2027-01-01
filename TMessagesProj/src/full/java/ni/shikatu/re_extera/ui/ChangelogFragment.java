@@ -30,8 +30,8 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
     private static final String[][] TIMELINE = {
             {
                     "13.2.2.44",
-                    "Çoklu Hesap Günlük Rutin ve Görev Merkezi (JSON Yedekli & Hafif Yüzen Kapsül)",
-                    "Sohbetler menüsü altına Çoklu Hesap Günlük Rutinler (RoutineHubFragment) eklendi: her hesap veya tüm aktif hesaplar için @bot / Mini App kısayolları, 12/24/48 saat ve haftalık geri sayım sayaçları, tamamlandı işaretleme, tek tıkla sıradaki göreve/hesaba geçiş, JSON olarak dışa/içe aktarma ve ekstra Android sistem izni istemeyen sürüklenebilir sohbet içi hafif Rutin Kapsülü (RoutineQuickOverlay — varsayılan kapalı). Tamamen kullanıcı kontrollü ve hesap güvenliği uyumludur."
+                    "Paket 3 Tam: Çoklu Hesap Günlük Rutin Merkezi, IF-THEN Otomasyon Motoru & Android Üst Panel Hayalet Karesi",
+                    "Sohbetler menüsü altına Çoklu Hesap Günlük Rutinler (RoutineHubFragment: @bot/Mini App kısayolları, geri sayım, JSON içe/dışa aktarma, tek tıkla sıradaki göreve/hesaba geçiş ve ekstra sistem izni istemeyen sürüklenebilir hafif Rutin Kapsülü — varsayılan kapalı), Gizlilik menüsü altına cihaz içi Eğer->O Zaman Otomasyon Kural Motoru (AutomationRulesFragment: 8 koşul x 8 eylem, JSON yedekleme, yerel denetim günlüğü) ve Android üst bildirim panelinden tek dokunuşla Hayalet Modu açıp kapatan Hızlı Ayar Karesi (StgramGhostTileService) eklendi."
             },
             {
                     "13.2.2.43",

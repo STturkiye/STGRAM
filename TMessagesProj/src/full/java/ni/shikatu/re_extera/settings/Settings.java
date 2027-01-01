@@ -400,6 +400,31 @@ public final class Settings {
         putBool("stgram_routine_overlay_enabled", enabled);
     }
 
+    // ===== 13.2.2.44 Paket 3: Local IF-THEN Automation Rule Engine =====
+    public static boolean getAutomationEnabled() {
+        return getBool("stgram_auto_rules_enabled", false);
+    }
+
+    public static void setAutomationEnabled(boolean enabled) {
+        putBool("stgram_auto_rules_enabled", enabled);
+    }
+
+    public static String getAutomationRulesJson() {
+        return getString("stgram_auto_rules_json", "[]");
+    }
+
+    public static void setAutomationRulesJson(String json) {
+        putString("stgram_auto_rules_json", json != null ? json : "[]");
+    }
+
+    public static String getAutomationLogJson() {
+        return getString("stgram_auto_log_json", "[]");
+    }
+
+    public static void setAutomationLogJson(String json) {
+        putString("stgram_auto_log_json", json != null ? json : "[]");
+    }
+
     // Active pony character ID (0..5)
     public static int getActivePonyId() {
         return Math.max(0, Math.min(5, getInt("stgram_active_pony_id", 0)));

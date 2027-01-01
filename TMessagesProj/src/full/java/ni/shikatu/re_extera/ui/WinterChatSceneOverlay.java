@@ -682,7 +682,13 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
         float x = event.getX();
         float y = event.getY();
 
+        if (action == MotionEvent.ACTION_POINTER_DOWN && activeDrag != DRAG_NONE) {
+            recycleVelocityTracker();
+            activeDrag = DRAG_NONE;
+            return false;
+        }
         if (action == MotionEvent.ACTION_DOWN) {
+            if (event.getPointerCount() > 1) return false;
             // 1. Tap-to-wipe glass snowball splats
             for (int i = 0; i < MAX_SPLATS; i++) {
                 if (splatLife[i] > 0.05f && Math.hypot(x - splatX[i], y - splatY[i]) <= splatRadius[i] * 1.15f) {
@@ -1346,10 +1352,14 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     private void updateSnowmanKinematics(float dt, long now, int w, int h, float topClip) {
         if (!snowmanPresent) {
             if (now >= snowmanRespawnAtMs && snowmanRespawnAtMs > 0L) {
-                snowmanPresent = true; snowmanFlung = false; snowmanSpawnScale = 0.06f;
+                snowmanPresent = true; snowmanFlung = false; snowmanSpawnScale = 0.08f;
                 snowmanX = anchorX; snowmanY = anchorY; snowmanVy = 0f; snowmanRotDeg = 0f;
-                snowState = STATE_WATCH_USER; snowStateTimer = 3.5f;
-                spawnParticle(anchorX, anchorY - AndroidUtilities.dp(16), 14, 0.65f, Color.WHITE);
+                squashY = 0.68f; hopVel = -AndroidUtilities.dp(145);
+                snowState = STATE_WATCH_USER; snowStateTimer = 3.8f;
+                spawnParticle(anchorX, anchorY - AndroidUtilities.dp(16), 18, 0.72f, Color.WHITE);
+                if (isPonyEnabled()) {
+                    sayAsPony("Tekrar hoş geldin!", 2.8f);
+                }
             }
             return;
         }
@@ -1826,7 +1836,11 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
                 resetFlake(i, w, h, topClip, false);
                 continue;
             }
-            int a = (int) (255 * flakeAlpha[i]);
+            // Soft top & bottom edge fade so snowflakes never pop sharply into view
+            float topFade = Utilities.clamp((flakeY[i] - topClip) / AndroidUtilities.dpf2(28f), 1.0f, 0.0f);
+            float botFade = Utilities.clamp((h - flakeY[i]) / AndroidUtilities.dpf2(28f), 1.0f, 0.0f);
+            int a = (int) (255 * flakeAlpha[i] * topFade * botFade);
+            if (a <= 4) continue;
             if (flakeCrystal[i]) {
                 flakeLinePaint.setColor(ColorUtils.setAlphaComponent(flakeTint, a));
                 flakeLinePaint.setStrokeWidth(AndroidUtilities.dpf2(1.2f));

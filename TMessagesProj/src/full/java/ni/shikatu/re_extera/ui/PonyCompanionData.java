@@ -334,15 +334,15 @@ public final class PonyCompanionData {
     public static String[] getQuickPrompts(int id) {
         switch (id) {
             case PONY_RAINBOW:
-                return new String[]{"Motivasyon", "Hafta sonu?", "Saat kaç?"};
+                return new String[]{"10 km mil", "Motivasyon", "Saat kaç?"};
             case PONY_PINKIE:
-                return new String[]{"Şaka anlat", "Motivasyon", "Selam!"};
+                return new String[]{"yazı tura", "zar at", "Şaka anlat"};
             case PONY_APPLEJACK:
-                return new String[]{"Ayın sonu?", "Yedek nasıl?", "Motivasyon"};
+                return new String[]{"100 cm inch", "Ayın sonu?", "Motivasyon"};
             case PONY_FLUTTERSHY:
                 return new String[]{"Yorgunum", "Gizlilik nedir?", "Şaka anlat"};
             case PONY_RARITY:
-                return new String[]{"Tema önerisi", "Motivasyon", "Yılbaşı?"};
+                return new String[]{"Tema önerisi", "20 c f", "Yılbaşı?"};
             default:
                 return new String[]{"25 * 4", "%20 500", "Saat kaç?"};
         }

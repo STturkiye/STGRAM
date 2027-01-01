@@ -95,7 +95,7 @@ public class CompanionStudioFragment extends BasePreferencesActivityExtended {
                 items.add(UItem.asCustom(ID_PONY_BASE + i, buildPonyCard(ctx, all[i], all[i].id == activeId)).setTransparent(true));
             }
         }
-        items.add(UItem.asShadow("Sohbette karakterin üzerine dokunarak veya basılı tutarak onunla yerel olarak konuşabilir, rol kısayollarını çalıştırabilir ve istediğin yere sürükleyebilirsin."));
+        items.add(UItem.asShadow("Sohbette karı parmağınla küreyebilir, karakterleri sürükleyip bırakabilir ve dokunarak çevrimdışı 4 işlem, yüzde, birim dönüştürme (km/cm/°C/kg), yazı tura, zar at, 4-4-4 nefes rehberi ve rol kısayollarını kullanabilirsin."));
     }
 
     private View buildPonyCard(Context ctx, final PonyCompanionData.PonyProfile p, final boolean selected) {

@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.39",
+                    "Final Gece Cilası: Yumuşak Kar Solması, Çoklu Dokunma Koruması, Yaylı Geri Doğuş & Yeni AI Keşif Çipleri",
+                    "Kar taneleri artık ekranın üst ve alt kenarlarında yumuşakça belirip sönüyor; iki parmaklı yakınlaştırma/hareketlerde karakter sürüklemenin kazara tetiklenmesini önleyen çoklu dokunma koruması eklendi; fırlatılan kardan adam geri doğarken yaylı pop-in sıçraması yapıyor ve midilli \"Tekrar hoş geldin!\" diyerek karşılıyor; hızlı soru çipleri yeni birim dönüştürme (10 km mil, 100 cm inch, 20 c f), yazı tura ve zar at araçlarını sergileyecek şekilde güncellendi."
+            },
+            {
                     "13.2.2.38",
                     "Yanak Allığı & Gece Hilal Halesi, Karşılıklı Selamlaşma, Tema Renkli Bağ Çubuğu & Birim Dönüştürücü AI",
                     "Her midilli arkadaşına yumuşak yanak allığı ve gece saatlerinde (20:00–07:00) hafifçe süzülen minik hilal + yıldız halesi eklendi; midilli kardan adamın yanına yaklaştığında ikisi birbirine dönüp küçük bir selamlaşma zıplaması yapıyor; arkadaşlık bağı ilerleme çubukları %100 Telegram tema rengine boyandı; hızlı karakter seçiciye konum sıfırlama kısayolu eklendi; yerel AI motoruna çevrimdışı birim dönüştürme (10 km, 100 cm, 20 c, 10 kg) ile yazı tura / zar at eğlenceli araçları eklendi."

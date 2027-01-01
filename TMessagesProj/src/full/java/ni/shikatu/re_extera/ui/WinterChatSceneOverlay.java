@@ -702,6 +702,9 @@ public final class WinterChatSceneOverlay extends View implements SensorEventLis
     }
 
     private void onPhoneShaken() {
+        if (ni.shikatu.re_extera.utils.GestureMapperHelper.handleShakeAction(getContext())) {
+            return;
+        }
         int effSeason = SeasonWeatherEngine.resolveEffectiveSeason(Settings.getSceneSeason());
         int burstCol = SeasonWeatherEngine.getSweepParticleColor(effSeason, rng);
         triggerAutoMood(CompanionWardrobe.MOOD_SURPRISED, 3.4f);

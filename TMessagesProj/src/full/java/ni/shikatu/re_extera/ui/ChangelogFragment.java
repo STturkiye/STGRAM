@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.46",
+                    "Paket 3 Cilalar: Mini App Üstü Elle Kontrollü Rutin Kapsülü, Başlatıcı Kısayolları & Sallama Hareket Eşleyici",
+                    "Mini App açıkken bile ekranda kalan sürüklenebilir, zamanlayıcılı ve özel kontrol adımlı (JSON destekli) elle kontrollü Rutin Rehber Kapsülü (RoutineOverlayService), uygulama ikonuna basılı tutunca Hayalet Modu / Günlük Rutinler / Sohbet Kasası / Mini Oyunlar geçişi sağlayan Android App Shortcuts (StgramShortcutHelper) ve özelleştirilebilir telefon sallama hareket eşleyicisi (GestureMapperHelper) eklendi."
+            },
+            {
                     "13.2.2.45",
                     "Ayarlar Araması Kategori Yönlendirme & Çoklu Hesap Günlük Rutinler Hızlı Erişim Düzeltmesi",
                     "Telegram Ayarlar aramasından Çoklu Hesap Günlük Rutinler veya Sohbetler / Geçmiş / Görünüm / Sistem altındaki herhangi bir ayara tıklandığında yanlış kategoriye (Gizlilik) düşüp 'Böyle bir ayar bulunamadı' uyarısı verme hatası kökten giderildi (SettingsRegistry + BasePreferencesActivity + CategoryHubFragment); RoutineHubFragment, AutomationRulesFragment, CompanionStudioFragment, CompanionArcadeFragment, MediaToolsFragment, QuickMacrosFragment ve ChatCleanerFragment doğrudan arama dizinine eklendi ve TEStgram ana ekranına tek dokunuşluk Günlük Rutinler kısayolu yerleştirildi."

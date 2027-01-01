@@ -400,6 +400,15 @@ public final class Settings {
         putBool("stgram_routine_overlay_enabled", enabled);
     }
 
+    // ===== 13.2.2.46 Paket 3 Cilalar: Customizable Shake Gesture Action =====
+    public static int getShakeGestureAction() {
+        return getInt("stgram_shake_gesture_action", 0);
+    }
+
+    public static void setShakeGestureAction(int action) {
+        putInt("stgram_shake_gesture_action", action);
+    }
+
     // ===== 13.2.2.44 Paket 3: Local IF-THEN Automation Rule Engine =====
     public static boolean getAutomationEnabled() {
         return getBool("stgram_auto_rules_enabled", false);

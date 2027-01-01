@@ -23,6 +23,7 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
     private static final int ID_AUTO_REPLY = 13;
     private static final int ID_BOOKMARKS = 14;
     private static final int ID_DOUBLE_TAP = 15;
+    private static final int ID_SHAKE_ACTION = 19;
     private static final int ID_TRACK_VISITS = 17;
     private static final int ID_TRACK_STATS = 18;
     private static final int ID_FOLDERS = 9;
@@ -61,6 +62,7 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asCheck(ID_CONTACTS_LP_HISTORY, "Kişilere basılı tutunca geçmiş").setChecked(Settings.getContactsLongPressHistory()));
         items.add(UItem.asCheck(ID_TOP_MENTIONS_PANEL, "Üstte etiketleyenler paneli").setChecked(Settings.getShowTopMentionsPanel()));
         items.add(UItem.asButton(ID_DOUBLE_TAP, R.drawable.msg_reactions, "Çift Dokunma", getDoubleTapShortLabel(Settings.getDoubleTapAction())));
+        items.add(UItem.asButton(ID_SHAKE_ACTION, R.drawable.msg_speed, "Telefon Sallama Hareketi", ni.shikatu.re_extera.utils.GestureMapperHelper.getShortLabel(Settings.getShakeGestureAction())));
         items.add(UItem.asButton(ID_VAULT, R.drawable.msg_secret, "Sohbet Kilidi (Kasa)", Settings.getVaultEnabled() ? "Aktif" : "Kapalı"));
         items.add(UItem.asButton(ID_AUTO_REPLY, R.drawable.msg_recent, "Otomatik Yanıtlayıcı", Settings.getAutoReplyEnabled() ? "Aktif" : "Kapalı"));
         items.add(UItem.asButton(ID_BOOKMARKS, R.drawable.msg_fave, "Mesaj Yer İmleri", "Kayıtlı"));
@@ -118,6 +120,9 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
                 break;
             case ID_DOUBLE_TAP:
                 showDoubleTapPicker();
+                break;
+            case ID_SHAKE_ACTION:
+                showShakeActionPicker();
                 break;
             case ID_FOLDERS:
                 presentFragment(new org.telegram.ui.FiltersSetupActivity());
@@ -191,6 +196,21 @@ public class ChatsToolsFragment extends BasePreferencesActivityExtended {
                 .setTitle("Çift Dokunma Özel Aksiyonu")
                 .setItems(DOUBLE_TAP_LABELS, (d, which) -> {
                     Settings.setDoubleTapAction(which);
+                    if (listView != null && listView.adapter != null) {
+                        listView.adapter.update(true);
+                    }
+                })
+                .setNegativeButton("İptal", null)
+                .show();
+    }
+
+    private void showShakeActionPicker() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(ctx)
+                .setTitle("Telefon Sallama Hareketi")
+                .setItems(ni.shikatu.re_extera.utils.GestureMapperHelper.SHAKE_LABELS, (d, which) -> {
+                    Settings.setShakeGestureAction(which);
                     if (listView != null && listView.adapter != null) {
                         listView.adapter.update(true);
                     }

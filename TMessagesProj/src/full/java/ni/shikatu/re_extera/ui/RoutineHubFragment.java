@@ -2,7 +2,10 @@ package ni.shikatu.re_extera.ui;
 
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -49,6 +52,7 @@ public class RoutineHubFragment extends BasePreferencesActivityExtended {
     private static final int ID_NEXT_DUE = 2;
     private static final int ID_ADD_ROUTINE = 3;
     private static final int ID_OVERLAY_TOGGLE = 4;
+    private static final int ID_MINIAPP_OVERLAY_TOGGLE = 8;
     private static final int ID_JSON_EXPORT = 5;
     private static final int ID_JSON_IMPORT = 6;
     private static final int ID_RESET_TODAY = 7;
@@ -69,6 +73,7 @@ public class RoutineHubFragment extends BasePreferencesActivityExtended {
         public int account;   // -1 = All active accounts, >=0 = specific account index
         public int intervalHours;
         public String note;
+        public ArrayList<String> steps = new ArrayList<>();
         public JSONObject doneMap; // key = String.valueOf(accIdx), val = lastDoneMs
 
         public boolean isApplicableTo(int accIdx) {
@@ -131,6 +136,14 @@ public class RoutineHubFragment extends BasePreferencesActivityExtended {
                 r.account = o.optInt("account", -1);
                 r.intervalHours = Math.max(1, o.optInt("intervalHours", 24));
                 r.note = o.optString("note", "").trim();
+                r.steps = new ArrayList<>();
+                JSONArray sa = o.optJSONArray("steps");
+                if (sa != null) {
+                    for (int s = 0; s < sa.length() && s < 20; s++) {
+                        String st = sa.optString(s, "").trim();
+                        if (!st.isEmpty()) r.steps.add(st);
+                    }
+                }
                 r.doneMap = o.optJSONObject("doneMap");
                 if (r.doneMap == null) r.doneMap = new JSONObject();
                 if (!r.title.isEmpty() && !r.target.isEmpty()) {
@@ -153,6 +166,11 @@ public class RoutineHubFragment extends BasePreferencesActivityExtended {
                 o.put("account", r.account);
                 o.put("intervalHours", Math.max(1, r.intervalHours));
                 o.put("note", r.note != null ? r.note : "");
+                JSONArray sa = new JSONArray();
+                if (r.steps != null) {
+                    for (int s = 0; s < r.steps.size() && s < 20; s++) sa.put(r.steps.get(s));
+                }
+                o.put("steps", sa);
                 o.put("doneMap", r.doneMap != null ? r.doneMap : new JSONObject());
                 arr.put(o);
             }
@@ -312,7 +330,14 @@ public class RoutineHubFragment extends BasePreferencesActivityExtended {
         }
         items.add(UItem.asButton(ID_ADD_ROUTINE, R.drawable.msg_add, "Yeni Rutin Görevi Ekle", "@bot veya t.me bağlantısı"));
         items.add(UItem.asCheck(ID_OVERLAY_TOGGLE, "Sohbet İçi Hafif Yüzen Rutin Kapsülü").setChecked(Settings.getRoutineOverlayEnabled()));
-        items.add(UItem.asShadow("Kapsül ekstra Android sistem izni istemez; yalnızca TEStgram içinde köşede durarak sıradaki görevi açmanı ve tamamlamanı hızlandırır. Tüm tıklamalar ve doğrulamalar kullanıcı onayıyla yapılır."));
+        boolean sysOverlayOn = RoutineOverlayService.isRunning();
+        items.add(UItem.asButton(
+                ID_MINIAPP_OVERLAY_TOGGLE,
+                R.drawable.msg_openprofile,
+                sysOverlayOn ? "Mini App Üstü Kapsülü Kapat" : "Mini App Üstü Elle Kontrollü Kapsülü Aç",
+                sysOverlayOn ? "Çalışıyor" : (RoutineOverlayService.canDrawOverlays(ctx) ? "Hazır" : "İzin Gerekli")
+        ));
+        items.add(UItem.asShadow("Mini App açıkken üstte kalan sürüklenebilir kontrol kartı: kendi adım listeni, sayacını ve sıradaki göreve/hesaba geçişi tek dokunuşla yönetir. Otomatik tıklama veya dokunma kaydı içermez."));
 
         items.add(UItem.asHeader("Kayıtlı Rutinler (" + routines.size() + ")"));
         if (routines.isEmpty()) {
@@ -478,7 +503,20 @@ public class RoutineHubFragment extends BasePreferencesActivityExtended {
         root.addView(targetEt, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 8));
 
         final EditText noteEt = createStyledInput(ctx, "Kısa Hatırlatma Notu (İsteğe Bağlı)", existing != null ? existing.note : "");
-        root.addView(noteEt, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
+        root.addView(noteEt, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 8));
+
+        StringBuilder stepsJoined = new StringBuilder();
+        if (existing != null && existing.steps != null) {
+            for (int i = 0; i < existing.steps.size(); i++) {
+                if (i > 0) stepsJoined.append("\n");
+                stepsJoined.append(existing.steps.get(i));
+            }
+        }
+        final EditText stepsEt = createStyledInput(ctx, "Kontrol Adımları (her satıra bir adım, isteğe bağlı)", stepsJoined.toString());
+        stepsEt.setSingleLine(false);
+        stepsEt.setMinLines(2);
+        stepsEt.setMaxLines(5);
+        root.addView(stepsEt, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 0, 10));
 
         final int[] pickedAccount = {existing != null ? existing.account : -1};
         final int[] pickedInterval = {existing != null ? existing.intervalHours : 24};
@@ -565,12 +603,19 @@ public class RoutineHubFragment extends BasePreferencesActivityExtended {
                     return;
                 }
                 ArrayList<RoutineItem> all = loadRoutines();
+                ArrayList<String> parsedSteps = new ArrayList<>();
+                String[] sLines = stepsEt.getText().toString().split("\\r?\\n");
+                for (int s = 0; s < sLines.length && parsedSteps.size() < 20; s++) {
+                    String st = sLines[s].trim();
+                    if (!st.isEmpty()) parsedSteps.add(st);
+                }
                 if (existing == null) {
                     RoutineItem r = new RoutineItem();
                     r.id = UUID.randomUUID().toString();
                     r.title = title;
                     r.target = target;
                     r.note = noteEt.getText().toString().trim();
+                    r.steps = parsedSteps;
                     r.account = pickedAccount[0];
                     r.intervalHours = pickedInterval[0];
                     r.doneMap = new JSONObject();
@@ -582,6 +627,7 @@ public class RoutineHubFragment extends BasePreferencesActivityExtended {
                             r.title = title;
                             r.target = target;
                             r.note = noteEt.getText().toString().trim();
+                            r.steps = parsedSteps;
                             r.account = pickedAccount[0];
                             r.intervalHours = pickedInterval[0];
                             break;
@@ -589,6 +635,7 @@ public class RoutineHubFragment extends BasePreferencesActivityExtended {
                     }
                 }
                 saveRoutines(all);
+                RoutineOverlayService.refreshIfRunning(getParentActivity());
                 if (ref[0] != null) ref[0].dismiss();
                 reloadList();
                 BulletinFactory.of(RoutineHubFragment.this).createSimpleBulletin(R.drawable.msg_fave, "Rutin kaydedildi").show();
@@ -681,6 +728,14 @@ public class RoutineHubFragment extends BasePreferencesActivityExtended {
                 r.account = o.optInt("account", -1);
                 r.intervalHours = Math.max(1, Math.min(720, o.optInt("intervalHours", 24)));
                 r.note = o.optString("note", "").trim();
+                r.steps = new ArrayList<>();
+                JSONArray sa = o.optJSONArray("steps");
+                if (sa != null) {
+                    for (int s = 0; s < sa.length() && s < 20; s++) {
+                        String st = sa.optString(s, "").trim();
+                        if (!st.isEmpty()) r.steps.add(st);
+                    }
+                }
                 r.doneMap = new JSONObject();
                 existing.add(r);
                 added++;
@@ -720,6 +775,31 @@ public class RoutineHubFragment extends BasePreferencesActivityExtended {
         } else if (item.id == ID_OVERLAY_TOGGLE) {
             Settings.setRoutineOverlayEnabled(!Settings.getRoutineOverlayEnabled());
             reloadList();
+        } else if (item.id == ID_MINIAPP_OVERLAY_TOGGLE) {
+            Context act = getParentActivity();
+            if (act == null) return;
+            if (RoutineOverlayService.isRunning()) {
+                RoutineOverlayService.stopOverlay(act);
+                reloadList();
+                BulletinFactory.of(this).createSimpleBulletin(R.drawable.msg_info, "Mini App üstü rutin kapsülü kapatıldı").show();
+            } else if (!RoutineOverlayService.canDrawOverlays(act)) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    try {
+                        Intent perm = new Intent(
+                                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:" + act.getPackageName())
+                        );
+                        act.startActivity(perm);
+                    } catch (Throwable ignored) {}
+                }
+                BulletinFactory.of(this).createSimpleBulletin(R.drawable.msg_info,
+                        "Mini App üstünde göstermek için 'Diğer uygulamaların üzerinde göster' iznini açıp tekrar dokun").show();
+            } else {
+                RoutineOverlayService.startOverlay(act);
+                reloadList();
+                BulletinFactory.of(this).createSimpleBulletin(R.drawable.msg_fave,
+                        "Rutin kapsülü açıldı (sürükle, dokunup genişlet)").show();
+            }
         } else if (item.id == ID_JSON_EXPORT) {
             try {
                 JSONObject wrap = new JSONObject();

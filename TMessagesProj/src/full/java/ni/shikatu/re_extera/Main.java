@@ -151,6 +151,9 @@ public final class Main {
             }
         }
         initFragments();
+        try {
+            ni.shikatu.re_extera.utils.StgramShortcutHelper.installShortcuts(context);
+        } catch (Throwable ignored) {}
         if (Settings.getHideOnlineWithGhost()) {
             GhostMenuHelper.syncOnlineStatus();
         }

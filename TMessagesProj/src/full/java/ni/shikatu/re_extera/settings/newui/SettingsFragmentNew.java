@@ -33,6 +33,7 @@ import ni.shikatu.re_extera.ui.PrivacyCenterFragment;
 import ni.shikatu.re_extera.ui.QuickMacrosFragment;
 import ni.shikatu.re_extera.ui.QuickRepliesFragment;
 import ni.shikatu.re_extera.ui.RegexFiltersFragment;
+import ni.shikatu.re_extera.ui.RoutineHubFragment;
 import ni.shikatu.re_extera.ui.ShadowbanFragment;
 import ni.shikatu.re_extera.ui.StgramDrawables;
 import ni.shikatu.re_extera.ui.StorageDashboardFragment;
@@ -81,7 +82,8 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
         LINK_CHANGELOG_ID,
         LINK_ABOUT_LICENSE_ID,
         LINK_SHARE_PAGE_ID,
-        LINK_SOURCE_ID;
+        LINK_SOURCE_ID,
+        ROUTINES_BTN_ID;
 
         public int getId() {
             return ordinal() + 1;
@@ -349,6 +351,17 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 "stgramMacros",
                 this
         ));
+        RoutineHubFragment.DueTaskRef nextRoutine = RoutineHubFragment.findNextDueTask(currentAccount);
+        items.add(UItemUtils.setLinkAlias(
+                UItem.asButton(
+                        IDs.ROUTINES_BTN_ID.getId(),
+                        R.drawable.msg_recent,
+                        "Çoklu Hesap Günlük Rutinler",
+                        nextRoutine != null ? (nextRoutine.totalDue + " Bekliyor") : "JSON & Kapsül"
+                ),
+                "stgramRoutines",
+                this
+        ));
 
         items.add(UItem.asShadow());
         items.add(UItem.asHeader("Kategoriler"));
@@ -424,6 +437,9 @@ public class SettingsFragmentNew extends BasePreferencesActivityExtended {
                 break;
             case QUICK_MACROS_BTN_ID:
                 presentFragment(new QuickMacrosFragment());
+                break;
+            case ROUTINES_BTN_ID:
+                presentFragment(new RoutineHubFragment());
                 break;
             case CAT_PRIVACY_BTN_ID:
                 presentFragment(CategoryHubFragment.newInstance(CategoryHubFragment.CAT_PRIVACY));

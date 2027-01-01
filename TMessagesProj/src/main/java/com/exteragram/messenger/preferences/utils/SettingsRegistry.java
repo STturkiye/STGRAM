@@ -110,6 +110,13 @@ public class SettingsRegistry {
         registerOptionalCategory("ni.shikatu.re_extera.ui.UnreadHubFragment", R.drawable.msg_discussion);
         registerOptionalCategory("ni.shikatu.re_extera.ui.FocusScheduleFragment", R.drawable.msg_recent);
         registerOptionalCategory("ni.shikatu.re_extera.ui.KeywordAlertsFragment", R.drawable.msg_search);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.RoutineHubFragment", R.drawable.msg_recent);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.AutomationRulesFragment", R.drawable.msg_speed);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.CompanionStudioFragment", R.drawable.msg_fave);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.CompanionArcadeFragment", R.drawable.msg_fave);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.MediaToolsFragment", R.drawable.msg_photos);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.QuickMacrosFragment", R.drawable.msg_speed);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.ChatCleanerFragment", R.drawable.msg_channel);
     }
 
     @SuppressWarnings("unchecked")
@@ -332,6 +339,9 @@ public class SettingsRegistry {
             var fragment = ctor.newInstance();
             fragment.setParentFragment(lastFragment);
             fragment.createActionBar(lastFragment.getContext());
+            if (fragment instanceof BasePreferencesActivity prefs) {
+                prefs.indexExtraVariantsForSearch(lastFragment);
+            }
             return fragment;
         } catch (Exception e) {
             FileLog.e(e);
@@ -354,6 +364,9 @@ public class SettingsRegistry {
             return;
         }
 
+        if (itemId != null && itemId > 0 && openFragment instanceof BasePreferencesActivity prefs) {
+            prefs.prepareForItemId(itemId);
+        }
         AndroidUtilities.runOnUIThread(() -> lastFragment.presentFragment(openFragment));
         if (itemId != null && itemId > 0 && openFragment instanceof BasePreferencesActivity prefs)
             AndroidUtilities.runOnUIThread(() -> prefs.scrollToItem(itemId));

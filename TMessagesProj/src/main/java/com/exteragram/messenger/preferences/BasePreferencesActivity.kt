@@ -203,6 +203,10 @@ abstract class BasePreferencesActivity : BaseFragment() {
 
     protected open fun initializeOptionStrings() {}
 
+    open fun prepareForItemId(itemId: Int) {}
+
+    open fun indexExtraVariantsForSearch(lastFragment: BaseFragment) {}
+
     fun scrollToItem(itemId: Int) {
         if (!::listView.isInitialized) return
         val position = listView.findPositionByItemId(itemId)

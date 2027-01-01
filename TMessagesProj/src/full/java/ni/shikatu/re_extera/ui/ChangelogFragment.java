@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.45",
+                    "Ayarlar Araması Kategori Yönlendirme & Çoklu Hesap Günlük Rutinler Hızlı Erişim Düzeltmesi",
+                    "Telegram Ayarlar aramasından Çoklu Hesap Günlük Rutinler veya Sohbetler / Geçmiş / Görünüm / Sistem altındaki herhangi bir ayara tıklandığında yanlış kategoriye (Gizlilik) düşüp 'Böyle bir ayar bulunamadı' uyarısı verme hatası kökten giderildi (SettingsRegistry + BasePreferencesActivity + CategoryHubFragment); RoutineHubFragment, AutomationRulesFragment, CompanionStudioFragment, CompanionArcadeFragment, MediaToolsFragment, QuickMacrosFragment ve ChatCleanerFragment doğrudan arama dizinine eklendi ve TEStgram ana ekranına tek dokunuşluk Günlük Rutinler kısayolu yerleştirildi."
+            },
+            {
                     "13.2.2.44",
                     "Paket 3 Tam: Çoklu Hesap Günlük Rutin Merkezi, IF-THEN Otomasyon Motoru & Android Üst Panel Hayalet Karesi",
                     "Sohbetler menüsü altına Çoklu Hesap Günlük Rutinler (RoutineHubFragment: @bot/Mini App kısayolları, geri sayım, JSON içe/dışa aktarma, tek tıkla sıradaki göreve/hesaba geçiş ve ekstra sistem izni istemeyen sürüklenebilir hafif Rutin Kapsülü — varsayılan kapalı), Gizlilik menüsü altına cihaz içi Eğer->O Zaman Otomasyon Kural Motoru (AutomationRulesFragment: 8 koşul x 8 eylem, JSON yedekleme, yerel denetim günlüğü) ve Android üst bildirim panelinden tek dokunuşla Hayalet Modu açıp kapatan Hızlı Ayar Karesi (StgramGhostTileService) eklendi."

@@ -26,6 +26,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
@@ -133,6 +134,47 @@ public class CategoryHubFragment extends BasePreferencesActivityExtended {
 
     public static CategoryHubFragment newInstance(int category) {
         return new CategoryHubFragment(category);
+    }
+
+    public static int categoryForItemId(int itemId) {
+        if (itemId >= 200 && itemId < 300) {
+            return CAT_CHATS;
+        }
+        if (itemId >= 300 && itemId < 400) {
+            return CAT_ANALYTICS;
+        }
+        if (itemId >= 400 && itemId < 500) {
+            return CAT_APPEARANCE;
+        }
+        if (itemId >= 500 && itemId < 600) {
+            return CAT_SYSTEM;
+        }
+        return CAT_PRIVACY;
+    }
+
+    @Override
+    public void prepareForItemId(int itemId) {
+        this.category = categoryForItemId(itemId);
+        Bundle b = new Bundle();
+        b.putInt("category", this.category);
+        this.arguments = b;
+    }
+
+    @Override
+    public void indexExtraVariantsForSearch(BaseFragment lastFragment) {
+        if (this.category != CAT_PRIVACY || lastFragment == null) {
+            return;
+        }
+        Context ctx = lastFragment.getContext();
+        for (int cat = CAT_CHATS; cat <= CAT_SYSTEM; cat++) {
+            try {
+                CategoryHubFragment extra = new CategoryHubFragment(cat);
+                extra.setParentFragment(lastFragment);
+                if (ctx != null) {
+                    extra.createActionBar(ctx);
+                }
+            } catch (Throwable ignored) {}
+        }
     }
 
     private static int sanitizeCategory(int cat) {

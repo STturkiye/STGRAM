@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.52",
+                    "Ağ ve Telegram DC 1-5 Tanılama Ekranı (Final Gece Cilası)",
+                    "Sistem Sağlığı ekranı altına bağlantı türü (Wi-Fi / Mobil / Ethernet / VPN / Çevrimdışı), yerel IPv4/IPv6 özeti, DNS çözümleme süresi, Telegram DC 1-5 TCP 443 gecikme testi ve tek tıkla rapor kopyalama sunan Ağ ve DC Tanılama ekranı (NetworkDiagnosticsFragment) eklendi."
+            },
+            {
                     "13.2.2.51",
                     "Hazır Mesaj Şablonları Kasası & Erişilebilirlik Animasyon Kesici Entegrasyonu",
                     "Sohbetler menüsü altına kategorili (Selam/İş/Destek/Kod/Özel), {saat}/{tarih}/{gun} dinamik değişken destekli ve JSON yedeklemeli Hazır Mesaj Şablonları (MessageTemplatesFragment) eklendi; 'Tüm Animasyonları Azalt (Erişilebilirlik)' anahtarı WinterChatSceneOverlay çizim ve sensör motoruna doğrudan bağlandı."

@@ -123,6 +123,7 @@ public class SettingsRegistry {
         registerOptionalCategory("ni.shikatu.re_extera.ui.SystemHealthFragment", R.drawable.msg_stats);
         registerOptionalCategory("ni.shikatu.re_extera.ui.QuickToolsHubFragment", R.drawable.msg_speed);
         registerOptionalCategory("ni.shikatu.re_extera.ui.MessageTemplatesFragment", R.drawable.msg_edit);
+        registerOptionalCategory("ni.shikatu.re_extera.ui.NetworkDiagnosticsFragment", R.drawable.msg_speed);
     }
 
     @SuppressWarnings("unchecked")

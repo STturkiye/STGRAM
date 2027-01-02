@@ -32,6 +32,7 @@ public class SystemHealthFragment extends BasePreferencesActivityExtended {
     private static final int ID_HERO = 1;
     private static final int ID_COPY_REPORT = 2;
     private static final int ID_REFRESH = 3;
+    private static final int ID_NETWORK_DIAG = 4;
     private static final int ID_INFO_BASE = 100;
 
     @Override
@@ -169,6 +170,7 @@ public class SystemHealthFragment extends BasePreferencesActivityExtended {
         items.add(UItem.asButton(ID_INFO_BASE + 11, R.drawable.msg_log, "Yerel SQLite Veritabanı", readDbSize(ctx)));
 
         items.add(UItem.asHeader("Rapor ve Yenileme"));
+        items.add(UItem.asButton(ID_NETWORK_DIAG, R.drawable.msg_speed, "Ağ ve Telegram DC 1-5 Tanılama", "Wi-Fi / DNS / TCP"));
         items.add(UItem.asButton(ID_COPY_REPORT, R.drawable.msg_copy, "Tanılama Raporunu Kopyala"));
         items.add(UItem.asButton(ID_REFRESH, R.drawable.msg_reset, "Bilgileri Yenile"));
         items.add(UItem.asShadow("Kopyalanan rapor yalnızca cihaz donanımı ve modül özetini içerir; mesaj, token veya kişisel bilgi eklenmez."));
@@ -176,7 +178,9 @@ public class SystemHealthFragment extends BasePreferencesActivityExtended {
 
     @Override
     public void onClick(UItem item, View view, int position, float x, float y) {
-        if (item.id == ID_COPY_REPORT) {
+        if (item.id == ID_NETWORK_DIAG) {
+            presentFragment(new NetworkDiagnosticsFragment());
+        } else if (item.id == ID_COPY_REPORT) {
             Context ctx = getParentActivity() != null ? getParentActivity() : getContext();
             if (ctx != null && AndroidUtilities.addToClipboard(buildReportText(ctx))) {
                 BulletinFactory.of(this).createCopyBulletin("Tanılama raporu panoya kopyalandı").show();

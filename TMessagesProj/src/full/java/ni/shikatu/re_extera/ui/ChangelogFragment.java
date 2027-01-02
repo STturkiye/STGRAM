@@ -29,6 +29,11 @@ public class ChangelogFragment extends BasePreferencesActivityExtended {
 
     private static final String[][] TIMELINE = {
             {
+                    "13.2.2.53",
+                    "Aktif Şüpheli Link Kalkanı, Soğuk Başlangıç Kısayol Düzeltmesi, 46 Özelliklik Kontrol Merkezi & Yol Haritası",
+                    "Şüpheli Bağlantı Güvenlik Analizörü (UrlSafetyGuard) isteğe bağlı olarak Browser.openUrl içine bağlandı (varsayılan kapalı; full/lite uyumlu interface): riskli Punycode, karışık alfabe, '@' kandırmacası, ham IP veya APK/EXE bağlantılarında açmadan önce uyarı diyaloğu gösterir. Android başlatıcı kısayolları soğuk başlangıçta (cold start) güvenilir çalışacak şekilde SettingsRegistry static page alias + retry ile güçlendirildi, 'Tüm Özellikleri Yönet' merkezi 40→46 anahtara eşitlendi, bildirim geçmişi .stgram yedeklerinden gizlendi ve Hakkında/Yol Haritası ekranı güncellendi."
+            },
+            {
                     "13.2.2.52",
                     "Ağ ve Telegram DC 1-5 Tanılama Ekranı (Final Gece Cilası)",
                     "Sistem Sağlığı ekranı altına bağlantı türü (Wi-Fi / Mobil / Ethernet / VPN / Çevrimdışı), yerel IPv4/IPv6 özeti, DNS çözümleme süresi, Telegram DC 1-5 TCP 443 gecikme testi ve tek tıkla rapor kopyalama sunan Ağ ve DC Tanılama ekranı (NetworkDiagnosticsFragment) eklendi."

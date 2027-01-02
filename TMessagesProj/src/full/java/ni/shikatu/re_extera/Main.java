@@ -143,6 +143,7 @@ public final class Main {
         }
         hooks = new HookInit();
         hooks.init();
+        registerUrlOpenGuard();
         if (Settings.getLocalPremium()) {
             for (int account = 0; account < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; account++) {
                 if (org.telegram.messenger.UserConfig.getInstance(account).isClientActivated()) {
@@ -166,6 +167,7 @@ public final class Main {
         ni.shikatu.re_extera.utils.InuHookBridge.setSafeMode(false);
         hooks = new HookInit();
         hooks.init();
+        registerUrlOpenGuard();
         if (Settings.getLocalPremium()) {
             for (int account = 0; account < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; account++) {
                 if (org.telegram.messenger.UserConfig.getInstance(account).isClientActivated()) {
@@ -178,7 +180,17 @@ public final class Main {
         }
     }
 
+    private static void registerUrlOpenGuard() {
+        org.telegram.messenger.browser.Browser.urlOpenGuard = new org.telegram.messenger.browser.Browser.UrlOpenGuard() {
+            @Override
+            public boolean intercept(Context ctx, android.net.Uri uri, Runnable proceed) {
+                return ni.shikatu.re_extera.utils.UrlSafetyGuard.interceptOpen(ctx, uri, proceed);
+            }
+        };
+    }
+
     public void onUnload() {
+        org.telegram.messenger.browser.Browser.urlOpenGuard = null;
         if (hooks != null) {
             hooks.onUnload();
             hooks = null;

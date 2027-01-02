@@ -158,6 +158,13 @@ public class Browser {
         }
     }
 
+    public interface UrlOpenGuard {
+        boolean intercept(Context context, Uri uri, Runnable proceed);
+    }
+
+    public static volatile UrlOpenGuard urlOpenGuard;
+    private static final ThreadLocal<Boolean> URL_GUARD_BYPASS = new ThreadLocal<>();
+
     public static void openUrl(Context context, String url) {
         if (url == null) {
             return;
@@ -375,6 +382,32 @@ public class Browser {
         final int currentAccount = UserConfig.selectedAccount;
         boolean[] forceBrowser = new boolean[]{false};
         boolean internalUri = isInternalUri(uri, forceBrowser);
+        final UrlOpenGuard activeGuard = urlOpenGuard;
+        if (activeGuard != null && !internalUri && !Boolean.TRUE.equals(URL_GUARD_BYPASS.get())) {
+            final Uri fUri = uri;
+            final boolean fAllowCustom = _allowCustom;
+            final boolean fTryTelegraph = tryTelegraph;
+            final boolean fForceNotInternal = forceNotInternalForApps;
+            final Progress fProgress = inCaseLoading;
+            final String fBrowser = browser;
+            final boolean fAllowIntent = allowIntent;
+            final boolean fAllowInApp = allowInAppBrowser;
+            final boolean fForceReq = forceRequest;
+            final boolean fKeepAuth = keepWebAuthTokens;
+            try {
+                boolean intercepted = activeGuard.intercept(context, fUri, () -> {
+                    URL_GUARD_BYPASS.set(Boolean.TRUE);
+                    try {
+                        openUrl(context, fUri, fAllowCustom, fTryTelegraph, fForceNotInternal, fProgress, fBrowser, fAllowIntent, fAllowInApp, fForceReq, fKeepAuth);
+                    } finally {
+                        URL_GUARD_BYPASS.remove();
+                    }
+                });
+                if (intercepted) {
+                    return;
+                }
+            } catch (Throwable ignore) {}
+        }
         String browserPackage = getBrowserPackageName(browser);
         if (browserPackage != null) {
             tryTelegraph = false;

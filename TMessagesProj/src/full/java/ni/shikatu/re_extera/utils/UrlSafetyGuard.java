@@ -1,5 +1,6 @@
 package ni.shikatu.re_extera.utils;
 
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -12,14 +13,17 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.Locale;
+import ni.shikatu.re_extera.settings.Settings;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.LaunchActivity;
 
 /**
  * Local Suspicious / Lookalike URL Safety Guard & Analyzer (13.2.2.48).
@@ -53,6 +57,73 @@ public final class UrlSafetyGuard {
     }
 
     private UrlSafetyGuard() {}
+
+    private static boolean isTrustedHost(String host) {
+        if (host == null || host.isEmpty()) return false;
+        String[] trusted = {"t.me", "telegram.org", "telegram.dog", "telegra.ph", "github.com", "google.com", "youtube.com"};
+        for (int i = 0; i < trusted.length; i++) {
+            String t = trusted[i];
+            if (host.equals(t) || host.endsWith("." + t)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Optional active interception callback wired to Browser.urlOpenGuard.
+     * Default OFF (Settings.getUrlSafetyPromptEnabled()). Fails open if no Activity context exists.
+     */
+    public static boolean interceptOpen(Context context, Uri uri, final Runnable proceed) {
+        if (uri == null || proceed == null) return false;
+        if (!Settings.getUrlSafetyPromptEnabled()) return false;
+        String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.US) : "";
+        if (!"http".equals(scheme) && !"https".equals(scheme)) return false;
+
+        final Report rep = analyze(uri.toString());
+        if (!rep.isRisky()) return false;
+        if (isTrustedHost(rep.host) && rep.riskScore < 55) return false;
+
+        Activity act = null;
+        if (context instanceof Activity) {
+            act = (Activity) context;
+        } else {
+            BaseFragment last = LaunchActivity.getLastFragment();
+            if (last != null) act = last.getParentActivity();
+        }
+        if (act == null || act.isFinishing()) return false;
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("Durum: ").append(rep.levelLabel()).append(" (Risk: ").append(rep.riskScore).append("/100)\n");
+        sb.append("Gerçek Hedef Alan Adı: ").append(rep.host.isEmpty() ? "-" : rep.host).append("\n\n");
+        for (int i = 0; i < rep.findings.size(); i++) {
+            sb.append("- ").append(rep.findings.get(i));
+            if (i < rep.findings.size() - 1) sb.append("\n");
+        }
+
+        final Activity dialogAct = act;
+        final String msg = sb.toString();
+        AndroidUtilities.runOnUIThread(new Runnable() {
+            @Override
+            public void run() {
+                if (dialogAct.isFinishing()) return;
+                try {
+                    new AlertDialog.Builder(dialogAct)
+                            .setTitle("Şüpheli Bağlantı Uyarısı")
+                            .setMessage(msg)
+                            .setNegativeButton("Vazgeç", null)
+                            .setPositiveButton("Yine de Aç", new AlertDialog.OnButtonClickListener() {
+                                @Override
+                                public void onClick(AlertDialog dialog, int which) {
+                                    proceed.run();
+                                }
+                            })
+                            .show();
+                } catch (Throwable ignored) {}
+            }
+        });
+        return true;
+    }
 
     public static Report analyze(String rawUrl) {
         ArrayList<String> findings = new ArrayList<>();

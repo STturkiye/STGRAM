@@ -48,24 +48,24 @@ public class AboutLicenseRoadmapFragment extends BasePreferencesActivityExtended
 
     private static final String[][] ROADMAP_STAGES = {
             {
-                    "v1.0 (13.2.2.25) · YAYIN ADAYI [AKTİF]",
-                    "Kararlılık, Güvenlik Sertleştirmesi ve Lisans Uyumu",
-                    "Düzenleme Geçmişi Kelime Farkı (Diff), Biyometrik + PBKDF2 Kasa Kilidi, AES-256-GCM Şifreli .stgram Yedekleme, Onay Kalkanı v2, MTProto Maskeli Tanı Koklayıcısı ve GPL-3.0 / exteraGram Ek Şartları uyum ekranı."
+                    "v1.0 RC (13.2.2.53) · YAYIN ADAYI [AKTİF]",
+                    "Evrensel Mimari, Tam Güvenlik Paketi ve Günlük Araçlar",
+                    "Universal (armeabi-v7a + arm64-v8a) ve kalıcı v1+v2+v3 imzalama, Paket 1–5 (8 Mevsim + 12 Aksesuarlı Gardırop, 4 Mini Oyun + Çevrimdışı AI, Çoklu Hesap Günlük Rutinler + Mini App Üstü Kapsül + IF-THEN Otomasyon + QS Tile, SHA-256 + Kayıpsız JPEG EXIF + 60sn Pano + Yinelenen Medya Avcısı, Aktif Şüpheli Link Kalkanı + Arama/Mesaj Şablonları + Yerel Bildirim Geçmişi + Sistem Sağlığı + Ağ/DC 1-5 Tanılama + 6 Çevrimdışı Hızlı Araç)."
             },
             {
-                    "v1.1 (13.2.2.3x) · KISA VADELİ PLAN",
-                    "Görsel Kimlik Cilası ve Uygulama İçi OTA Güncelleyici",
-                    "Özgün Canvas / AnimatedVectorDrawable açılış animasyonu, Android 13+ Monochrome adaptif ikon seti, imza doğrulamalı GitHub Releases OTA Güncelleyici ve Sohbet İçi Özelleştirilebilir Mini Hızlı Çubuk."
+                    "v1.0 Resmi Yayın · ONAY BEKLENİYOR",
+                    "İlk GitHub Release ve Topluluk Dağıtımı",
+                    "Gerçek cihaz doğrulaması tamamlandığında STturkiye/STGRAM üzerinde ilk resmi GitHub Release açılması ve https://t.me/stgramua kanalından duyurulması."
             },
             {
-                    "v1.2 (13.2.2.4x) · ORTA VADELİ PLAN",
-                    "Akıllı Otomasyon, Ses İyileştirmeleri ve Grup Moderasyonu",
-                    "Tekrarlayan / Şablonlu Akıllı Yerel Mesaj Planlayıcı, Sohbet Başına İnce Hayalet Matrisi, Sesli Mesajlarda Sessizlik Atlama (Silence Skip) ve Grup Yöneticisi Anti-Raid Temizlik Paketi."
+                    "v1.1 · KISA VADELİ PLAN",
+                    "İmza Doğrulamalı Güncelleyici ve Görsel Kimlik Cilası",
+                    "Özgün açılış animasyonu, Android 13+ Monochrome adaptif ikonlar, SHA-256 / imza doğrulamalı GitHub Releases OTA güncelleyici ve ekstra tema ön ayarları."
             },
             {
-                    "v2.0 (13.4.6+ Tabanı) · UZUN VADELİ HEDEF",
-                    "Yeni Nesil Üst Akım Çekirdek Göçü",
-                    "Güncel resmi Telegram ve exteraGram üst akımına (mtproto-engine, WebRTC m159, yenilenmiş JNI katmanı) kalıcı imzayı ve .stgram yedek uyumluluğunu bozmadan tam geçiş."
+                    "v2.0 (fcGRAM) · UZUN VADELİ HEDEF",
+                    "Resmi Telegram Üst Sürüm Tabanlı Yeni Proje",
+                    "exteraGram yerine doğrudan güncel resmi Telegram kaynak kodu üzerinde 4 ABI (arm64-v8a, armeabi-v7a, x86, x86_64) destekli yeni STturkiye/fcGRAM istemcisi."
             }
     };
 
@@ -244,6 +244,9 @@ public class AboutLicenseRoadmapFragment extends BasePreferencesActivityExtended
                 + "Android: " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")\n"
                 + "Mimari (ABI): " + abi + " (" + (BuildVars.IS_LITE_VERSION ? "lite" : "full") + ")\n"
                 + "Güvenli Mod: " + (SafeModeGuard.isSafeModeActive() ? "Aktif" : "Normal") + "\n"
+                + "Yönetilen Özellik: " + FeatureControlCenterFragment.countActiveManagedFeatures() + "/" + FeatureControlCenterFragment.getTotalManagedFeatures() + "\n"
+                + "Aktif Link Kalkanı: " + (Settings.getUrlSafetyPromptEnabled() ? "Açık" : "Kapalı") + "\n"
+                + "Animasyonları Azalt: " + (Settings.getReduceAnimations() ? "Açık" : "Kapalı") + "\n"
                 + "Laboratuvar Modu: " + (Settings.getLabModeEnabled() ? "Açık" : "Kapalı") + "\n"
                 + "Düzenleme Kelime Farkı: " + (Settings.getEditWordDiffEnabled() ? "Açık" : "Kapalı");
         if (AndroidUtilities.addToClipboard(summary)) {

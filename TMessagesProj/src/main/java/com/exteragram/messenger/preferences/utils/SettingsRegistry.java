@@ -63,6 +63,7 @@ public class SettingsRegistry {
     private final ConcurrentHashMap<String, Class<? extends BaseFragment>> pageAliases = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Class<? extends BaseFragment>, String> primaryPageAliases = new ConcurrentHashMap<>();
     private static final java.util.LinkedHashMap<Class<? extends BaseFragment>, Integer> categoriesIcons = new java.util.LinkedHashMap<>();
+    private static final ConcurrentHashMap<String, Class<? extends BaseFragment>> staticPageAliases = new ConcurrentHashMap<>();
 
     static {
         categoriesIcons.put(MainPreferencesActivity.class, R.drawable.extera_outline);
@@ -131,7 +132,13 @@ public class SettingsRegistry {
         try {
             Class<?> cls = Class.forName(className);
             if (BaseFragment.class.isAssignableFrom(cls)) {
-                categoriesIcons.put((Class<? extends BaseFragment>) cls, iconRes);
+                Class<? extends BaseFragment> fragCls = (Class<? extends BaseFragment>) cls;
+                categoriesIcons.put(fragCls, iconRes);
+                String simple = fragCls.getSimpleName()
+                        .replace("FragmentNew", "Home")
+                        .replace("Fragment", "")
+                        .replace("Activity", "");
+                staticPageAliases.putIfAbsent("page_" + simple, fragCls);
             }
         } catch (Throwable ignored) {}
     }
@@ -262,12 +269,20 @@ public class SettingsRegistry {
             return;
         }
 
+        if (alias != null) {
+            var staticPage = staticPageAliases.get(alias);
+            if (staticPage != null) {
+                openActivity(staticPage, null, true);
+                return;
+            }
+        }
+
         createEntriesIfNeeded();
 
         if (alias != null) {
             var pageClass = pageAliases.get(alias);
             if (pageClass != null) {
-                openActivity(pageClass, null);
+                openActivity(pageClass, null, true);
                 return;
             }
         }
@@ -357,9 +372,17 @@ public class SettingsRegistry {
     }
 
     private void openActivity(Class<? extends BaseFragment> fragmentClass, Integer itemId) {
+        openActivity(fragmentClass, itemId, true);
+    }
+
+    private void openActivity(Class<? extends BaseFragment> fragmentClass, Integer itemId, boolean allowRetry) {
         var lastFragment = LaunchActivity.getLastFragment();
-        if (lastFragment == null)
+        if (lastFragment == null) {
+            if (allowRetry) {
+                AndroidUtilities.runOnUIThread(() -> openActivity(fragmentClass, itemId, false), 450L);
+            }
             return;
+        }
 
         BaseFragment openFragment;
         try {

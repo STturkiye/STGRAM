@@ -34,6 +34,9 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
     private static final int ID_CONFIRM_GIF = 110;
     private static final int ID_CONFIRM_CALL = 111;
     private static final int ID_CONFIRM_VOICE = 112;
+    private static final int ID_URL_SAFETY_PROMPT = 113;
+    private static final int ID_CLIP_AUTOCLEAR = 114;
+    private static final int ID_AUTO_RULES = 115;
 
     // 2. Sohbetler ve Mesajlar
     private static final int ID_DELETE_MY_MESSAGES = 201;
@@ -48,6 +51,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
     private static final int ID_SEND_HD_PHOTOS = 210;
     private static final int ID_CHAT_QUICK_BUTTONS = 211;
     private static final int ID_CLEAN_URLS = 212;
+    private static final int ID_ROUTINE_OVERLAY = 213;
 
     // 3. Gorunum ve Karsilama
     private static final int ID_SNOW_EFFECT = 301;
@@ -58,12 +62,14 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
     private static final int ID_WINTER_SCENE = 306;
     private static final int ID_GYRO_SNOW = 307;
     private static final int ID_COMPANION_SPEECH = 308;
+    private static final int ID_REDUCE_ANIM = 309;
 
     // 4. Gecmis ve Arka Plan Kaydi
     private static final int ID_TRACK_VISITS = 401;
     private static final int ID_TRACK_STATS = 402;
     private static final int ID_TRACK_MENTIONS = 403;
     private static final int ID_WORK_IN_BG = 404;
+    private static final int ID_NOTIF_HISTORY = 405;
 
     // 5. Laboratuvar ve Gelistirici
     private static final int ID_LAB_MODE = 501;
@@ -71,7 +77,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
     private static final int ID_DEV_VOIP_FORCE_RELAY = 503;
     private static final int ID_DEV_SNIFFER = 504;
 
-    private static final int TOTAL_MANAGED_FEATURES = 40;
+    private static final int TOTAL_MANAGED_FEATURES = 46;
 
     public static int getTotalManagedFeatures() {
         return TOTAL_MANAGED_FEATURES;
@@ -79,7 +85,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
 
     public static int countActiveManagedFeatures() {
         int c = 0;
-        // 1. Gizlilik ve Hayalet (12)
+        // 1. Gizlilik ve Hayalet (15)
         if (Settings.getGhostModeEnabledGlobal()) c++;
         if (Settings.getSaveOneTimeMessages()) c++;
         if (Settings.getBlockScreenshotNotice()) c++;
@@ -92,8 +98,11 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
         if (Settings.getConfirmSendGif()) c++;
         if (Settings.getConfirmStartCall()) c++;
         if (Settings.getConfirmVoiceNote()) c++;
+        if (Settings.getUrlSafetyPromptEnabled()) c++;
+        if (Settings.getClipboardAutoClearEnabled()) c++;
+        if (Settings.getAutomationEnabled()) c++;
 
-        // 2. Sohbetler ve Mesajlar (10)
+        // 2. Sohbetler ve Mesajlar (13)
         if (Settings.getDeleteMyMessagesEnabled()) c++;
         if (Settings.getEditWordDiffEnabled()) c++;
         if (Settings.getDefaultDeleteForAll()) c++;
@@ -106,8 +115,9 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
         if (Settings.getCleanUrlTrackers()) c++;
         if (SharedConfig.photoHighQualityDefault) c++;
         if (Settings.getChatQuickButtonsEnabled()) c++;
+        if (Settings.getRoutineOverlayEnabled()) c++;
 
-        // 3. Gorunum ve Karsilama (8)
+        // 3. Gorunum ve Karsilama (9)
         if (Settings.getSnowEffectEnabled()) c++;
         if (Settings.getWinterChatSceneEnabled()) c++;
         if (Settings.getGyroSnowEnabled()) c++;
@@ -116,12 +126,14 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
         if (Settings.getShowTopMentionsPanel()) c++;
         if (Settings.getShowMessageDetailsInMenu()) c++;
         if (Settings.getWelcomeEnabled()) c++;
+        if (Settings.getReduceAnimations()) c++;
 
-        // 4. Gecmis ve Arka Plan Kaydi (4)
+        // 4. Gecmis ve Arka Plan Kaydi (5)
         if (Settings.getTrackChatVisits()) c++;
         if (Settings.getTrackChatStats()) c++;
         if (Settings.getTrackMentions()) c++;
         if (Settings.getWorkInBackground()) c++;
+        if (Settings.getNotifHistoryEnabled()) c++;
 
         // 5. Laboratuvar ve Gelistirici (4)
         if (Settings.getLabModeEnabled()) c++;
@@ -174,6 +186,9 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_CONFIRM_GIF, "Onay Kalkanı — GIF Gönderim Onayı").setChecked(Settings.getConfirmSendGif()), "fccConfirmGif", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_CONFIRM_CALL, "Onay Kalkanı — Arama Başlatma Onayı").setChecked(Settings.getConfirmStartCall()), "fccConfirmCall", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_CONFIRM_VOICE, "Onay Kalkanı — Sesli / Yuvarlak Video Not Onayı").setChecked(Settings.getConfirmVoiceNote()), "fccConfirmVoice", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_URL_SAFETY_PROMPT, "Şüpheli Bağlantı Açılış Uyarısı (Otomatik)").setChecked(Settings.getUrlSafetyPromptEnabled()), "fccUrlSafetyPrompt", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_CLIP_AUTOCLEAR, "60 sn Otomatik Pano Temizleyici (Hassas Kopyalar)").setChecked(Settings.getClipboardAutoClearEnabled()), "fccClipAutoClear", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_AUTO_RULES, "IF-THEN Otomasyon Kuralları").setChecked(Settings.getAutomationEnabled()), "fccAutoRules", this));
         items.add(UItem.asShadow("Kasa kilidini kapatmak veya PIN değiştirmek için güvenlik gereği doğrudan Kasa doğrulama ekranına yönlendirilirsiniz."));
 
         items.add(UItem.asHeader("Sohbetler ve Mesajlar"));
@@ -189,6 +204,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_CLEAN_URLS, "Bağlantı İzleyici Temizleyici (utm / fbclid / igsh)").setChecked(Settings.getCleanUrlTrackers()), "fccCleanUrls", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_SEND_HD_PHOTOS, "Varsayılan HD Fotoğraf Gönderimi").setChecked(SharedConfig.photoHighQualityDefault), "fccSendHdPhotos", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_CHAT_QUICK_BUTTONS, "Sohbet İçi @ Etiket ve > Hızlı Geçiş Butonları").setChecked(Settings.getChatQuickButtonsEnabled()), "fccChatQuickButtons", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_ROUTINE_OVERLAY, "Sohbet İçi Hafif Rutin Kapsülü").setChecked(Settings.getRoutineOverlayEnabled()), "fccRoutineOverlay", this));
         items.add(UItem.asShadow());
 
         items.add(UItem.asHeader("Görünüm ve Karşılama"));
@@ -200,6 +216,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_TOP_MENTIONS_PANEL, "Üstte Etiketleyenler Paneli").setChecked(Settings.getShowTopMentionsPanel()), "fccTopMentionsPanel", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_MSG_DETAILS_MENU, "Mesaj Menüsünde Detaylı Teknik Bilgi").setChecked(Settings.getShowMessageDetailsInMenu()), "fccMsgDetailsMenu", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_WELCOME_ENABLED, "Hesap Girişi Karşılama Ekranı").setChecked(Settings.getWelcomeEnabled()), "fccWelcomeEnabled", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_REDUCE_ANIM, "Tüm Animasyonları Azalt (Erişilebilirlik)").setChecked(Settings.getReduceAnimations()), "fccReduceAnimations", this));
         items.add(UItem.asShadow());
 
         items.add(UItem.asHeader("Geçmiş ve Arka Plan Kaydı"));
@@ -207,6 +224,7 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_TRACK_STATS, "Sohbet İstatistik ve Spam Kaydı (SQLite)").setChecked(Settings.getTrackChatStats()), "fccTrackStats", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_TRACK_MENTIONS, "Etiket Geçmişi Kaydı").setChecked(Settings.getTrackMentions()), "fccTrackMentions", this));
         items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_WORK_IN_BG, "Arka Planda Çalış").setChecked(Settings.getWorkInBackground()), "fccWorkInBg", this));
+        items.add(UItemUtils.setLinkAlias(UItem.asCheck(ID_NOTIF_HISTORY, "Yerel Bildirim Geçmişi (Son 100)").setChecked(Settings.getNotifHistoryEnabled()), "fccNotifHistory", this));
         items.add(UItem.asShadow("Pil ve depolama tasarrufu için ziyaret ve istatistik SQLite kayıtlarını yalnızca ihtiyaç duyduğunuzda açmanız önerilir."));
 
         items.add(UItem.asHeader("Laboratuvar ve Geliştirici"));
@@ -277,6 +295,36 @@ public class FeatureControlCenterFragment extends BasePreferencesActivityExtende
                 break;
             case ID_CONFIRM_VOICE:
                 Settings.setConfirmVoiceNote(!Settings.getConfirmVoiceNote());
+                reloadList();
+                break;
+            case ID_URL_SAFETY_PROMPT:
+                Settings.setUrlSafetyPromptEnabled(!Settings.getUrlSafetyPromptEnabled());
+                reloadList();
+                break;
+            case ID_CLIP_AUTOCLEAR:
+                Settings.setClipboardAutoClearEnabled(!Settings.getClipboardAutoClearEnabled());
+                reloadList();
+                break;
+            case ID_AUTO_RULES:
+                Settings.setAutomationEnabled(!Settings.getAutomationEnabled());
+                reloadList();
+                break;
+            case ID_ROUTINE_OVERLAY:
+                Settings.setRoutineOverlayEnabled(!Settings.getRoutineOverlayEnabled());
+                reloadList();
+                break;
+            case ID_REDUCE_ANIM: {
+                boolean redNext = !Settings.getReduceAnimations();
+                Settings.setReduceAnimations(redNext);
+                if (redNext) {
+                    Settings.setSnowEffectEnabled(false);
+                    Settings.setGyroSnowEnabled(false);
+                }
+                reloadList();
+                break;
+            }
+            case ID_NOTIF_HISTORY:
+                Settings.setNotifHistoryEnabled(!Settings.getNotifHistoryEnabled());
                 reloadList();
                 break;
             case ID_DELETE_MY_MESSAGES:

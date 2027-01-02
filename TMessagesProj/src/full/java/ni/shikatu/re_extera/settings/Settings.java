@@ -460,6 +460,15 @@ public final class Settings {
         putString("stgram_msg_templates_json", json != null ? json : "[]");
     }
 
+    // ===== 13.2.2.53: Active URL Safety Open Prompt (default OFF) =====
+    public static boolean getUrlSafetyPromptEnabled() {
+        return getBool("stgram_url_safety_prompt", false);
+    }
+
+    public static void setUrlSafetyPromptEnabled(boolean enabled) {
+        putBool("stgram_url_safety_prompt", enabled);
+    }
+
     // ===== 13.2.2.44 Paket 3: Local IF-THEN Automation Rule Engine =====
     public static boolean getAutomationEnabled() {
         return getBool("stgram_auto_rules_enabled", false);
@@ -1768,7 +1777,8 @@ public final class Settings {
     }
 
     private static boolean isProtectedVaultKey(String key) {
-        return key != null && (key.startsWith("stgram_vault_") || key.startsWith("vault_"));
+        return key != null && (key.startsWith("stgram_vault_") || key.startsWith("vault_")
+                || "stgram_notif_history_json".equals(key));
     }
 
     public static String exportAllSettingsJson() {
